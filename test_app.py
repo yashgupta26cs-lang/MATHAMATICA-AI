@@ -177,6 +177,131 @@ class TestSubjects(unittest.TestCase):
         self.assertTrue(data["error"] and data["example"])
 
 
+class TestAccuracyUpgrade(unittest.TestCase):
+    """The 12 required cases for version 2.1-accurate-latex (pasted LaTeX, natural math, King's Property, garbage)."""
+
+    def solved(self, message, subject="calculus"):
+        return chat(message, subject)
+
+    def assertEndsWithValue(self, d, value):
+        self.assertTrue(d["answer_latex"].replace(" ", "").endswith("=" + value), d["answer_latex"])
+
+    def test_01_latex_limit_with_delimiters(self):
+        self.assertEndsWithValue(self.solved(r"Evaluate \(\lim_{x \to 0} \frac{\sin(4x)}{x}\)."), "4")
+
+    def test_02_unicode_limit_with_brackets(self):
+        self.assertEndsWithValue(self.solved("Evaluate lim (x \u2192 0) [sin(4x) / x]"), "4")
+
+    def test_03_latex_kings_property(self):
+        d = self.solved(r"\int_{-2}^{2} \frac{1+x^2}{1+2^x} dx")
+        self.assertTrue(d["answer_latex"].endswith(r"= \frac{14}{3}"), d["answer_latex"])
+        self.assertTrue(any("King" in s["title"] for s in d["steps"]), "King's Property step missing")
+
+    def test_04_words_kings_property(self):
+        d = self.solved("integrate (1+x^2)/(1+2^x) from -2 to 2")
+        self.assertTrue(d["answer_latex"].endswith(r"= \frac{14}{3}"), d["answer_latex"])
+
+    def test_05_latex_display_integral(self):
+        d = self.solved(r"Evaluate \[\int_{0}^{1} x^2 \sin(x) \, dx\]")
+        got = sp.sympify(d["answer_text"].split("≈")[0].replace("^", "**"))
+        self.assertEqual(sp.simplify(got - (2 * sp.sin(1) + sp.cos(1) - 2)), 0)
+        self.assertAlmostEqual(float(d["numeric_value"]), 0.223244, places=6)
+
+    def test_06_latex_quotient_derivative(self):
+        d = self.solved(r"Find \frac{d}{dx} \left(\frac{x^2 + 1}{x - 1}\right)")
+        x = sp.Symbol("x")
+        got = sp.sympify(d["answer_text"].split("=", 1)[1].replace("^", "**"))
+        self.assertEqual(sp.simplify(got - (x ** 2 - 2 * x - 1) / (x - 1) ** 2), 0)
+
+    def test_07_latex_limit_e(self):
+        self.assertEndsWithValue(self.solved(r"\lim_{x \to \infty} \left(1 + \frac{1}{x}\right)^x"), "e")
+
+    def test_08_determinant(self):
+        self.assertEndsWithValue(self.solved("determinant of [[2, 5], [1, 3]]", "linear_algebra"), "1")
+
+    def test_09_eigenvalues(self):
+        d = self.solved("eigenvalues of [[4, 1], [2, 3]]", "linear_algebra")
+        self.assertEqual(sorted(int(v) for v in re.findall(r"\\lambda = (-?\d+)", d["answer_latex"])), [2, 5])
+
+    def test_10_quadratic(self):
+        d = self.solved("solve 2x^2 + 3x - 5 = 0", "algebra")
+        self.assertIn("x = 1", d["answer_text"])
+        self.assertIn("x = -5/2", d["answer_text"])
+
+    def test_11_second_order_ode(self):
+        d = self.solved("y'' + y = 0", "differential_equations")
+        x, C1, C2 = sp.symbols("x C1 C2")
+        got = sp.sympify(d["answer_text"].split("=", 1)[1].replace("^", "**"), locals={"C1": C1, "C2": C2, "x": x})
+        self.assertEqual(sp.simplify(sp.diff(got, x, 2) + got), 0)
+        self.assertEqual({C1, C2} & got.free_symbols, {C1, C2})
+
+    def test_12_garbage_rejected(self):
+        status, data = post("/api/chat", {"message": "L114 20", "subject": "algebra"})
+        self.assertEqual(status, 400)
+        self.assertFalse(data["ok"])
+        self.assertIn("check", data["error"].lower())
+        self.assertNotIn("2280", data["error"])
+
+    def test_extra_formats(self):
+        cases = [
+            ("lim_{x -> 0} sin(4x)/x", "algebra", "= 4"),
+            ("limit of sin(4x)/x as x -> 0", "trigonometry", "= 4"),
+            ("limit x -> 0 sin(4x)/x", "graphs", "= 4"),
+            ("lim x->0+ 1/x", "calculus", r"= \infty"),
+            ("lim x->0 1/x", "calculus", "does not exist"),
+            ("lim x->oo log(x)/x", "calculus", "= 0"),
+            ("\u222b_0^1 x^2 dx", "algebra", r"\frac{1}{3}"),
+            ("1. Find the derivative of x^3", "algebra", "3 x^{2}"),
+            ("Q1: Solve x^2 = 4?", "calculus", "x = -2"),
+            (r"$\sqrt[3]{8}$", "algebra", "= 2"),
+            ("integrate log(sin(x)) from 0 to pi/2", "calculus", r"\frac{\pi \log{\left(2 \right)}}{2}"),
+            ("integrate sqrt(sin(x))/(sqrt(sin(x))+sqrt(cos(x))) from 0 to pi/2", "calculus", r"\frac{\pi}{4}"),
+        ]
+        for message, subject, fragment in cases:
+            with self.subTest(message=message):
+                self.assertIn(fragment, chat(message, subject)["answer_latex"])
+
+    def test_divergent_integral_is_not_zero(self):
+        status, data = post("/api/chat", {"message": "integrate 1/x from -1 to 1", "subject": "calculus"})
+        self.assertEqual(status, 400)
+        self.assertIn("diverges", data["error"])
+
+
+class TestVision(unittest.TestCase):
+    def upload(self, headers=None):
+        boundary = "----mathematica"
+        body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.png\"\r\n"
+                f"Content-Type: image/png\r\n\r\n").encode() + b"\x89PNG\r\n" + f"\r\n--{boundary}--\r\n".encode()
+        req = urllib.request.Request(BASE + "/api/ocr", data=body,
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}", **(headers or {})})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read())
+
+    def test_status_without_server_key(self):
+        _, _, body = get("/api/ocr/status")
+        self.assertEqual(json.loads(body), {"vision_enabled": False, "provider": "none"})
+
+    def test_server_key_and_browser_headers(self):
+        calls = []
+        orig_g, orig_c = mathematica.gemini_vision, mathematica.claude_vision
+        mathematica.gemini_vision = lambda b64, mt, key, model="": calls.append(("gemini", key)) or "$$\\int_{0}^{1} x\\,dx$$"
+        mathematica.claude_vision = lambda b64, mt, key: calls.append(("claude", key)) or "x^2 = 4"
+        try:
+            import os
+            os.environ["GEMINI_API_KEY"] = "server-test-key"
+            _, _, body = get("/api/ocr/status")
+            self.assertEqual(json.loads(body), {"vision_enabled": True, "provider": "gemini"})
+            data = self.upload()
+            self.assertEqual((data["engine"], data["text"]), ("gemini", r"\int_{0}^{1} x\,dx"))
+            del os.environ["GEMINI_API_KEY"]
+            data = self.upload({"X-Anthropic-Key": "browser-test-key"})
+            self.assertEqual((data["engine"], data["text"]), ("claude", "x^2 = 4"))
+            self.assertEqual(calls, [("gemini", "server-test-key"), ("claude", "browser-test-key")])
+        finally:
+            os.environ.pop("GEMINI_API_KEY", None)
+            mathematica.gemini_vision, mathematica.claude_vision = orig_g, orig_c
+
+
 class TestPages(unittest.TestCase):
     def test_home_page(self):
         status, ctype, html = get("/")
@@ -189,7 +314,7 @@ class TestPages(unittest.TestCase):
     def test_health(self):
         status, _, body = get("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body)["status"], "ok")
+        self.assertEqual(json.loads(body), {"status": "ok", "version": "2.1-accurate-latex"})
 
     def test_ocr_without_key_uses_browser(self):
         boundary = "----mathematica"

@@ -17,6 +17,21 @@ Built with **FastAPI**, **SymPy** and **mpmath**. The frontend is a single HTML 
 | Algebra & Equations | `2x^2 + 3x - 5 = 0`, `factor x^2 - 9`, `partial fractions of (3x+5)/(x^2-1)` |
 | Differential Equations | `y' + 2y = 0`, `y'' + y = sin(x)`, `dy/dx = x*y`, `y'' - 3y' + 2y = 0, y(0) = 1, y'(0) = 0` |
 
+### Pasted questions
+
+You can paste a question straight from a textbook, Google or ChatGPT. Numbering (`1.`, `Q1:`, `a)`), words like
+*Evaluate*, *Find* or *Compute*, LaTeX delimiters (`\(...\)`, `\[...\]`, `$...$`) and Unicode symbols (`→ − × ÷ ∞ π ² ³ ∫`)
+are handled automatically, so all of these work in any tab:
+
+* `Evaluate \(\lim_{x \to 0} \frac{\sin(4x)}{x}\).`, `lim (x → 0) [sin(4x) / x]`, `lim_{x -> 0} sin(4x)/x`, `limit x -> 0+ 1/x`
+* `\int_{-2}^{2} \frac{1+x^2}{1+2^x} dx`, `∫_0^1 x^2 dx`, `integrate (1+x^2)/(1+2^x) from -2 to 2`
+* `Find \frac{d}{dx} \left(\frac{x^2 + 1}{x - 1}\right)`, `\frac{d^2}{dx^2} \sin^2(x)`
+
+Definite integrals without an elementary antiderivative are solved with odd-function symmetry, then King's Property
+(I = ∫ f(a+b−x) dx, so 2I = ∫ [f(x) + f(a+b−x)] dx), then 30-digit numerical integration with exact-form recognition.
+Limits show L'Hôpital's rule for 0/0 and ∞/∞ and report when the left and right limits differ.
+Garbled scans such as `L114 20` are rejected with a request to check the text instead of being "solved".
+
 Every answer is checked before it is returned: equation roots are substituted back, ODE solutions are
 verified with `checkodesol`, inverses are multiplied back to the identity, and eigenvalues are checked against the trace and determinant.
 
@@ -24,8 +39,14 @@ verified with `checkodesol`, inverses are multiplied back to the identity, and e
 
 * **Ctrl + V** a screenshot anywhere in a workspace, use the **Upload** button, drop an image, or use **Scan with camera**.
 * By default images are read in the browser by Tesseract.js, which works best on clear printed math.
-* For handwriting, add a Claude or Gemini key under **Vision API Key**. The key stays in your browser's localStorage and is
-  sent to your local server only while scanning (`POST /api/ocr`), which forwards it to the provider.
+* Built-in OCR never auto-solves: the text goes into the box with a warning so you can check and edit it first.
+* For exact scanning of integrals, fractions and handwriting, use a vision model in either of two ways:
+  * **For everyone using the site:** set `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) as an environment variable on the server.
+    On Render: service → **Environment** → **Add Environment Variable**. A free key comes from aistudio.google.com.
+    The key stays on the server and is never sent to the browser.
+  * **Just for you:** paste a key under **Vision API Key**. It stays in your browser's localStorage and is sent to the
+    server only while scanning (`POST /api/ocr`), which forwards it to the provider and never stores it.
+* Gemini uses `gemini-2.5-flash` with `gemini-2.0-flash` as a fallback.
 
 ## Run locally
 
@@ -61,8 +82,9 @@ The test suite starts the app on a free port and checks problems from all six su
 |---|---|---|---|
 | POST | `/api/chat` | `{"message": "...", "subject": "calculus"}` | `interpreted_latex`, `answer_latex`, `numeric_value`, `steps`, `alternate_forms`, `plot_data`, `error` |
 | POST | `/api/graph` | `{"functions": "sin(x); x^2", "xmin": -10, "xmax": 10}` | sampled curves, roots, intercepts |
-| POST | `/api/ocr` | multipart `image` + headers `X-Vision-Key`, `X-Vision-Provider` | extracted problem text |
-| GET | `/health` | | `{"status": "ok"}` |
+| POST | `/api/ocr` | multipart `image` + optional headers `X-Gemini-Key` or `X-Anthropic-Key` | extracted problem as LaTeX |
+| GET | `/api/ocr/status` | | `{"vision_enabled": true/false, "provider": "gemini" / "anthropic" / "none"}` |
+| GET | `/health` | | `{"status": "ok", "version": "2.1-accurate-latex"}` |
 
 Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `differential_equations`.
 

@@ -48,7 +48,7 @@ app = FastAPI(title="MATHEMATICA AI", version="3.0.0")
 
 # A small worker pool so a very slow computation cannot block the server forever.
 EXECUTOR = ThreadPoolExecutor(max_workers=4)
-TIME_LIMIT_SECONDS = 12
+TIME_LIMIT_SECONDS = 25
 
 
 # ---------------------------------------------------------------------------
@@ -605,34 +605,153 @@ def solve_indefinite(expr: sp.Expr, x: sp.Symbol) -> dict:
     return result("Indefinite integral", head, steps, f"{pt(F)} + C", f"{head} = {tex(F)} + C")
 
 
+def _is_odd(expr: sp.Expr, x: sp.Symbol) -> bool:
+    return aux(lambda: sp.simplify(expr.subs(x, -x) + expr) == 0, timeout=4.0, default=False)
+
+
+def _quad(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr):
+    """30-digit numerical integral with mpmath, or None if it cannot be computed."""
+    def run():
+        f = sp.lambdify(x, expr, "mpmath")
+        lo = mpmath.mpf(float(a)) if a.is_finite else (-mpmath.inf if a == -sp.oo else mpmath.inf)
+        hi = mpmath.mpf(float(b)) if b.is_finite else (mpmath.inf if b == sp.oo else -mpmath.inf)
+        with mpmath.workdps(30):
+            if a.is_finite:
+                lo = mpmath.mpf(str(sp.N(a, 40)))
+            if b.is_finite:
+                hi = mpmath.mpf(str(sp.N(b, 40)))
+            val = mpmath.quad(f, [lo, hi])
+            if isinstance(val, mpmath.mpc) and abs(val.imag) < mpmath.mpf(10) ** -25:
+                val = val.real
+            return sp.Float(val, 30) if isinstance(val, mpmath.mpf) and mpmath.isfinite(val) else None
+    return aux(run, timeout=8.0)
+
+
+def _exact_from_numeric(val: sp.Float):
+    """Recognise a closed form (rational, pi, e, log 2) for a 30-digit number, or None."""
+    def run():
+        for consts in ([sp.pi, sp.E, sp.log(2)], [sp.pi * sp.log(2)], [sp.pi ** 2], [sp.sqrt(sp.pi)], [sp.sqrt(2)], [sp.sqrt(3)], [sp.log(3)]):
+            try:
+                cand = sp.nsimplify(val, consts, tolerance=1e-10)
+            except Exception:
+                continue
+            if cand.has(sp.Float) or sp.count_ops(cand) > 14:
+                continue
+            if abs(float(sp.N(cand - val, 30))) <= 1e-20 * max(1.0, abs(float(val))):
+                return cand
+        return None
+    return aux(run, timeout=4.0)
+
+
 def solve_definite(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr) -> dict:
     steps = Steps()
     head = rf"\int_{{{tex(a)}}}^{{{tex(b)}}} {tex(expr)}\,d{tex(x)}"
     steps.add("Interpret the input", f"Integrate {pt(expr)} from {pt(a)} to {pt(b)}.", head)
-    F = antiderivative_with_steps(expr, x, steps)
-    value = sp.simplify(sp.integrate(expr, (x, a, b)))
-    if value.has(sp.Integral) or value is sp.nan:
-        raise MathInputError("This definite integral could not be evaluated. It may diverge, for example when the function is undefined inside the interval.")
-    if a.is_finite and b.is_finite:
-        Fb, Fa = sp.simplify(F.subs(x, b)), sp.simplify(F.subs(x, a))
-        steps.add(
-            "Fundamental Theorem of Calculus",
-            f"Evaluate the antiderivative F({x}) = {pt(F)} at the bounds: F({pt(b)}) − F({pt(a)}).",
-            rf"\left[{tex(F)}\right]_{{{tex(a)}}}^{{{tex(b)}}} = F({tex(b)}) - F({tex(a)})",
-        )
-        if Fb.is_finite and Fa.is_finite and sp.simplify(Fb - Fa - value) == 0:
-            steps.add("Substitute the bounds", f"F({pt(b)}) = {pt(Fb)} and F({pt(a)}) = {pt(Fa)}.",
-                      rf"\left({tex(Fb)}\right) - \left({tex(Fa)}\right) = {tex(value)}")
-        else:
-            steps.add("Handle the discontinuity", "The antiderivative is not continuous on the whole interval, so the value is computed with limits.",
+
+    # 1. Direct symbolic integration.
+    value = aux(lambda: sp.integrate(expr, (x, a, b)), timeout=8.0)
+    if value is not None:
+        value = aux(sp.simplify, value, timeout=4.0, default=value)
+    if value is not None and (value is sp.nan or value.has(sp.nan)):
+        raise MathInputError(f"This integral diverges: {pt(expr)} blows up inside [{pt(a)}, {pt(b)}], so the area is not finite.")
+    closed = value is not None and not value.has(sp.Integral)
+    method = "direct"
+    if not closed and a.is_finite and b.is_finite:
+        from sympy.calculus.util import continuous_domain
+        dom = aux(lambda: continuous_domain(expr, x, sp.Interval(a, b)), timeout=4.0)
+        if dom is not None and (sp.Interval.open(a, b) - dom) != sp.S.EmptySet:
+            bad = sp.Interval.open(a, b) - dom
+            removable = aux(lambda: all(sp.limit(expr, x, p).is_finite for p in bad), default=False) if bad.is_FiniteSet else False
+            if not removable:
+                raise MathInputError(f"This integral is improper: {pt(expr)} is undefined at {pt(bad)} inside the interval. "
+                                     "Split it at that point and check each part.")
+
+    if closed:
+        F = None
+        try:
+            F = antiderivative_with_steps(expr, x, steps)
+        except MathInputError:
+            F = None
+        if F is not None and a.is_finite and b.is_finite:
+            Fb, Fa = aux(sp.simplify, F.subs(x, b), default=F.subs(x, b)), aux(sp.simplify, F.subs(x, a), default=F.subs(x, a))
+            steps.add(
+                "Fundamental Theorem of Calculus",
+                f"Evaluate the antiderivative F({x}) = {pt(F)} at the bounds: F({pt(b)}) − F({pt(a)}).",
+                rf"\left[{tex(F)}\right]_{{{tex(a)}}}^{{{tex(b)}}} = F({tex(b)}) - F({tex(a)})",
+            )
+            if Fb.is_finite and Fa.is_finite and aux(lambda: sp.simplify(Fb - Fa - value) == 0, default=False):
+                steps.add("Substitute the bounds", f"F({pt(b)}) = {pt(Fb)} and F({pt(a)}) = {pt(Fa)}.",
+                          rf"\left({tex(Fb)}\right) - \left({tex(Fa)}\right) = {tex(value)}")
+            else:
+                steps.add("Handle the discontinuity", "The antiderivative is not continuous on the whole interval, so the value is computed with limits.",
+                          f"{head} = {tex(value)}")
+        elif F is not None:
+            steps.add("Improper integral", "A bound is infinite, so take the limit of F at that bound.",
                       f"{head} = {tex(value)}")
+        else:
+            steps.add("Evaluate the integral", "SymPy evaluates the definite integral directly.", f"{head} = {tex(value)}")
     else:
-        steps.add("Improper integral", "A bound is infinite, so take the limit of F at that bound.",
-                  f"{head} = {tex(value)}")
+        steps.add("No elementary antiderivative", f"SymPy cannot find an antiderivative of {pt(expr)} in closed form, "
+                  "so use the properties of definite integrals instead.", head)
+        value = None
+        # 2. Odd function on a symmetric interval.
+        if a.is_finite and b.is_finite and sp.simplify(a + b) == 0 and _is_odd(expr, x):
+            steps.add("Odd-function symmetry", f"f(−{x}) = −f({x}) and the interval [{pt(a)}, {pt(b)}] is symmetric about 0, "
+                      "so the areas on each side cancel.",
+                      rf"f(-{tex(x)}) = -f({tex(x)}) \Rightarrow \int_{{-{tex(b)}}}^{{{tex(b)}}} f({tex(x)})\,d{tex(x)} = 0")
+            value, method = sp.Integer(0), "odd"
+        # 3. King's property: I = ∫ f(a+b-x) dx, so 2I = ∫ [f(x) + f(a+b-x)] dx.
+        if value is None and a.is_finite and b.is_finite:
+            reflected = expr.subs(x, a + b - x)
+            summed = aux(lambda: sp.simplify(sp.powsimp(sp.together(expr + reflected), force=True)), timeout=6.0)
+            if summed is not None and not summed.has(sp.Integral):
+                half = aux(lambda: sp.integrate(summed / 2, (x, a, b)), timeout=8.0)
+                if half is not None:
+                    half = aux(sp.simplify, half, default=half)
+                if half is not None and not half.has(sp.Integral) and half.is_finite:
+                    steps.add("King's Property", "Replacing x by a + b − x does not change a definite integral. "
+                              "Adding the two forms of I often cancels the hard part.",
+                              rf"I = \int_{{a}}^{{b}} f(x)\,dx = \int_{{a}}^{{b}} f(a+b-x)\,dx \;\Rightarrow\; "
+                              rf"2I = \int_{{a}}^{{b}} \left[f(x) + f(a+b-x)\right]dx")
+                    steps.add("Reflect the integrand", f"Here a + b = {pt(sp.simplify(a + b))}, so f(a + b − {x}) = {pt(reflected)}.",
+                              rf"f({tex(sp.simplify(a + b - x))}) = {tex(reflected)}")
+                    steps.add("Add f(x) and f(a + b − x)", "The two terms combine into a function we can integrate.",
+                              rf"{tex(expr)} + {tex(reflected)} = {tex(summed)}")
+                    steps.add("Integrate and halve", "Integrate the simpler sum, then divide by 2.",
+                              rf"I = \frac{{1}}{{2}}\int_{{{tex(a)}}}^{{{tex(b)}}} {tex(summed)}\,d{tex(x)} = {tex(half)}")
+                    value, method = half, "king"
+        # 4. High-precision numerical integration.
+        if value is None:
+            num = _quad(expr, x, a, b)
+            if num is None:
+                raise MathInputError("This definite integral could not be evaluated. It may diverge, for example when "
+                                     "the function is undefined inside the interval.")
+            exact = _exact_from_numeric(num)
+            steps.add("Numerical integration", "Compute the integral numerically with 30-digit adaptive quadrature (mpmath).",
+                      rf"{head} \approx {sp.N(num, 20)}")
+            if exact is not None:
+                steps.add("Recognise the exact value", f"The number matches {pt(exact)} to more than 20 digits.",
+                          rf"{sp.N(num, 20)} = {tex(exact)}")
+                value, method = exact, "numeric_exact"
+            else:
+                value, method = sp.Float(num, 15), "numeric"
+
     if value in (sp.oo, -sp.oo, sp.zoo):
         steps.add("Conclusion", "The integral diverges (its value is infinite).", f"{head} = {tex(value)}")
+    elif method != "numeric":
+        check = _quad(expr, x, a, b)
+        if check is not None and value.is_number:
+            diff = aux(lambda: abs(float(sp.N(value - check, 30))), default=None)
+            if diff is not None and diff < 1e-9 * max(1.0, abs(float(check))):
+                steps.add("Verify numerically", "A 30-digit numerical integral agrees with the exact answer.",
+                          rf"{tex(value)} \approx {sp.N(check, 15)}")
+    if method == "numeric":
+        steps.add("Final result", f"≈ {sp.N(value, 15)} (no simpler exact form was found)", rf"{head} \approx {sp.N(value, 15)}")
+        return result("Definite integral", head, steps, f"≈ {sp.N(value, 15)}", rf"{head} \approx {sp.N(value, 15)}",
+                      value=str(value), _value=value, _method=method)
     steps.add("Final result", f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}")
-    return result("Definite integral", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}", value=str(value))
+    return result("Definite integral", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}",
+                  value=str(value), _value=value, _method=method)
 
 
 # ---------------------------------------------------------------------------
@@ -697,7 +816,16 @@ def solve_limit(expr: sp.Expr, x: sp.Symbol, point: sp.Expr, direction: str) -> 
             else:
                 steps.add("Top-heavy", "The numerator grows faster, so the fraction grows without bound.", r"\to \pm\infty")
         else:
-            steps.add("Dominant terms", f"As {x} → {pt(point)}, look at which part of the expression grows fastest.")
+            ln_ = aux(lambda: sp.limit(num, x, point), default=None) if den.has(x) else None
+            ld_ = aux(lambda: sp.limit(den, x, point), default=None) if den.has(x) else None
+            if ln_ is not None and ld_ is not None and ln_.is_infinite and ld_.is_infinite:
+                dn, dd = sp.diff(num, x), sp.diff(den, x)
+                steps.add("Indeterminate form ∞/∞", "Both the numerator and the denominator grow without bound.",
+                          rf"\frac{{{tex(num)}}}{{{tex(den)}}} \to \frac{{\infty}}{{\infty}}")
+                steps.add("L'Hôpital's rule", "Differentiate the numerator and denominator separately.",
+                          rf"\lim \frac{{{tex(num)}}}{{{tex(den)}}} = \lim \frac{{{tex(dn)}}}{{{tex(dd)}}}")
+            else:
+                steps.add("Dominant terms", f"As {x} → {pt(point)}, look at which part of the expression grows fastest.")
 
     if direction == "+-":
         left = sp.limit(expr, x, point, "-")
@@ -1723,7 +1851,7 @@ def real_roots_property(f: sp.Expr, x: sp.Symbol) -> dict:
             "text": ", ".join(f"{r:.6g}" for r in shown)}
 
 
-def key_properties(f: sp.Expr, x: Optional[sp.Symbol], label: str = "f") -> List[dict]:
+def key_properties(f: sp.Expr, x: Optional[sp.Symbol], label: str = "f", integral: bool = True) -> List[dict]:
     props: List[dict] = []
     if x is None or x not in f.free_symbols:
         if not f.free_symbols:
@@ -1748,7 +1876,7 @@ def key_properties(f: sp.Expr, x: Optional[sp.Symbol], label: str = "f") -> List
     d = aux(lambda: sp.simplify(sp.diff(f, x)))
     if d is not None:
         props.append({"label": "First derivative", "latex": rf"{label}'({tex(x)}) = {tex(d)}", "text": pt(d)})
-    F = aux(lambda: sp.integrate(f, x), timeout=5.0)
+    F = aux(lambda: sp.integrate(f, x), timeout=5.0) if integral else None
     if F is None or F.has(sp.Integral):
         props.append({"label": "Indefinite integral", "latex": r"\text{no elementary antiderivative}", "text": "no elementary antiderivative"})
     else:
@@ -1863,7 +1991,8 @@ def solve_problem(raw: str, fmt: str, mode: str, variable: Optional[str]) -> dic
         elif kind == "definite":
             a, b = parse_point(structure["lower"], "lower limit"), parse_point(structure["upper"], "upper limit")
             out = solve_definite(expr, x, a, b)
-            value = sp.simplify(sp.integrate(expr, (x, a, b)))
+            value = out.pop("_value")
+            elementary = out.pop("_method", "direct") == "direct"
             forms = alternate_forms(value, None)
             label = f"Definite integral of {pt(expr)} from {pt(a)} to {pt(b)}"
             lo = float(a) if a.is_finite else None
@@ -1878,7 +2007,7 @@ def solve_problem(raw: str, fmt: str, mode: str, variable: Optional[str]) -> dic
             label = f"Limit of {pt(expr)} as {x} → {pt(point)}"
             center = [float(point)] if point.is_finite else []
             graph = graph_spec([expr], [f"f({x}) = {pt(expr)}"], x, center)
-        props = key_properties(expr, x)
+        props = key_properties(expr, x, integral=not (kind == "definite" and not elementary))
         return build_card_response(kind, out, input_latex, label, forms, graph, props)
 
     # --- plain bodies: systems, equations, expressions, plots ---
@@ -2909,6 +3038,92 @@ def _limit_point(raw: str):
     return raw.strip(), direction
 
 
+# --- Pasted-question clean-up (textbooks, Google, ChatGPT, OCR) -------------------------
+
+BULLET_PATTERN = re.compile(
+    r"^\s*(?:[•·▪◦‣*.]+|\(?\d{1,3}\s*[.)]|(?:Q|Question|Problem|Ex|Example)\s*\.?\s*\d+\s*[:.)\-]?|\(?[a-hA-H]\s*[.)]|\(\s*(?:i{1,3}|iv|v|vi{1,3})\s*\))\s+",
+    flags=re.IGNORECASE)
+ACTION_PREFIX = re.compile(
+    r"^(?:please\s+)?(?:can\s+you\s+|could\s+you\s+)?(?:evaluate|find|compute|calculate|determine|work\s+out|what\s+is|what's|whats|give\s+me|show\s+me)\b"
+    r"\s*(?:the\s+)?(?:(?:exact\s+)?value\s+of\s+)?:?\s*", flags=re.IGNORECASE)
+INT_BOUND = r"(\{[^{}]*\}|-?\d+(?:\.\d+)?|-?(?:pi|oo|π|∞)|[a-z])"
+
+
+def has_matrix_literal(text: str) -> bool:
+    """True for [[1, 2], [3, 4]] or [1, 2; 3, 4], but not for a root index or a bracket used as a parenthesis."""
+    if re.search(r"\[\s*\[", text):
+        return True
+    for m in re.finditer(r"\[", text):
+        if text[max(0, m.start() - 5):m.start()] == "\\sqrt":
+            continue
+        depth, j = 0, m.start()
+        for j in range(m.start(), len(text)):
+            depth += text[j] == "["
+            depth -= text[j] == "]"
+            if depth == 0:
+                break
+        inner, depth2, top_sep = text[m.start() + 1:j], 0, False
+        for ch in inner:
+            depth2 += ch in "({"
+            depth2 -= ch in ")}"
+            if depth2 == 0 and ch in ",;":
+                top_sep = True
+        if top_sep:
+            return True
+    return False
+
+
+def clean_question(raw: str) -> str:
+    """Strip numbering, 'Evaluate'-style prefixes, LaTeX delimiters and Unicode so the router sees plain math."""
+    s = raw.replace("\u00a0", " ").replace("\r", " ").replace("\n", " ").strip()
+    # LaTeX math delimiters and spacing commands.
+    s = re.sub(r"\$\$(.+?)\$\$", r" \1 ", s)
+    s = re.sub(r"\$(.+?)\$", r" \1 ", s)
+    s = re.sub(r"\\[()\[\]]", " ", s)
+    s = re.sub(r"\\(?:displaystyle|textstyle|qquad|quad)\b", " ", s)
+    s = re.sub(r"\\[,;:! ]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    for _ in range(3):
+        before = s
+        s = BULLET_PATTERN.sub("", s, count=1).strip()
+        s = ACTION_PREFIX.sub("", s, count=1).strip()
+        # "Solve" in front of an integral / limit / derivative adds nothing.
+        s = re.sub(r"^solve\s*:?\s*(?=\\|lim\b|limit\b|int\b|integra|∫|d\s*/\s*d|deriv|differen)", "", s, flags=re.IGNORECASE).strip()
+        if s == before:
+            break
+    s = re.sub(r"[\s.?!;:,]+$", "", s)
+    # Unicode integral with limits: ∫_a^b f(x) dx -> integrate f(x) dx from a to b.
+    m = re.match(r"^∫\s*_\s*" + INT_BOUND + r"\s*\^\s*" + INT_BOUND + r"\s*(.+)$", s)
+    if m:
+        lo, hi = (g[1:-1] if g.startswith("{") else g for g in (m.group(1), m.group(2)))
+        s = f"integrate {m.group(3)} from {lo} to {hi}"
+    for old, new in UNICODE_REPLACEMENTS:
+        s = s.replace(old, new)
+    s = re.sub(r"\s+", " ", s).strip()
+    # Grouping brackets and braces become parentheses, except in matrices and real LaTeX.
+    if "\\" not in s and not has_matrix_literal(s):
+        s = s.replace("[", "(").replace("]", ")").replace("{", "(").replace("}", ")")
+        s = re.sub(r"\|([^|]+)\|", r"Abs(\1)", s)
+    return s
+
+
+def looks_garbled(text: str) -> bool:
+    """Catch OCR noise such as 'L114 20' that SymPy would happily read as 2280*L."""
+    t = text.strip()
+    if re.search(r"\d\s+\d", t):                                   # two numbers with only a space between them
+        return True
+    if re.search(r"(?<![A-Za-z])[A-Za-z]\d{2,}\b", t):             # L114, x10
+        return True
+    if not re.search(r"[-+*/^=()|!]", t) and re.search(r"[A-Z]", t) and len(t) > 1:
+        return True                                                # '2280L', 'L 114': no operators at all
+    return False
+
+
+GARBLED_MESSAGE = ("\"{text}\" doesn't look like a complete math problem. It may be a misread scan or a typo. "
+                   "Please check the expression and edit it, for example by adding the missing operators (+, -, *, /, ^) "
+                   "or brackets, then press Solve again.")
+
+
 def chat_solve(message: str, subject: str) -> dict:
     subject = subject if subject in SUBJECTS else "algebra"
     raw = (message or "").strip()
@@ -2917,11 +3132,16 @@ def chat_solve(message: str, subject: str) -> dict:
     if len(raw) > 1500:
         raise MathInputError("That message is too long. Please keep a problem under 1,500 characters.")
     raw = latex_matrices_to_text(raw)
-    if looks_like_latex(raw) and "[" not in raw:
+    raw = clean_question(raw)
+    if not raw:
+        raise MathInputError("Type a math problem first, or pick one of the examples.")
+    if "\\" in raw and not has_matrix_literal(raw):
         structure = detect_latex_structure(raw)
         if structure["kind"]:
             return solve_problem(raw, "latex", "auto", None)
         raw = latex_to_text(raw)
+    elif looks_like_latex(raw) and not has_matrix_literal(raw):
+        raw = raw.replace("{", "(").replace("}", ")")
     text = normalize_text(raw)
     low = text.lower()
 
@@ -2997,9 +3217,13 @@ def chat_solve(message: str, subject: str) -> dict:
         point, direction = _limit_point(m.group(3))
         sign = direction if direction in "+-" and direction != "+-" else ""
         return solve_problem(f"lim {m.group(2)}->{point.replace(' ', '')}{sign} {m.group(1)}", "text", "auto", None)
-    m = re.match(r"^lim(?:it)?\s*_\s*\{?\(?\s*([a-z])\s*->\s*([^\s)}]+)\s*\)?\}?\s*(.+)$", text, flags=re.IGNORECASE)
+    # lim x->0 f, lim (x -> 0) [f], lim_{x->0} f, limit x -> 0+ f
+    m = re.match(r"^lim(?:it)?\s*_?\s*(\()?\s*([a-z])\s*(?:->|to|approaches|tends to)\s*([^\s()]+(?:\^?\([+-]\))?)\s*(?(1)\))\s*(?:of\s+)?(.+)$",
+                 text, flags=re.IGNORECASE)
     if m:
-        return solve_problem(f"lim {m.group(1)}->{m.group(2)} {m.group(3)}", "text", "auto", None)
+        point, direction = _limit_point(m.group(3))
+        sign = direction if direction in ("+", "-") else ""
+        return solve_problem(f"lim {m.group(2)}->{point.replace(' ', '')}{sign} {m.group(4)}", "text", "auto", None)
 
     # Identities.
     m = re.match(r"^(?:prove|verify|show|check|confirm|is it true)(?:\s+that)?\s+(.+?=.+)$", text, flags=re.IGNORECASE)
@@ -3026,6 +3250,8 @@ def chat_solve(message: str, subject: str) -> dict:
                  text, flags=re.IGNORECASE)
     if m:
         verb, body = m.group(1).lower(), m.group(2)
+        if looks_garbled(body):
+            raise MathInputError(GARBLED_MESSAGE.format(text=body))
         mode = {"factorise": "factor", "factorize": "factor", "approximate": "evaluate", "numeric value of": "evaluate",
                 "decimal value of": "evaluate"}.get(verb, verb)
         variable = None
@@ -3041,6 +3267,9 @@ def chat_solve(message: str, subject: str) -> dict:
     if unknown:
         raise MathInputError(f"I couldn't understand \"{unknown[0]}\". Write the problem with math notation or one of the "
                              "supported commands (solve, simplify, factor, expand, integrate, derivative, limit, series, plot).")
+
+    if looks_garbled(text):
+        raise MathInputError(GARBLED_MESSAGE.format(text=text))
 
     # Several plain expressions -> plot them together.
     parts = split_commas_top(text)
@@ -3152,12 +3381,10 @@ def chat_answer(message: str, subject: str) -> dict:
 # Raw HTTPS (urllib) keeps requirements.txt to the six packages the project specifies.
 
 OCR_PROMPT = (
-    "Transcribe the math problem in this image as ONE line of plain text that a solver can read. "
-    "Use ^ for powers, * where multiplication is ambiguous, sqrt(), pi, oo for infinity, and words for operations, e.g. "
-    "'integrate x^2*sin(x) from 0 to 1', 'd/dx (x^3*sin(x))', 'limit of sin(3x)/x as x -> 0', '2x^2 + 3x - 5 = 0', "
-    "'determinant of [[2, 5], [1, 3]]', \"y'' + y = sin(x)\". If there are several problems, give only the first. "
-    "Reply with the text only, no explanation. If there is no math in the image, reply NONE."
+    "Transcribe ONLY the exact mathematical expression or question in this image into clean LaTeX. "
+    "Return ONLY the math/question text, with zero explanation and no markdown code fences."
 )
+GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_MODEL = "claude-opus-5-5"
 ANTHROPIC_VERSION = "2026-10-21"
@@ -3201,24 +3428,72 @@ def claude_vision(image_b64: str, media_type: str, key: str) -> str:
     return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
 
 
-def gemini_vision(image_b64: str, media_type: str, key: str, model: str) -> str:
-    model = model if re.fullmatch(r"[A-Za-z0-9.\-]{1,60}", model or "") else "gemini-2.5-flash"
-    data = _post_json(GEMINI_URL.format(model=model), {
-        "contents": [{"parts": [{"inline_data": {"mime_type": media_type, "data": image_b64}}, {"text": OCR_PROMPT}]}],
-    }, {"x-goog-api-key": key})
-    cands = data.get("candidates") or []
-    if not cands:
-        raise MathInputError("Gemini returned no text for this image.")
-    return "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", []))
+def gemini_vision(image_b64: str, media_type: str, key: str, model: str = "") -> str:
+    """Gemini Vision with gemini-2.5-flash first and gemini-2.0-flash as the fallback model."""
+    models = [model] if re.fullmatch(r"[A-Za-z0-9.\-]{1,60}", model or "") else []
+    models += [m for m in GEMINI_MODELS if m not in models]
+    last_error = None
+    for name in models:
+        try:
+            data = _post_json(GEMINI_URL.format(model=name), {
+                "contents": [{"parts": [{"inline_data": {"mime_type": media_type, "data": image_b64}}, {"text": OCR_PROMPT}]}],
+            }, {"x-goog-api-key": key})
+        except MathInputError as exc:
+            if "rejected the key" in str(exc):
+                raise
+            last_error = exc
+            continue
+        cands = data.get("candidates") or []
+        text = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", [])) if cands else ""
+        if text.strip():
+            return text
+        last_error = MathInputError("Gemini returned no text for this image.")
+    raise last_error or MathInputError("Gemini returned no text for this image.")
 
 
 def clean_ocr_reply(text: str) -> str:
     text = (text or "").strip()
     text = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", text).strip()
-    text = text.strip("`$ ").splitlines()[0].strip() if text else ""
+    text = re.sub(r"^\$\$|\$\$$", "", text).strip()
+    text = re.sub(r"^\$|\$$", "", text).strip()
+    text = re.sub(r"\s*\n\s*", " ", text).strip("` ")
     if not text or text.upper() == "NONE":
         raise MathInputError("No math was found in that image. Try a clearer or tighter crop.")
     return text
+
+
+def server_vision_provider() -> str:
+    """Which vision key the server itself holds (from Render / .env environment variables)."""
+    if (os.getenv("GEMINI_API_KEY") or "").strip():
+        return "gemini"
+    if (os.getenv("ANTHROPIC_API_KEY") or "").strip():
+        return "anthropic"
+    return "none"
+
+
+def vision_candidates(request: Request) -> List[tuple]:
+    """(provider, key) pairs to try: server keys first, then the browser's own key from the request headers."""
+    out = []
+    for env, provider in (("GEMINI_API_KEY", "gemini"), ("ANTHROPIC_API_KEY", "anthropic")):
+        k = (os.getenv(env) or "").strip()
+        if k:
+            out.append((provider, k))
+    for header, provider in (("x-gemini-key", "gemini"), ("x-anthropic-key", "anthropic")):
+        k = (request.headers.get(header) or "").strip()
+        if k:
+            out.append((provider, k))
+    legacy = (request.headers.get("x-vision-key") or "").strip()
+    if legacy:
+        provider = (request.headers.get("x-vision-provider") or "auto").strip().lower()
+        if provider not in ("gemini", "anthropic"):
+            provider = "gemini" if legacy.startswith("AIza") else "anthropic"
+        out.append((provider, legacy))
+    seen, unique = set(), []
+    for item in out:
+        if item not in seen:
+            seen.add(item)
+            unique.append(item)
+    return unique
 
 
 # ---------------------------------------------------------------------------
@@ -3269,9 +3544,12 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
+APP_VERSION = "2.1-accurate-latex"
+
+
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "version": APP_VERSION}
 
 
 @app.post("/api/chat")
@@ -3296,28 +3574,34 @@ def api_graph(req: GraphRequest):
     return respond(sample, req)
 
 
+@app.get("/api/ocr/status")
+def api_ocr_status() -> dict:
+    provider = server_vision_provider()
+    return {"vision_enabled": provider != "none", "provider": provider}
+
+
 @app.post("/api/ocr")
 def api_ocr(request: Request, image: UploadFile = File(...)):
-    key = (request.headers.get("x-vision-key") or "").strip()
-    provider = (request.headers.get("x-vision-provider") or "auto").strip().lower()
-    model = (request.headers.get("x-gemini-model") or "gemini-2.5-flash").strip()
-    if not key:
+    candidates = vision_candidates(request)
+    model = (request.headers.get("x-gemini-model") or "").strip()
+    if not candidates:
         return JSONResponse({"ok": True, "engine": "browser", "text": None,
-                             "message": "No vision key set, so the browser's built-in OCR (Tesseract.js) reads the image."})
+                             "message": "No vision key is set, so the browser's built-in OCR (Tesseract.js) reads the image."})
     media_type = (image.content_type or "").lower()
     if media_type not in OCR_TYPES:
         return JSONResponse(error_payload("Please use a PNG, JPG, WEBP or GIF image."), status_code=400)
     content = image.file.read(OCR_MAX_BYTES + 1)
     if len(content) > OCR_MAX_BYTES:
         return JSONResponse(error_payload("That image is larger than 8 MB. Please crop it or use a smaller screenshot."), status_code=400)
-    if provider == "auto":
-        provider = "gemini" if key.startswith("AIza") else "anthropic"
     b64 = base64.b64encode(content).decode("ascii")
-    try:
-        raw = gemini_vision(b64, media_type, key, model) if provider == "gemini" else claude_vision(b64, media_type, key)
-        return JSONResponse({"ok": True, "engine": "gemini" if provider == "gemini" else "claude", "text": clean_ocr_reply(raw)})
-    except MathInputError as exc:
-        return JSONResponse(error_payload(str(exc)), status_code=502)
+    last = None
+    for provider, key in candidates:
+        try:
+            raw = gemini_vision(b64, media_type, key, model) if provider == "gemini" else claude_vision(b64, media_type, key)
+            return JSONResponse({"ok": True, "engine": "gemini" if provider == "gemini" else "claude", "text": clean_ocr_reply(raw)})
+        except MathInputError as exc:
+            last = exc
+    return JSONResponse(error_payload(str(last)), status_code=502)
 
 
 if __name__ == "__main__":

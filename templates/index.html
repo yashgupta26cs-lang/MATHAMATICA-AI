@@ -111,6 +111,7 @@
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .key-state { font-size: 12px; color: var(--muted); margin-top: 8px; }
   .key-state.on { color: var(--ok); }
+  .key-server { color: var(--ok); }
 
   .stream { flex: 1; overflow-y: auto; scroll-behavior: auto; }
   .stream-inner { max-width: 900px; margin: 0 auto; padding: 24px 20px 32px; display: flex; flex-direction: column; gap: 18px; }
@@ -186,6 +187,10 @@
   .img-strip .s { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
   .img-strip .s.ok { color: var(--ok); }
   .img-strip .s.err { color: var(--err); }
+  .ocr-warn { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px; border: 1px solid #F59E0B; border-left: 4px solid #B45309; background: #FFFBEB; color: #78350F; font-size: 13px; line-height: 1.45; }
+  .ocr-warn[hidden] { display: none; }
+  .ocr-warn b { color: #78350F; }
+  .ocr-warn button { flex: none; margin-left: auto; font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #B45309; background: #FFFFFF; color: #78350F; cursor: pointer; border-radius: 0; }
   .symbols { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; }
   .symbols::-webkit-scrollbar { display: none; }
   .chip { flex: none; height: 28px; min-width: 34px; padding: 0 9px; border: 1px solid var(--border); background: var(--surface); font: 13px var(--mono); }
@@ -282,7 +287,9 @@
       <h4>Vision API Key (optional)</h4>
       <p>Without a key, images are read in your browser by built-in OCR (Tesseract.js), which works best on clear printed math.
          A Claude or Gemini key reads handwriting and complex layouts more accurately. The key is stored only in this browser's localStorage and is sent
-         to your local MATHEMATICA AI server only while scanning, which forwards it to the provider.</p>
+         to the MATHEMATICA AI server only while scanning, which forwards it to the provider and never stores it.
+         A free Gemini key (aistudio.google.com) is enough for exact scanning of integrals and fractions.</p>
+      <p class="key-server" id="key-server" hidden></p>
       <label class="field">Provider
         <select id="key-provider"><option value="auto">Auto-detect from key</option><option value="anthropic">Anthropic Claude</option><option value="gemini">Google Gemini</option></select>
       </label>
@@ -305,6 +312,7 @@
 
   <div class="composer">
     <div class="composer-inner">
+      <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b>Please check the scanned text before solving.</b> Built-in OCR often misreads integrals, fractions and powers, so it was placed in the box for you to review and edit. Adding a free Gemini Vision key unlocks exact equation scanning for integrals and fractions.</div><button type="button" id="ocr-warn-key">Add Vision key</button></div>
       <div class="img-strip" id="img-strip" hidden>
         <img id="img-thumb" alt="Attached image">
         <div class="s" id="img-status">Scanning image…</div>
@@ -523,7 +531,12 @@
   // =====================================================================
   // Routing between the two pages
   // =====================================================================
-  const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false };
+  const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false, serverVision: "none" };
+  fetch("/api/ocr/status").then((r) => r.json()).then((d) => {
+    state.serverVision = d && d.vision_enabled ? d.provider : "none";
+    const n = document.getElementById("key-server");
+    if (n && state.serverVision !== "none") { n.hidden = false; n.textContent = "This server already has a " + (state.serverVision === "gemini" ? "Gemini" : "Claude") + " Vision key, so images are scanned exactly even without your own key."; }
+  }).catch(() => {});
 
   function route() {
     const m = location.hash.match(/^#\/(\w+)/);
@@ -645,6 +658,7 @@
       return;
     }
     state.busy = true;
+    $("ocr-warn").hidden = true;
     $("send-btn").disabled = true;
     const subject = state.subject;
     const userNode = el("div", "msg-user");
@@ -824,7 +838,7 @@
   // =====================================================================
   function setImageStatus(msg, kind) { const s = $("img-status"); s.textContent = msg; s.className = "s" + (kind ? " " + kind : ""); }
   function clearImage() {
-    state.image = null; ocr.run++; state.ocrBusy = false;
+    state.image = null; ocr.run++; state.ocrBusy = false; $("ocr-warn").hidden = true;
     $("img-strip").hidden = true; $("img-thumb").removeAttribute("src"); setImageStatus("", "");
   }
   $("img-remove").addEventListener("click", () => { clearImage(); input.focus(); });
@@ -897,10 +911,11 @@
     $("img-strip").hidden = false;
     state.ocrBusy = true;
     setImageStatus("Scanning image…", "");
+    $("ocr-warn").hidden = true;
     const key = store.get("mathematica_vision_key");
     let text = "", engine = "", note = "";
     try {
-      if (key) {
+      if (key || state.serverVision !== "none") {
         try {
           const r = await visionOcr(dataUrl, key);
           text = r.text; engine = r.engine === "gemini" ? "Gemini vision" : "Claude vision";
@@ -917,7 +932,12 @@
       if (!text) { setImageStatus(note + "No math was found in the image. Try a closer, sharper crop.", "err"); return; }
       input.value = text; autoGrow(); input.focus();
       input.setSelectionRange(text.length, text.length);
-      setImageStatus(note + "Extracted with " + engine + ". Check it in the box below, then press Enter.", "ok");
+      if (engine === "built-in OCR") {
+        $("ocr-warn").hidden = false;
+        setImageStatus(note + "Read with built-in OCR. Review and edit the text below, then press Solve.", "");
+      } else {
+        setImageStatus(note + "Extracted with " + engine + ". Check it in the box below, then press Solve.", "ok");
+      }
     } catch (e) {
       if (my === ocr.run) setImageStatus("Scan failed: " + (e && e.message ? e.message : e), "err");
     } finally {
@@ -930,13 +950,16 @@
     form.append("image", blob, "scan.jpg");
     let res;
     try {
-      res = await fetch("/api/ocr", { method: "POST", body: form, headers: {
-        "X-Vision-Key": key,
-        "X-Vision-Provider": store.get("mathematica_vision_provider") || "auto",
-        "X-Gemini-Model": store.get("mathematica_gemini_model") || "gemini-2.5-flash" } });
-    } catch (e) { throw new Error("Could not reach the local server for vision OCR."); }
+      const headers = { "X-Gemini-Model": store.get("mathematica_gemini_model") || "gemini-2.5-flash" };
+      if (key) {
+        let provider = store.get("mathematica_vision_provider") || "auto";
+        if (provider !== "gemini" && provider !== "anthropic") provider = key.startsWith("AIza") ? "gemini" : "anthropic";
+        headers[provider === "gemini" ? "X-Gemini-Key" : "X-Anthropic-Key"] = key;
+      }
+      res = await fetch("/api/ocr", { method: "POST", body: form, headers });
+    } catch (e) { throw new Error("Could not reach the server for vision OCR."); }
     const data = await res.json().catch(() => ({ ok: false, error: "Unreadable OCR response." }));
-    if (!data.ok || !data.text) throw new Error(data.error || "The vision API returned no text.");
+    if (!data.ok || !data.text) throw new Error(data.error || data.message || "The vision API returned no text.");
     return data;
   }
   async function tesseractRead(canvas) {
@@ -1029,6 +1052,7 @@
     }
   }
   function closeKeyPop() { $("key-pop").hidden = true; $("key-btn").setAttribute("aria-expanded", "false"); }
+  $("ocr-warn-key").addEventListener("click", (e) => { e.stopPropagation(); $("key-btn").click(); });
   $("key-btn").addEventListener("click", () => {
     const open = $("key-pop").hidden;
     $("key-pop").hidden = !open;
