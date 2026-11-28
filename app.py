@@ -1,21 +1,27 @@
 """
 MATHEMATICA AI - FastAPI + SymPy backend.
 
-Step-by-step calculus, trigonometry, algebra and graphing with a
-Wolfram Alpha-style 4-card answer (interpretation, steps, plot, properties).
+A verified symbolic solver for six subjects (calculus, trigonometry, linear
+algebra, graphs, algebra and differential equations). Every answer comes back
+as structured JSON with the interpreted problem, the exact answer, a decimal
+value, truthful step-by-step working, alternate forms and Plotly data.
 
 Run locally:
     pip install -r requirements.txt
-    uvicorn app:app --reload
+    uvicorn app:app --host 127.0.0.1 --port 8000
 
 Deploy on Render:
     Build command: pip install -r requirements.txt
     Start command: uvicorn app:app --host 0.0.0.0 --port $PORT
 """
 
+import base64
+import json
 import math
 import os
 import re
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import fields, is_dataclass
 from pathlib import Path
@@ -23,7 +29,7 @@ from typing import Callable, List, Optional
 
 import mpmath
 import sympy as sp
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
@@ -38,7 +44,7 @@ from sympy.parsing.sympy_parser import (
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_FILE = BASE_DIR / "templates" / "index.html"
 
-app = FastAPI(title="MATHEMATICA AI", version="2.0.0")
+app = FastAPI(title="MATHEMATICA AI", version="3.0.0")
 
 # A small worker pool so a very slow computation cannot block the server forever.
 EXECUTOR = ThreadPoolExecutor(max_workers=4)
@@ -73,6 +79,15 @@ class Steps:
 
 
 BADGE_KEYWORDS = [
+    ("cofactor", "Cofactor Expansion"), ("minor", "Cofactor Expansion"), ("characteristic", "Characteristic Equation"),
+    ("solve for λ", "Eigenvalues"), ("null space", "Null Space"), ("gauss", "Gaussian Elimination"),
+    ("pivot", "Pivots"), ("entry (", "Matrix Product"), ("sizes", "Dimensions"), ("2×2", "Formula"),
+    ("add the diagonal", "Trace"), ("swap rows", "Transpose"), ("separate the variables", "Separation of Variables"),
+    ("integrating factor", "Integrating Factor"), ("standard form y'", "Standard Form"), ("classify", "Classify"),
+    ("homogeneous solution", "Homogeneous Solution"), ("particular solution", "Particular Solution"),
+    ("initial condition", "Initial Conditions"), ("integrate both sides", "Integration"), ("k = ", "Taylor Coefficient"),
+    ("maclaurin formula", "Series Formula"), ("taylor formula", "Series Formula"), ("counterexample", "Counterexample"),
+    ("compare", "Compare"), ("decompose", "Partial Fractions"), ("polynomial division", "Polynomial Division"),
     ("interpret", "Setup"), ("check", "Verify"), ("final", "Result"), ("conclusion", "Result"),
     ("l'hôpital", "L'Hôpital's Rule"), ("by parts", "Integration by Parts"), ("u-substitution", "u-Substitution"),
     ("trigonometric substitution", "Trig Substitution"), ("quadratic formula", "Quadratic Formula"),
@@ -617,7 +632,7 @@ def solve_definite(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr) -> dict:
     if value in (sp.oo, -sp.oo, sp.zoo):
         steps.add("Conclusion", "The integral diverges (its value is infinite).", f"{head} = {tex(value)}")
     steps.add("Final result", f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}")
-    return result("Definite integral", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}")
+    return result("Definite integral", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}", value=str(value))
 
 
 # ---------------------------------------------------------------------------
@@ -702,7 +717,7 @@ def solve_limit(expr: sp.Expr, x: sp.Symbol, point: sp.Expr, direction: str) -> 
         return result("Limit", head, steps, "The limit does not exist (the function oscillates).", rf"{head}\ \text{{does not exist}}")
     value = sp.simplify(value)
     steps.add("Final result", f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}")
-    return result("Limit", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}")
+    return result("Limit", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}", value=str(value))
 
 
 # ---------------------------------------------------------------------------
@@ -842,7 +857,7 @@ def trig_solve(eq: sp.Eq, x: sp.Symbol) -> dict:
                     break
         return result("Solve trig equation", head, steps, f"{x} = {sol_txt} in [0, 2π)",
                       rf"{tex(x)} = {sol_tex}\quad \text{{in }} [0, 2\pi)",
-                      general_latex=rf"{tex(x)} \in {tex(general)}")
+                      general_latex=rf"{tex(x)} \in {tex(general)}", solutions=[str(s) for s in sols])
     steps.add("Final result", "", rf"{tex(x)} \in {tex(general)}")
     return result("Solve trig equation", head, steps, pt(general), rf"{tex(x)} \in {tex(general)}")
 
@@ -1920,7 +1935,7 @@ def solve_problem(raw: str, fmt: str, mode: str, variable: Optional[str]) -> dic
     x = parse_variable(variable, expr) if expr.free_symbols else None
     if not expr.free_symbols or mode == "evaluate":
         out = evaluate_numeric(text)
-        return build_card_response("evaluate", out, input_latex, f"Evaluate {pt(parse_math(text, 'expression', evaluate=False))}",
+        return build_card_response("evaluate", out, input_latex, f"Evaluate {pt(parse_math(text, 'expression', evaluate=False)).replace('*pi/180', '°')}",
                                    alternate_forms(expr, None), None, key_properties(expr, None))
     if mode == "factor" or (mode == "auto" and not has_trig(expr) and x is not None and expr.is_polynomial(x)
                             and sp.degree(expr, x) >= 2 and sp.factor(expr) != sp.expand(expr)):
@@ -1935,19 +1950,70 @@ def solve_problem(raw: str, fmt: str, mode: str, variable: Optional[str]) -> dic
                                alternate_forms(expr, x), graph, key_properties(expr, x))
 
 
+def show_tex(e) -> str:
+    """LaTeX for an unevaluated expression, written the way a person would type it."""
+    try:
+        if e.is_Add:
+            out = ""
+            for i, term in enumerate(e.args):
+                neg = term.is_Mul and term.args and term.args[0] == -1 or (term.is_Number and term < 0)
+                if neg:
+                    rest = -term if term.is_Number else sp.Mul(*term.args[1:], evaluate=False)
+                    body = show_tex(rest)
+                    out += ("-" if i == 0 else " - ") + (rf"\left({body}\right)" if rest.is_Add else body)
+                else:
+                    out += ("" if i == 0 else " + ") + show_tex(term)
+            return out
+        if e.is_Mul:
+            args = list(e.args)
+            sign = ""
+            if args and args[0] == -1 and len(args) > 1:
+                sign, args = "-", args[1:]
+            nums = [a for a in args if not (a.is_Pow and a.exp == -1)]
+            dens = [a.base for a in args if a.is_Pow and a.exp == -1]
+            nums = [a for a in nums if a != 1] or [sp.Integer(1)]
+
+            def join(items):
+                parts = []
+                for a in items:
+                    t = show_tex(a)
+                    parts.append((rf"\left({t}\right)" if a.is_Add else t, a.is_Number))
+                out = parts[0][0]
+                for (prev, prev_num), (cur, cur_num) in zip(parts, parts[1:]):
+                    out += (r" \cdot " if prev_num and cur_num else " ") + cur
+                return out
+            if dens:
+                return sign + rf"\frac{{{join(nums)}}}{{{join(dens)}}}"
+            return sign + join(nums)
+        if e.is_Pow:
+            if e.exp == sp.Rational(1, 2):
+                return rf"\sqrt{{{show_tex(e.base)}}}"
+            base = show_tex(e.base)
+            if e.base.is_Add or e.base.is_Mul or e.base.is_Pow or (e.base.is_Number and e.base < 0):
+                base = rf"\left({base}\right)"
+            return rf"{base}^{{{show_tex(e.exp)}}}"
+        if isinstance(e, sp.Function) and e.args:
+            return rf"\{e.func.__name__}\left({', '.join(show_tex(a) for a in e.args)}\right)" if e.func.__name__ in (
+                "sin", "cos", "tan", "sec", "csc", "cot", "sinh", "cosh", "tanh", "log", "exp") else tex(e)
+        return tex(e)
+    except Exception:
+        return tex(e)
+
+
 def evaluate_numeric(text: str) -> dict:
-    shown = parse_math(text, "expression", evaluate=False)
+    shown_expr = parse_math(text, "expression", evaluate=False)
+    shown_tex = re.sub(r"\\frac\{(\d+(?:\.\d+)?) \\pi\}\{180\}", r"\1^{\\circ}", show_tex(shown_expr))
     value = sp.simplify(parse_math(text, "expression"))
     steps = Steps()
-    steps.add("Interpret the input", f"Evaluate {pt(shown)}.", tex(shown))
+    steps.add("Interpret the input", f"Evaluate {pt(shown_expr).replace('*pi/180', '°')}.", shown_tex)
     if value.free_symbols:
         raise MathInputError("This expression contains variables, so it can't be evaluated to a number.")
-    steps.add("Evaluate exactly", "Combine fractions, powers and roots exactly.", f"{tex(shown)} = {tex(value)}")
-    num = sp.N(value, 12)
+    steps.add("Evaluate exactly", "Combine fractions, powers, roots and known function values exactly.", f"{shown_tex} = {tex(value)}")
+    num = sp.N(value, 15)
     if value != num and num.is_number:
         steps.add("Decimal approximation", f"{pt(value)} ≈ {num}", rf"{tex(value)} \approx {tex(num)}")
-    steps.add("Final result", pt(value), f"{tex(shown)} = {tex(value)}")
-    return result("Evaluate", tex(shown), steps, pt(value) + approx_text(value), f"{tex(shown)} = {tex(value)}")
+    steps.add("Final result", pt(value), f"{shown_tex} = {tex(value)}")
+    return result("Evaluate", shown_tex, steps, pt(value) + approx_text(value), f"{shown_tex} = {tex(value)}", value=str(value))
 
 
 def solve_graph_mode(parts: List[str], input_latex: Optional[str]) -> dict:
@@ -1987,34 +2053,1181 @@ def build_card_response(kind: str, out: dict, input_latex: Optional[str], label:
         "general_latex": out.get("general_latex"),
         "graph": graph,
         "properties": props,
+        "value": out.get("value"),
+        "solutions": out.get("solutions"),
     }
+
+# ---------------------------------------------------------------------------
+# Input clean-up for typed text, OCR output and natural-language prompts
+# ---------------------------------------------------------------------------
+
+UNICODE_REPLACEMENTS = [
+    ("\u00a0", " "), ("×", "*"), ("·", "*"), ("⋅", "*"), ("∙", "*"), ("÷", "/"), ("∕", "/"),
+    ("−", "-"), ("–", "-"), ("—", "-"), ("‐", "-"), ("⁻¹", "^(-1)"),
+    ("²", "^2"), ("³", "^3"), ("⁴", "^4"), ("⁵", "^5"), ("⁶", "^6"), ("⁷", "^7"), ("⁸", "^8"), ("⁹", "^9"),
+    ("¹", "^1"), ("⁰", "^0"), ("ⁿ", "^n"), ("π", "pi"), ("∞", "oo"), ("θ", "theta"), ("λ", "lambda"),
+    ("→", "->"), ("⟶", "->"), ("⇒", "->"), ("′′", "''"), ("″", "''"), ("′", "'"), ("’", "'"), ("‘", "'"),
+    ("“", '"'), ("”", '"'), ("∫", " integrate "), ("½", "(1/2)"), ("¼", "(1/4)"), ("¾", "(3/4)"),
+]
+
+FILLER_PATTERNS = [
+    r"^\s*(?:please\s+)?(?:can you\s+|could you\s+)?",
+    r"^\s*(?:what\s+is|what's|whats|find|calculate|compute|determine|work out|evaluate the|give me|show me)\s+(?:the\s+)?",
+]
+
+TRIG_POWER_FUNCS = "arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|log|ln"
+
+
+def _matching_paren(s: str, start: int) -> int:
+    depth = 0
+    for j in range(start, len(s)):
+        if s[j] == "(":
+            depth += 1
+        elif s[j] == ")":
+            depth -= 1
+            if depth == 0:
+                return j
+    return -1
+
+
+def rewrite_function_powers(text: str) -> str:
+    """sin^2(x) -> (sin(x))^2 and sin^2 x -> (sin(x))^2, so powers apply to the value, not the argument."""
+    pattern = re.compile(r"\b(" + TRIG_POWER_FUNCS + r")\s*\^\s*(\(\s*-?\d+\s*\)|-?\d+)\s*")
+    for _ in range(10):
+        m = pattern.search(text)
+        if not m:
+            break
+        name, power, pos = m.group(1), m.group(2).strip("() "), m.end()
+        if pos < len(text) and text[pos] == "(":
+            end = _matching_paren(text, pos)
+            if end < 0:
+                break
+            arg = text[pos + 1:end]
+            text = text[:m.start()] + f"({name}({arg}))^({power})" + text[end + 1:]
+        else:
+            am = re.match(r"[A-Za-z0-9.]+", text[pos:])
+            if not am:
+                break
+            arg = am.group(0)
+            text = text[:m.start()] + f"({name}({arg}))^({power})" + text[pos + len(arg):]
+    return text
+
+
+def latex_matrices_to_text(text: str) -> str:
+    def repl(m):
+        rows = [r.strip() for r in re.split(r"\\\\", m.group(2)) if r.strip()]
+        return "[" + "; ".join(", ".join(c.strip() for c in r.split("&")) for r in rows) + "]"
+    return re.sub(r"\\begin\{([pbvBV]?matrix|array)\}(?:\{[^}]*\})?(.*?)\\end\{\1\}", repl, text, flags=re.DOTALL)
+
+
+def normalize_text(text: str) -> str:
+    """Fix common OCR and typing quirks before any parsing."""
+    for old, new in UNICODE_REPLACEMENTS:
+        text = text.replace(old, new)
+    text = re.sub(r"√\s*\(", "sqrt(", text)
+    text = re.sub(r"√\s*([A-Za-z0-9.]+)", r"sqrt(\1)", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s*=\s*\?+\s*$", "", text)          # "2+2 = ?" -> "2+2"
+    text = re.sub(r"[?.!]+\s*$", "", text).strip()     # trailing punctuation
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*(?:°|degrees?\b|deg\b)", r"(\1*pi/180)", text, flags=re.IGNORECASE)
+    for pat in FILLER_PATTERNS:
+        text = re.sub(pat, "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bln\b", "log", text)
+    text = rewrite_function_powers(text)
+    return text.strip()
+
+
+def split_commas_top(text: str) -> List[str]:
+    parts, depth, cur = [], 0, []
+    for ch in text:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch in ",;\n" and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur))
+    return [p.strip() for p in parts if p.strip()]
+
+
+def strip_wrt(body: str, default: str = "x"):
+    m = re.search(r"\s+(?:with respect to|wrt|w\.r\.t\.?|for)\s+([a-z])\s*$", body, flags=re.IGNORECASE)
+    if m:
+        return body[:m.start()].strip(), m.group(1)
+    return body.strip(), default
+
+
+ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "1st": 1, "2nd": 2, "3rd": 3}
+
+
+def num_value(expr) -> Optional[str]:
+    """High-precision decimal for a real or complex number, or None."""
+    try:
+        if expr is None or not isinstance(expr, sp.Basic) or expr.free_symbols or expr.has(sp.zoo, sp.nan):
+            return None
+        if expr in (sp.oo, -sp.oo):
+            return None
+        val = sp.N(expr, 20)
+        if not val.is_number:
+            return None
+        re_part, im_part = val.as_real_imag()
+        if abs(im_part) < sp.Float("1e-18"):
+            text = mpmath.nstr(mpmath.mpf(str(re_part)), 15)
+            return text[:-2] if text.endswith(".0") else text
+        return f"{mpmath.nstr(mpmath.mpf(str(re_part)), 12)} {'+' if im_part >= 0 else '-'} {mpmath.nstr(abs(mpmath.mpf(str(im_part))), 12)}i"
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Linear algebra
+# ---------------------------------------------------------------------------
+
+MATRIX_ENTRY_LIMIT = 6
+
+
+def _bracket_groups(text: str) -> List[tuple]:
+    """Top-level [...] groups as (start, end) index pairs."""
+    groups, depth, start = [], 0, None
+    for i, ch in enumerate(text):
+        if ch == "[":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth < 0:
+                raise MathInputError("There is a ']' without a matching '['.")
+            if depth == 0:
+                groups.append((start, i + 1))
+    if depth != 0:
+        raise MathInputError("A '[' is never closed. Matrices look like [[1, 2], [3, 4]] or [1, 2; 3, 4].")
+    return groups
+
+
+def parse_matrix(literal: str) -> sp.Matrix:
+    inner = literal.strip()[1:-1].strip()
+    if not inner:
+        raise MathInputError("The matrix is empty. Example: [[1, 2], [3, 4]].")
+    if "[" in inner:
+        rows_text = [inner[a + 1:b - 1] for a, b in _bracket_groups(inner)]
+    else:
+        rows_text = [r for r in inner.split(";") if r.strip()]
+    rows = []
+    for r in rows_text:
+        cells = split_commas_top(r) if "," in r else r.split()
+        rows.append([parse_math(normalize_text(c), "matrix entry") for c in cells])
+    if not rows or any(len(r) != len(rows[0]) for r in rows):
+        raise MathInputError("Every row of the matrix needs the same number of entries.")
+    if len(rows) > MATRIX_ENTRY_LIMIT or len(rows[0]) > MATRIX_ENTRY_LIMIT:
+        raise MathInputError(f"Please keep matrices at most {MATRIX_ENTRY_LIMIT}×{MATRIX_ENTRY_LIMIT}.")
+    return sp.Matrix(rows)
+
+
+MATRIX_KEYWORDS = [
+    ("eigenvector", "eigenvectors"), ("eigen vector", "eigenvectors"), ("eigenvalue", "eigenvalues"),
+    ("eigen value", "eigenvalues"), ("characteristic polynomial", "charpoly"), ("determinant", "det"),
+    ("det", "det"), ("inverse", "inverse"), ("invert", "inverse"), ("transpose", "transpose"),
+    ("reduced row echelon", "rref"), ("row echelon", "rref"), ("row reduce", "rref"), ("rref", "rref"),
+    ("rank", "rank"), ("trace", "trace"), ("null space", "nullspace"), ("nullspace", "nullspace"),
+    ("kernel", "nullspace"),
+]
+
+
+def matrix_shape_text(M: sp.Matrix) -> str:
+    return f"{M.rows}×{M.cols}"
+
+
+def solve_matrix_problem(text: str) -> dict:
+    groups = _bracket_groups(text)
+    if not groups:
+        raise MathInputError("Write the matrix in brackets, for example determinant of [[2, 5], [1, 3]].")
+    mats, skeleton, last = [], "", 0
+    for i, (a, b) in enumerate(groups):
+        mats.append(parse_matrix(text[a:b]))
+        skeleton += text[last:a] + f" M{i} "
+        last = b
+    skeleton += text[last:]
+    low = skeleton.lower()
+    op = None
+    for key, name in MATRIX_KEYWORDS:
+        if re.search(r"\b" + re.escape(key), low):
+            op = name
+            break
+    A = mats[0]
+    if op is None:
+        rest = re.sub(r"\b(of|the|matrix|matrices|compute|calculate|find)\b", " ", skeleton, flags=re.IGNORECASE).strip()
+        rest = re.sub(r"\b(multiply|product)\b", "", rest, flags=re.IGNORECASE)
+        rest = re.sub(r"\band\b|\bby\b|\btimes\b", "*", rest, flags=re.IGNORECASE)
+        if len(mats) == 1 and re.fullmatch(r"\s*M0\s*", rest):
+            return matrix_summary(A)
+        return matrix_expression(rest, mats)
+    if op in ("det", "inverse", "eigenvalues", "eigenvectors", "charpoly", "trace") and A.rows != A.cols:
+        raise MathInputError(f"That needs a square matrix, but this one is {matrix_shape_text(A)}.")
+    return {
+        "det": matrix_det, "inverse": matrix_inverse, "transpose": matrix_transpose, "rref": matrix_rref,
+        "rank": matrix_rank, "trace": matrix_trace, "eigenvalues": matrix_eigenvalues,
+        "eigenvectors": matrix_eigenvectors, "charpoly": matrix_eigenvalues, "nullspace": matrix_nullspace,
+    }[op](A)
+
+
+def la_result(title: str, label: str, head: str, steps: Steps, answer_text: str, answer_latex: str,
+              forms: List[dict] = None, props: List[dict] = None, numeric: Optional[str] = None) -> dict:
+    out = result(title, head, steps, answer_text, answer_latex)
+    card = build_card_response("linear_algebra", out, None, label, forms or [], None, props or [])
+    card["numeric_value"] = numeric
+    return card
+
+
+def matrix_props(A: sp.Matrix) -> List[dict]:
+    props = [{"label": "Size", "latex": rf"{A.rows} \times {A.cols}", "text": matrix_shape_text(A)},
+             {"label": "Rank", "latex": str(A.rank()), "text": str(A.rank())}]
+    if A.rows == A.cols:
+        det = sp.simplify(A.det())
+        props.append({"label": "Determinant", "latex": tex(det), "text": pt(det)})
+        props.append({"label": "Trace", "latex": tex(A.trace()), "text": pt(A.trace())})
+        props.append({"label": "Invertible", "latex": r"\text{yes}" if det != 0 else r"\text{no}", "text": "yes" if det != 0 else "no"})
+        props.append({"label": "Symmetric", "latex": r"\text{yes}" if A == A.T else r"\text{no}", "text": "yes" if A == A.T else "no"})
+    return props
+
+
+def matrix_det(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"\det {tex(A)}"
+    steps.add("Interpret the input", f"Find the determinant of the {matrix_shape_text(A)} matrix.", head)
+    det = sp.simplify(A.det())
+    if A.rows == 1:
+        steps.add("1×1 matrix", "The determinant of a 1×1 matrix is its only entry.", f"{head} = {tex(det)}")
+    elif A.rows == 2:
+        a, b, c, d = A[0, 0], A[0, 1], A[1, 0], A[1, 1]
+        steps.add("2×2 formula", "For [[a, b], [c, d]] the determinant is ad − bc.",
+                  r"\det\begin{pmatrix}a & b\\ c & d\end{pmatrix} = ad - bc")
+        steps.add("Substitute the entries", f"a = {pt(a)}, b = {pt(b)}, c = {pt(c)}, d = {pt(d)}.",
+                  rf"({tex(a)})({tex(d)}) - ({tex(b)})({tex(c)}) = {tex(sp.expand(a * d))} - {tex(sp.expand(b * c))} = {tex(det)}")
+    elif A.rows == 3:
+        steps.add("Cofactor expansion along row 1", "det(A) = a₁₁C₁₁ + a₁₂C₁₂ + a₁₃C₁₃, where C₁ⱼ = (−1)^(1+j)·M₁ⱼ.",
+                  r"\det A = \sum_{j=1}^{3} (-1)^{1+j} a_{1j} M_{1j}")
+        terms = []
+        for j in range(3):
+            minor = A.minor_submatrix(0, j)
+            mdet = sp.simplify(minor.det())
+            sign = (-1) ** j
+            steps.add(f"Minor M1{j + 1}", f"Delete row 1 and column {j + 1}, then take the 2×2 determinant.",
+                      rf"M_{{1{j + 1}}} = \det{tex(minor)} = {tex(mdet)}")
+            terms.append(sp.simplify(sign * A[0, j] * mdet))
+        sum_tex = " + ".join(f"({tex(t)})" for t in terms)
+        steps.add("Combine the cofactors", "Multiply each entry by its signed minor and add.",
+                  rf"\det A = {sum_tex} = {tex(det)}")
+    else:
+        steps.add("Row reduction (Bareiss algorithm)",
+                  "For larger matrices the determinant is computed exactly by fraction-free elimination: the product of the pivots, with a sign for each row swap.",
+                  f"{head} = {tex(det)}")
+    note = "det ≠ 0, so the matrix is invertible." if det != 0 else "det = 0, so the matrix is singular (not invertible)."
+    steps.add("Final result", note, f"{head} = {tex(det)}")
+    return la_result("Determinant", f"Determinant of a {matrix_shape_text(A)} matrix", head, steps, pt(det),
+                     f"{head} = {tex(det)}", props=matrix_props(A), numeric=num_value(det) if not det.is_Integer else None)
+
+
+def matrix_inverse(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"{tex(A)}^{{-1}}"
+    steps.add("Interpret the input", f"Find the inverse of the {matrix_shape_text(A)} matrix.", head)
+    det = sp.simplify(A.det())
+    steps.add("Check the determinant", "A matrix has an inverse only when its determinant is not 0.", rf"\det A = {tex(det)}")
+    if det == 0:
+        steps.add("Conclusion", "det(A) = 0, so A is singular and has no inverse.")
+        return la_result("Inverse", "Inverse of a matrix", head, steps, "The matrix is singular (no inverse).",
+                         r"\det A = 0 \Rightarrow A^{-1}\ \text{does not exist}", props=matrix_props(A))
+    inv = sp.simplify(A.inv())
+    if A.rows == 2:
+        a, b, c, d = A[0, 0], A[0, 1], A[1, 0], A[1, 1]
+        steps.add("2×2 inverse formula", "Swap a and d, negate b and c, and divide by the determinant.",
+                  r"A^{-1} = \frac{1}{ad-bc}\begin{pmatrix}d & -b\\ -c & a\end{pmatrix}")
+        adj = sp.Matrix([[d, -b], [-c, a]])
+        steps.add("Substitute", "", rf"A^{{-1}} = \frac{{1}}{{{tex(det)}}}{tex(adj)} = {tex(inv)}")
+    else:
+        aug = A.row_join(sp.eye(A.rows))
+        rref, _ = aug.rref()
+        steps.add("Gauss–Jordan elimination on [A | I]", "Row reduce A next to the identity matrix; when the left half becomes I, the right half is A⁻¹.",
+                  rf"{tex(aug)} \sim {tex(rref)}")
+    check = sp.simplify(A * inv)
+    if check == sp.eye(A.rows):
+        steps.add("Check", "Multiplying A by its inverse gives the identity matrix.", rf"A\,A^{{-1}} = {tex(check)}\ \checkmark")
+    steps.add("Final result", "", f"{head} = {tex(inv)}")
+    return la_result("Inverse", "Inverse of a matrix", head, steps, pt(inv.tolist()), f"{head} = {tex(inv)}", props=matrix_props(A))
+
+
+def matrix_transpose(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"{tex(A)}^{{T}}"
+    steps.add("Interpret the input", f"Transpose the {matrix_shape_text(A)} matrix.", head)
+    steps.add("Swap rows and columns", "Row i of A becomes column i of Aᵀ, so entry (i, j) moves to (j, i).", r"(A^T)_{ij} = A_{ji}")
+    steps.add("Final result", f"The result is {matrix_shape_text(A.T)}.", f"{head} = {tex(A.T)}")
+    return la_result("Transpose", "Transpose of a matrix", head, steps, pt(A.T.tolist()), f"{head} = {tex(A.T)}", props=matrix_props(A))
+
+
+def matrix_rref(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"\operatorname{{rref}}{tex(A)}"
+    steps.add("Interpret the input", "Row reduce to reduced row echelon form (RREF).", tex(A))
+    R, pivots = A.rref()
+    steps.add("Gauss–Jordan elimination", "Use row swaps, scaling and row replacement until each pivot is 1 with zeros above and below it.",
+              rf"{tex(A)} \sim {tex(R)}")
+    steps.add("Pivot columns", f"Pivots are in column(s) {', '.join(str(p + 1) for p in pivots) or 'none'}, so rank = {len(pivots)}.",
+              rf"\text{{rank}} = {len(pivots)}")
+    steps.add("Final result", "", f"{head} = {tex(R)}")
+    return la_result("RREF", "Reduced row echelon form", head, steps, pt(R.tolist()), f"{head} = {tex(R)}", props=matrix_props(A))
+
+
+def matrix_rank(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"\operatorname{{rank}}{tex(A)}"
+    steps.add("Interpret the input", "The rank is the number of pivots after row reduction.", tex(A))
+    R, pivots = A.rref()
+    steps.add("Row reduce", "Reduce to row echelon form.", rf"{tex(A)} \sim {tex(R)}")
+    steps.add("Count the pivots", f"There are {len(pivots)} pivot(s).", rf"{head} = {len(pivots)}")
+    return la_result("Rank", "Rank of a matrix", head, steps, str(len(pivots)), f"{head} = {len(pivots)}", props=matrix_props(A))
+
+
+def matrix_trace(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"\operatorname{{tr}}{tex(A)}"
+    steps.add("Interpret the input", "The trace is the sum of the main-diagonal entries.", tex(A))
+    diag = [A[i, i] for i in range(A.rows)]
+    tr = sp.simplify(A.trace())
+    steps.add("Add the diagonal", "", " + ".join(f"({tex(d)})" for d in diag) + f" = {tex(tr)}")
+    return la_result("Trace", "Trace of a matrix", head, steps, pt(tr), f"{head} = {tex(tr)}", props=matrix_props(A))
+
+
+def _eigen_steps(A: sp.Matrix, steps: Steps):
+    lam = sp.Symbol("lambda")
+    M = A - lam * sp.eye(A.rows)
+    steps.add("Characteristic equation", "Eigenvalues λ solve det(A − λI) = 0.", rf"\det\left({tex(M)}\right) = 0")
+    poly = sp.factor(sp.expand(M.det()))
+    steps.add("Expand the determinant", "This is the characteristic polynomial.", rf"{tex(sp.expand(M.det()))} = {tex(poly)} = 0")
+    vals = sp.roots(sp.Poly(sp.expand(M.det()), lam))
+    if not vals or sum(vals.values()) != A.rows:
+        vals = A.eigenvals()
+    ordered = sorted(vals.items(), key=lambda kv: (-float(sp.re(sp.N(kv[0]))), float(sp.im(sp.N(kv[0])))))
+    steps.add("Solve for λ", "Each root is an eigenvalue (repeated roots have algebraic multiplicity > 1).",
+              ",\\quad ".join(rf"\lambda = {tex(v)}" + (rf"\ (\times {m})" if m > 1 else "") for v, m in ordered))
+    total = sum(v * m for v, m in ordered)
+    product = sp.prod([v ** m for v, m in ordered])
+    if sp.simplify(total - A.trace()) == 0 and sp.simplify(product - A.det()) == 0:
+        steps.add("Check", "The eigenvalues add up to the trace and multiply to the determinant.",
+                  rf"\sum \lambda = {tex(sp.simplify(total))} = \operatorname{{tr}}A,\quad \prod \lambda = {tex(sp.simplify(product))} = \det A\ \checkmark")
+    return ordered, lam, poly
+
+
+def matrix_eigenvalues(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"\text{{eigenvalues of }} {tex(A)}"
+    steps.add("Interpret the input", f"Find the eigenvalues of the {matrix_shape_text(A)} matrix.", tex(A))
+    ordered, lam, poly = _eigen_steps(A, steps)
+    ans_tex = ",\\quad ".join(rf"\lambda = {tex(v)}" for v, _ in ordered)
+    ans_txt = ", ".join(f"λ = {pt(v)}" for v, _ in ordered)
+    nums = [num_value(v) for v, _ in ordered]
+    numeric = ", ".join(n for n in nums if n) if any(not v.is_Integer for v, _ in ordered) else None
+    steps.add("Final result", ans_txt, ans_tex)
+    forms = [{"label": "Characteristic polynomial", "latex": f"p(\\lambda) = {tex(poly)}", "text": pt(poly)}]
+    return la_result("Eigenvalues", "Eigenvalues of a matrix", head, steps, ans_txt, ans_tex, forms, matrix_props(A), numeric)
+
+
+def matrix_eigenvectors(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"\text{{eigenvectors of }} {tex(A)}"
+    steps.add("Interpret the input", f"Find the eigenvalues and eigenvectors of the {matrix_shape_text(A)} matrix.", tex(A))
+    ordered, lam, poly = _eigen_steps(A, steps)
+    parts_tex, parts_txt = [], []
+    for v, m in ordered:
+        B = A - v * sp.eye(A.rows)
+        basis = [sp.simplify(b) for b in B.nullspace()]
+        steps.add(f"Null space of A − ({pt(v)})I", "Solve (A − λI)v = 0; the non-zero solutions are the eigenvectors.",
+                  rf"{tex(sp.simplify(B))}\,\mathbf{{v}} = \mathbf{{0}} \Rightarrow \mathbf{{v}} \in \operatorname{{span}}\left\{{{', '.join(tex(b) for b in basis)}\right\}}")
+        for b in basis:
+            if sp.simplify(A * b - v * b) == sp.zeros(A.rows, 1):
+                steps.add(f"Check λ = {pt(v)}", "A·v equals λ·v.", rf"A{tex(b)} = {tex(sp.simplify(A * b))} = {tex(v)}{tex(b)}\ \checkmark")
+        parts_tex.append(rf"\lambda = {tex(v)}:\ " + ",\\ ".join(tex(b) for b in basis))
+        parts_txt.append(f"λ = {pt(v)}: " + ", ".join(pt(list(b)) for b in basis))
+    ans_tex = r"\quad ".join(parts_tex)
+    steps.add("Final result", "; ".join(parts_txt), ans_tex)
+    forms = [{"label": "Characteristic polynomial", "latex": f"p(\\lambda) = {tex(poly)}", "text": pt(poly)}]
+    return la_result("Eigenvectors", "Eigenvalues and eigenvectors", head, steps, "; ".join(parts_txt), ans_tex, forms, matrix_props(A))
+
+
+def matrix_nullspace(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = rf"\operatorname{{null}}{tex(A)}"
+    steps.add("Interpret the input", "Find every vector v with A·v = 0.", tex(A))
+    R, pivots = A.rref()
+    steps.add("Row reduce", "Free (non-pivot) columns become parameters.", rf"{tex(A)} \sim {tex(R)}")
+    basis = A.nullspace()
+    if not basis:
+        steps.add("Final result", "Only the zero vector: the columns are independent.", r"\operatorname{null}A = \{\mathbf{0}\}")
+        return la_result("Null space", "Null space of a matrix", head, steps, "{0}", r"\operatorname{null}A = \{\mathbf{0}\}", props=matrix_props(A))
+    ans = r"\operatorname{span}\left\{" + ", ".join(tex(b) for b in basis) + r"\right\}"
+    steps.add("Final result", f"Dimension {len(basis)}.", f"{head} = {ans}")
+    return la_result("Null space", "Null space of a matrix", head, steps, pt([list(b) for b in basis]), f"{head} = {ans}", props=matrix_props(A))
+
+
+def matrix_summary(A: sp.Matrix) -> dict:
+    steps = Steps()
+    head = tex(A)
+    steps.add("Interpret the input", f"A {matrix_shape_text(A)} matrix. Ask for a determinant, inverse, eigenvalues and so on, or see its key properties below.", head)
+    R, pivots = A.rref()
+    steps.add("Row reduce", f"RREF has {len(pivots)} pivot(s), so rank = {len(pivots)}.", rf"{tex(A)} \sim {tex(R)}")
+    answer_tex, answer_txt = rf"\operatorname{{rank}} = {len(pivots)}", f"rank {len(pivots)}"
+    if A.rows == A.cols:
+        det = sp.simplify(A.det())
+        steps.add("Determinant", "", rf"\det A = {tex(det)}")
+        answer_tex, answer_txt = rf"\det A = {tex(det)},\quad \operatorname{{rank}} = {len(pivots)}", f"det = {pt(det)}, rank {len(pivots)}"
+    return la_result("Matrix", f"{matrix_shape_text(A)} matrix", head, steps, answer_txt, answer_tex, props=matrix_props(A))
+
+
+def matrix_expression(rest: str, mats: List[sp.Matrix]) -> dict:
+    expr_text = re.sub(r"(M\d)\s*\^\s*\(?\s*T\s*\)?", r"transpose(\1)", rest)
+    expr_text = expr_text.replace("^", "**")
+    if not re.fullmatch(r"[\sM0-9+\-*/().transpose]*", expr_text):
+        raise MathInputError("I couldn't tell what to do with the matrix. Try: determinant of [[2, 5], [1, 3]], "
+                             "eigenvalues of [[4, 1], [2, 3]] or [[1, 2], [3, 4]] * [[0, 1], [1, 0]].")
+    expr_text = re.sub(r"(M\d|\))\s+(?=M\d|\()", r"\1*", expr_text)
+    local = {f"M{i}": sp.ImmutableMatrix(m) for i, m in enumerate(mats)}
+    local["transpose"] = lambda m: m.T
+    try:
+        value = parse_expr(expr_text, local_dict=local, transformations=standard_transformations, evaluate=True)
+    except sp.ShapeError as exc:
+        raise MathInputError(f"The matrix sizes don't match for that operation ({exc}).")
+    except Exception:
+        raise MathInputError("I couldn't read that matrix expression. Example: [[1, 2], [3, 4]] * [[0, 1], [1, 0]].")
+    if not isinstance(value, sp.MatrixBase):
+        raise MathInputError("That expression doesn't produce a matrix.")
+    value = sp.simplify(sp.Matrix(value))
+    shown = expr_text
+    for i, m in enumerate(mats):
+        shown = shown.replace(f"M{i}", tex(m))
+    shown = shown.replace("**", "^").replace("*", r" \cdot ").replace("transpose", r"\operatorname{T}")
+    steps = Steps()
+    steps.add("Interpret the input", "Matrix arithmetic.", shown)
+    if "*" in expr_text and len(mats) >= 2:
+        A, B = mats[0], mats[1]
+        steps.add("Check the sizes", f"{matrix_shape_text(A)} times {matrix_shape_text(B)}: inner sizes must match ({A.cols} = {B.rows}).",
+                  rf"({A.rows}\times{A.cols})({B.rows}\times{B.cols}) \to {A.rows}\times{B.cols}")
+        if A.cols == B.rows and A.rows * B.cols <= 9:
+            for i in range(A.rows):
+                for j in range(B.cols):
+                    entry = " + ".join(f"({tex(A[i, k])})({tex(B[k, j])})" for k in range(A.cols))
+                    steps.add(f"Entry ({i + 1}, {j + 1})", f"Row {i + 1} of the first matrix · column {j + 1} of the second.",
+                              rf"c_{{{i + 1}{j + 1}}} = {entry} = {tex(sp.simplify((A * B)[i, j]))}")
+    steps.add("Final result", "", rf"{shown} = {tex(value)}")
+    return la_result("Matrix arithmetic", "Matrix expression", shown, steps, pt(value.tolist()), rf"{shown} = {tex(value)}",
+                     props=matrix_props(value))
+
+
+# ---------------------------------------------------------------------------
+# Taylor / Maclaurin series
+# ---------------------------------------------------------------------------
+
+def solve_series(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, n: int) -> dict:
+    if n < 1 or n > 12:
+        raise MathInputError("Choose a series order between 1 and 12, for example: series of sin(x) around 0 up to 5.")
+    steps = Steps()
+    head = rf"{tex(expr)}\ \text{{about}}\ {tex(x)} = {tex(a)}"
+    kind = "Maclaurin" if a == 0 else "Taylor"
+    steps.add("Interpret the input", f"{kind} series of {pt(expr)} about {x} = {pt(a)}, up to (but not including) the {x}^{n} term.", head)
+    steps.add(f"{kind} formula", "Each coefficient is the k-th derivative at the centre divided by k!.",
+              rf"f({tex(x)}) = \sum_{{k=0}}^{{\infty}} \frac{{f^{{(k)}}({tex(a)})}}{{k!}}" + (f"{tex(x)}^k" if a == 0 else f"({tex(x - a)})^k"))
+    d = expr
+    poly = sp.Integer(0)
+    for k in range(n):
+        val = sp.simplify(sp.limit(d, x, a)) if k else sp.simplify(d.subs(x, a))
+        if val.has(sp.nan, sp.zoo) or val.is_infinite:
+            val = sp.simplify(sp.limit(d, x, a))
+        if val.has(sp.nan, sp.zoo) or val.is_infinite or val.has(sp.Limit):
+            raise MathInputError(f"{pt(expr)} is not differentiable at {x} = {pt(a)}, so it has no {kind} series there. Try another centre.")
+        coeff = sp.simplify(val / sp.factorial(k))
+        poly += coeff * (x - a) ** k
+        steps.add(f"k = {k}", f"f^({k})({pt(a)}) = {pt(val)}, coefficient {pt(coeff)}.",
+                  rf"f^{{({k})}}({tex(a)}) = {tex(val)},\quad \frac{{{tex(val)}}}{{{k}!}} = {tex(coeff)}")
+        d = sp.diff(d, x)
+    series = sp.series(expr, x, a, n)
+    trunc = series.removeO()
+    if sp.simplify(sp.expand(trunc - poly)) != 0:
+        steps.add("Note", "SymPy's series expansion differs from the term-by-term table; the series below is SymPy's exact expansion.")
+    steps.add("Final result", "", rf"{tex(expr)} = {tex(series)}")
+    out = result(f"{kind} series", head, steps, pt(series), rf"{tex(expr)} = {tex(series)}")
+    gx = sp.Symbol("x")
+    graph = graph_spec([expr, trunc], [f"f(x) = {pt(expr)}", f"Order {n - 1} polynomial"], x,
+                       [float(a)] if a.is_finite else None) if expr.free_symbols == {x} else None
+    forms = [form("Polynomial part", trunc)] + ([form("Expanded about 0", sp.expand(trunc))] if a != 0 else [])
+    return build_card_response("series", out, None, f"{kind} series of {pt(expr)} about {x} = {pt(a)}", forms, graph,
+                               key_properties(expr, x) if gx in expr.free_symbols or x in expr.free_symbols else [])
+
+
+# ---------------------------------------------------------------------------
+# Identities (prove / verify)
+# ---------------------------------------------------------------------------
+
+def verify_identity(lhs: sp.Expr, rhs: sp.Expr) -> dict:
+    steps = Steps()
+    head = f"{tex(lhs)} = {tex(rhs)}"
+    steps.add("Interpret the input", "Check whether both sides are equal for every value where they are defined.", head)
+    l2, r2 = to_sin_cos(lhs), to_sin_cos(rhs)
+    if l2 != lhs or r2 != rhs:
+        steps.add("Rewrite in sine and cosine", "Use tan = sin/cos, cot = cos/sin, sec = 1/cos, csc = 1/sin.",
+                  f"{tex(l2)} \\overset{{?}}{{=}} {tex(r2)}")
+    ls, rs = sp.trigsimp(sp.simplify(l2)), sp.trigsimp(sp.simplify(r2))
+    if ls != l2:
+        steps.add("Simplify the left side", "Cancel common factors and apply identities such as sin²x + cos²x = 1.", f"{tex(l2)} = {tex(ls)}")
+    if rs != r2:
+        steps.add("Simplify the right side", "", f"{tex(r2)} = {tex(rs)}")
+    diff = sp.simplify(sp.trigsimp(ls - rs))
+    syms = sorted((lhs - rhs).free_symbols, key=lambda s: s.name)
+    if diff == 0:
+        steps.add("Compare", "Both sides reduce to the same expression, so the difference is 0.", rf"{tex(ls)} - {tex(rs)} = 0")
+        steps.add("Conclusion", "The identity is true wherever both sides are defined.", rf"{head}\ \checkmark")
+        out = result("Identity", head, steps, "Identity verified (true for all values where both sides are defined).",
+                     rf"{head}\quad \text{{is an identity}}\ \checkmark")
+        verdict = True
+    else:
+        counter = None
+        fn = sp.lambdify(syms, lhs - rhs, modules=["mpmath"]) if syms else None
+        for trial in (0.7, 1.3, 2.1, -0.4, 0.37):
+            try:
+                v = complex(fn(*[trial] * len(syms))) if fn else complex(sp.N(lhs - rhs))
+            except Exception:
+                continue
+            if abs(v) > 1e-9:
+                counter = trial
+                break
+        if counter is None:
+            steps.add("Numeric check", "SymPy could not reduce the difference to 0, but both sides agree at several test points. It is very likely an identity.")
+            out = result("Identity", head, steps, "Likely an identity (equal at all test points, not proven symbolically).",
+                         rf"{head}\quad \text{{(numerically equal)}}")
+            verdict = None
+        else:
+            subs = {s: counter for s in syms}
+            lv, rv = sp.N(lhs.subs(subs), 10), sp.N(rhs.subs(subs), 10)
+            steps.add("Counterexample", f"At {', '.join(f'{s} = {counter}' for s in syms)} the sides differ: {lv} vs {rv}.",
+                      rf"{tex(lhs)}\big|_{{{counter}}} \approx {tex(lv)} \ne {tex(rv)} \approx {tex(rhs)}\big|_{{{counter}}}")
+            steps.add("Conclusion", "One counterexample is enough: this is not an identity.", rf"{tex(lhs)} \ne {tex(rhs)}")
+            out = result("Identity", head, steps, "Not an identity (see the counterexample).", rf"{tex(lhs)} \not\equiv {tex(rhs)}")
+            verdict = False
+    x = syms[0] if len(syms) == 1 else None
+    graph = graph_spec([lhs, rhs], [f"Left: {pt(lhs)}", f"Right: {pt(rhs)}"], x) if x is not None else None
+    card = build_card_response("identity", out, None, f"Verify {pt(lhs)} = {pt(rhs)}", [form("Left side simplified", ls), form("Right side simplified", rs)],
+                               graph, [{"label": "Verdict", "latex": r"\text{identity}" if verdict else (r"\text{not an identity}" if verdict is False else r"\text{numerically equal}"),
+                                        "text": "identity" if verdict else ("not an identity" if verdict is False else "numerically equal")}])
+    return card
+
+
+# ---------------------------------------------------------------------------
+# Partial fractions
+# ---------------------------------------------------------------------------
+
+def solve_partial_fractions(expr: sp.Expr, x: sp.Symbol) -> dict:
+    if not expr.is_rational_function(x):
+        raise MathInputError("Partial fractions need a fraction of polynomials, for example (3x + 5)/(x^2 - 1).")
+    steps = Steps()
+    head = tex(expr)
+    steps.add("Interpret the input", f"Decompose {pt(expr)} into partial fractions.", head)
+    num, den = sp.fraction(sp.together(expr))
+    fden = sp.factor(den)
+    steps.add("Factor the denominator", "Each factor gives one or more simple fractions.", f"{tex(den)} = {tex(fden)}")
+    if sp.degree(num, x) >= sp.degree(den, x):
+        q, r = sp.div(sp.Poly(num, x), sp.Poly(den, x))
+        steps.add("Polynomial division first", "The numerator's degree is not smaller, so divide: quotient + remainder/denominator.",
+                  rf"{tex(expr)} = {tex(q.as_expr())} + \frac{{{tex(r.as_expr())}}}{{{tex(fden)}}}")
+    parts = sp.apart(expr, x)
+    steps.add("Decompose", "Solve for the unknown numerators (cover-up / equating coefficients).", f"{head} = {tex(parts)}")
+    if sp.simplify(sp.together(parts) - expr) == 0:
+        steps.add("Check", "Recombining the fractions gives back the original expression.", rf"{tex(parts)} = {head}\ \checkmark")
+    steps.add("Final result", "", f"{head} = {tex(parts)}")
+    out = result("Partial fractions", head, steps, pt(parts), f"{head} = {tex(parts)}")
+    return build_card_response("partial_fractions", out, None, f"Partial fractions of {pt(expr)}", alternate_forms(expr, x),
+                               graph_spec([expr], [f"y = {pt(expr)}"], x), key_properties(expr, x))
+
+
+# ---------------------------------------------------------------------------
+# Differential equations
+# ---------------------------------------------------------------------------
+
+ODE_HINT_NAMES = {
+    "separable": "Separable equation", "1st_linear": "First-order linear equation (integrating factor)",
+    "Bernoulli": "Bernoulli equation", "1st_exact": "Exact equation", "1st_homogeneous_coeff": "Homogeneous coefficients",
+    "nth_linear_constant_coeff_homogeneous": "Linear, constant coefficients, homogeneous",
+    "nth_linear_constant_coeff_undetermined_coefficients": "Linear, constant coefficients (undetermined coefficients)",
+    "nth_linear_constant_coeff_variation_of_parameters": "Linear, constant coefficients (variation of parameters)",
+    "nth_linear_euler_eq_homogeneous": "Cauchy–Euler equation", "Riccati_special_minus2": "Riccati equation",
+    "nth_order_reducible": "Reducible order", "factorable": "Factorable equation", "Liouville": "Liouville equation",
+    "1st_power_series": "Power series", "lie_group": "Lie group method", "almost_linear": "Almost linear equation",
+}
+
+
+def looks_like_ode(text: str) -> bool:
+    return bool(re.search(r"[A-Za-z]'|d\s*\^?\s*\d?\s*y\s*/\s*d\s*[a-z]|\by\s*\(\s*[a-z]\s*\)\s*'", text))
+
+
+def parse_ode(text: str):
+    text = re.sub(r"^\s*(?:solve|ode|differential equation|the ode|the differential equation)\s*:?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:solve|ode)\b\s*:?", "", text, flags=re.IGNORECASE).strip()
+    var_m = re.search(r"d\s*\^?\s*\d?\s*y\s*/\s*d\s*([a-z])", text)
+    xname = var_m.group(1) if var_m else "x"
+    m_t = re.search(r"\by\s*\(\s*([a-z])\s*\)", text)
+    if m_t and not var_m:
+        xname = m_t.group(1)
+    x = sp.Symbol(xname)
+    y = sp.Function("y")
+    parts = split_commas_top(text)
+    ode_parts, ics = [], {}
+    for p in parts:
+        m = re.fullmatch(r"\s*y\s*('*)\s*\(\s*([^)]+?)\s*\)\s*=\s*(.+)", p)
+        if m and m.group(2) != xname:
+            order = len(m.group(1))
+            point = parse_math(normalize_text(m.group(2)), "initial condition point")
+            value = parse_math(normalize_text(m.group(3)), "initial condition value")
+            key = y(point) if order == 0 else y(x).diff(x, order).subs(x, point)
+            ics[key] = value
+        else:
+            ode_parts.append(p)
+    if len(ode_parts) != 1:
+        raise MathInputError("Enter one differential equation, optionally followed by conditions like y(0) = 1.")
+    s = ode_parts[0]
+    s = re.sub(r"(?<![A-Za-z])y\s*\(\s*" + xname + r"\s*\)", "y", s)
+    s = re.sub(r"d\s*\^\s*(\d)\s*y\s*/\s*d\s*" + xname + r"\s*\^\s*\d", lambda m: " Y" + "p" * int(m.group(1)) + " ", s)
+    s = re.sub(r"d\s*y\s*/\s*d\s*" + xname, " Yp ", s)
+    s = re.sub(r"(?<![A-Za-z])y\s*('+)", lambda m: " Y" + "p" * len(m.group(1)) + " ", s)
+    if "'" in s:
+        raise MathInputError("Use y' and y'' for derivatives of y, for example y'' + y = sin(x).")
+    local = dict(LOCAL_DICT)
+    for k in range(1, 5):
+        local["Y" + "p" * k] = sp.Symbol("Y" + "p" * k)
+    sides = s.split("=")
+    if len(sides) > 2:
+        raise MathInputError("An ODE can only contain one '=' sign.")
+    try:
+        exprs = [parse_expr(prepare(check_text(side, "equation")), local_dict=local, transformations=TRANSFORMATIONS) for side in sides]
+    except MathInputError:
+        raise
+    except Exception:
+        raise MathInputError("I couldn't read that differential equation. Example: y'' + y = sin(x) or dy/dx = x*y.")
+    lhs, rhs = exprs[0], (exprs[1] if len(exprs) == 2 else sp.Integer(0))
+    reps = {sp.Symbol("y"): y(x)}
+    for k in range(1, 5):
+        reps[sp.Symbol("Y" + "p" * k)] = y(x).diff(x, k)
+    lhs, rhs = lhs.subs(reps), rhs.subs(reps)
+    eq = sp.Eq(lhs, rhs)
+    if not eq.has(sp.Derivative):
+        raise MathInputError("That equation has no derivative of y. Write it with y', y'' or dy/dx.")
+    return eq, y, x, ics
+
+
+def solve_ode(text: str) -> dict:
+    eq, y, x, ics = parse_ode(text)
+    f = y(x)
+    steps = Steps()
+    pretty = {f.diff(x, k): sp.Symbol("y" + "'" * k) for k in range(4, 0, -1)}
+    shown = sp.Eq(eq.lhs.subs(pretty).subs(f, sp.Symbol("y")), eq.rhs.subs(pretty).subs(f, sp.Symbol("y")), evaluate=False)
+
+    def side(e, as_tex=True):
+        render = tex if as_tex else pt
+        if not e.is_Add:
+            return render(e)
+        rank = lambda t: -max([len(str(s_.name)) - 1 for s_ in t.free_symbols if s_.name.startswith("y")] or [-1])
+        out = ""
+        for i, t in enumerate(sorted(e.args, key=rank)):
+            neg = t.could_extract_minus_sign()
+            body = render(-t if neg else t)
+            out += ("-" if neg else "") + body if i == 0 else (" - " if neg else " + ") + body
+        return out
+
+    def ic_tex(k):
+        if isinstance(k, sp.Subs):
+            return f"y{chr(39) * k.expr.derivative_count}({tex(k.point[0])})"
+        return f"y({tex(k.args[0])})"
+    head = f"{side(shown.lhs)} = {side(shown.rhs)}"
+    shown_txt = f"{side(shown.lhs, False)} = {side(shown.rhs, False)}"
+    ics_tex = ",\\ ".join(f"{ic_tex(k)} = {tex(v)}" for k, v in ics.items())
+    order = sp.ode_order(eq, f)
+    steps.add("Interpret the input", f"Order-{order} ordinary differential equation for y({x})" + (" with initial conditions." if ics else "."),
+              head + (r",\quad " + ics_tex if ics else ""))
+    hints = sp.classify_ode(eq, f)
+    preferred = ["separable", "1st_linear", "nth_linear_constant_coeff_homogeneous",
+                 "nth_linear_constant_coeff_undetermined_coefficients", "nth_linear_constant_coeff_variation_of_parameters",
+                 "Bernoulli", "1st_exact", "nth_linear_euler_eq_homogeneous"]
+    main_hint = next((h for h in preferred if h in hints), None) or \
+        next((h for h in hints if not h.endswith("_Integral")), hints[0] if hints else None)
+    if main_hint:
+        name = next((v for k, v in ODE_HINT_NAMES.items() if main_hint.startswith(k)), main_hint.replace("_", " "))
+        steps.add("Classify the equation", f"Type: {name}.", rf"\text{{{name}}}")
+    general = sp.dsolve(eq, f)
+    if isinstance(general, list):
+        general = general[0]
+    general_added = False
+    expr0 = sp.expand(eq.lhs - eq.rhs)
+    if main_hint and main_hint.startswith("nth_linear_constant_coeff"):
+        r = sp.Symbol("r")
+        coeffs = {k: expr0.coeff(f.diff(x, k)) if k else expr0.coeff(f) for k in range(order + 1)}
+        if all(not c.has(x) and not c.has(f) for c in coeffs.values()):
+            char = sum(coeffs[k] * r ** k for k in range(order + 1))
+            steps.add("Characteristic equation", "Try y = e^(rx): each derivative y^(k) becomes r^k.", f"{tex(char)} = 0")
+            roots = sp.roots(sp.Poly(char, r))
+            steps.add("Roots", "These roots decide the form of the homogeneous solution.",
+                      ",\\quad ".join(f"r = {tex(rt)}" + (rf"\ (\times {m})" if m > 1 else "") for rt, m in roots.items()))
+            forcing = sp.simplify(-(expr0 - sum(coeffs[k] * (f.diff(x, k) if k else f) for k in range(order + 1))))
+            consts = sorted(general.rhs.free_symbols - {x} - eq.free_symbols, key=lambda s: s.name)
+            yp = sp.simplify(general.rhs.subs({c: 0 for c in consts}))
+            yh = sp.collect(sp.expand(general.rhs - yp), consts)
+            steps.add("Homogeneous solution", "Combine one term per root (complex roots give sines and cosines).", f"y_h = {tex(yh)}")
+            if forcing != 0:
+                check = sp.simplify(sum(coeffs[k] * sp.diff(yp, x, k) for k in range(order + 1)) - forcing)
+                steps.add("Particular solution", f"Guess a solution shaped like the right side {pt(forcing)} and solve for its coefficients.",
+                          f"y_p = {tex(yp)}" + (r"\quad \checkmark" if check == 0 else ""))
+                general_added = True
+                steps.add("General solution", "y = y_h + y_p, where C1, C2, … are arbitrary constants.", f"y = {tex(general.rhs)}")
+    elif main_hint and main_hint.startswith("separable"):
+        Y = sp.Symbol("Y")
+        rhs_d = sp.solve(eq, f.diff(x))
+        if rhs_d:
+            sep = sp.separatevars(rhs_d[0].subs(f, Y), symbols=[x, Y], dict=True)
+            if sep:
+                g, h = sp.simplify(sep["coeff"] * sep[x]), sp.simplify(sep[Y])
+                steps.add("Separate the variables", "Move every y to the left and every x to the right.",
+                          rf"\frac{{dy}}{{{tex(h.subs(Y, sp.Symbol('y')))}}} = {tex(g)}\,d{tex(x)}")
+                Gy, Gx = sp.integrate(1 / h, Y), sp.integrate(g, x)
+                if not Gy.has(sp.Integral) and not Gx.has(sp.Integral):
+                    steps.add("Integrate both sides", "Add one constant C on the right.",
+                              rf"{tex(Gy.subs(Y, sp.Symbol('y')))} = {tex(Gx)} + C")
+    elif main_hint and main_hint.startswith("1st_linear"):
+        dcoef = expr0.coeff(f.diff(x))
+        P = sp.simplify(expr0.coeff(f) / dcoef)
+        Q = sp.simplify(-(expr0 - dcoef * f.diff(x) - expr0.coeff(f) * f) / dcoef)
+        mu = sp.simplify(sp.exp(sp.integrate(P, x)))
+        steps.add("Standard form y' + P(x)y = Q(x)", "", rf"y' + \left({tex(P)}\right)y = {tex(Q)}")
+        steps.add("Integrating factor", "μ(x) = e^(∫P dx) makes the left side one derivative.", rf"\mu = e^{{\int {tex(P)}\,d{tex(x)}}} = {tex(mu)}")
+        steps.add("Multiply and integrate", "(μy)' = μQ, so μy = ∫μQ dx + C.", rf"{tex(mu)}\,y = \int {tex(sp.simplify(mu * Q))}\,d{tex(x)} + C")
+    if not general_added:
+        steps.add("General solution", "C1, C2, … are arbitrary constants.", f"{tex(general.lhs)} = {tex(general.rhs)}")
+    solution = general
+    if ics:
+        try:
+            solution = sp.dsolve(eq, f, ics=ics)
+        except Exception:
+            raise MathInputError("The initial conditions could not be applied. Check them, e.g. y(0) = 1, y'(0) = 0.")
+        if isinstance(solution, list):
+            solution = solution[0]
+        steps.add("Apply the initial conditions", "Substitute the conditions into the general solution and solve for the constants.", ics_tex)
+        steps.add("Particular solution", "", f"{tex(solution.lhs)} = {tex(solution.rhs)}")
+    ok, residual = sp.checkodesol(eq, solution)
+    if ok:
+        steps.add("Check", "Substituting the solution back into the equation leaves 0 = 0.", r"\text{residual} = 0\ \checkmark")
+    else:
+        steps.add("Check", "SymPy could not confirm the solution by substitution; treat it with care.", tex(residual))
+    steps.add("Final result", "", f"{tex(solution.lhs)} = {tex(solution.rhs)}")
+    out = result("Differential equation", head + (r",\quad " + ics_tex if ics else ""), steps, f"y({x}) = {pt(solution.rhs)}", f"{tex(solution.lhs)} = {tex(solution.rhs)}")
+    sol = solution.rhs
+    consts = sorted(sol.free_symbols - {x}, key=lambda s: s.name)
+    graph = None
+    if all(re.fullmatch(r"C\d+", c.name) for c in consts) and len(consts) <= 2:
+        if not consts:
+            graph = graph_spec([sol], [f"y = {pt(sol)}"], x)
+        else:
+            curves = [sol.subs({consts[0]: c, **{k: 0 for k in consts[1:]}}) for c in (-1, 0, 1, 2)]
+            graph = graph_spec(curves, [f"{consts[0]} = {c}" + (f", {', '.join(k.name for k in consts[1:])} = 0" if consts[1:] else "") for c in (-1, 0, 1, 2)], x)
+    props = [{"label": "Order", "latex": str(order), "text": str(order)},
+             {"label": "Linear", "latex": r"\text{yes}" if any(h.startswith(("nth_linear", "1st_linear")) for h in hints) else r"\text{no}",
+              "text": "yes" if any(h.startswith(("nth_linear", "1st_linear")) for h in hints) else "no"},
+             {"label": "Methods SymPy can use", "latex": r"\text{" + ", ".join(h for h in hints if not h.endswith("_Integral"))[:120].replace("_", r"\_") + "}",
+              "text": ", ".join(h for h in hints if not h.endswith("_Integral"))}]
+    forms = [{"label": "General solution", "latex": f"{tex(general.lhs)} = {tex(general.rhs)}", "text": pt(general.rhs)}] if ics else []
+    return build_card_response("ode", out, None, f"Solve the ODE {shown_txt}" + (" with initial conditions" if ics else ""), forms, graph, props)
+
+
+# ---------------------------------------------------------------------------
+# Graphs: extra properties (critical points)
+# ---------------------------------------------------------------------------
+
+def critical_points_property(f: sp.Expr, x: sp.Symbol) -> Optional[dict]:
+    d1 = sp.diff(f, x)
+    crit = aux(lambda: sp.solveset(d1, x, sp.S.Reals), timeout=4.0)
+    if not isinstance(crit, sp.FiniteSet) or len(crit) > 8:
+        return None
+    if not crit:
+        return {"label": "Critical points", "latex": r"\text{none}", "text": "none"}
+    d2 = sp.diff(f, x, 2)
+    items_tex, items_txt = [], []
+    for c in sorted(crit, key=lambda v: float(sp.N(v))):
+        yv = sp.simplify(f.subs(x, c))
+        curv = sp.simplify(d2.subs(x, c))
+        kind = "local min" if curv.is_positive else "local max" if curv.is_negative else "stationary"
+        items_tex.append(rf"\left({tex(c)},\ {tex(yv)}\right)\ \text{{{kind}}}")
+        items_txt.append(f"({pt(c)}, {pt(yv)}) {kind}")
+    return {"label": "Critical points", "latex": r",\quad ".join(items_tex), "text": "; ".join(items_txt)}
+
+
+# ---------------------------------------------------------------------------
+# Natural-language router (one entry point for every subject)
+# ---------------------------------------------------------------------------
+
+SUBJECTS = {
+    "calculus": "Calculus", "trigonometry": "Trigonometry", "linear_algebra": "Linear Algebra",
+    "graphs": "Graphs & Curves", "algebra": "Algebra & Equations", "differential_equations": "Differential Equations",
+}
+
+SUBJECT_EXAMPLES = {
+    "calculus": "d/dx (x^3 * sin(x)), integrate x^2 * sin(x) from 0 to 1, or limit of sin(3*x)/x as x -> 0",
+    "trigonometry": "simplify sin(x)^2 + cos(x)^2, solve sin(x) = 1/2, or sin(30 deg)",
+    "linear_algebra": "determinant of [[2, 5], [1, 3]] or eigenvalues of [[4, 1], [2, 3]]",
+    "graphs": "sin(x), x^2 - 2",
+    "algebra": "2x^2 + 3x - 5 = 0 or factor x^2 - 9",
+    "differential_equations": "y' + 2y = 0 or y'' + y = sin(x)",
+}
+
+KNOWN_WORDS = set(n.lower() for n in FUNCTION_NAMES) | {
+    "pi", "inf", "infinity", "theta", "alpha", "beta", "gamma", "delta", "phi", "omega", "lambda", "sigma", "tau",
+    "exp", "sqrt", "log", "abs", "transpose",
+}
+
+LIMIT_PATTERN = re.compile(
+    r"^(?:the\s+)?(?:limit|lim)\s*(?:of\s+)?(.+?)\s+as\s+([a-z])\s*(?:->|→|to|approaches|tends to|goes to)\s*(.+?)$",
+    flags=re.IGNORECASE)
+
+
+def _limit_point(raw: str):
+    raw = raw.strip()
+    direction = "+-"
+    m = re.search(r"\s*(?:from the (left|right)|from (above|below))\s*$", raw, flags=re.IGNORECASE)
+    if m:
+        word = (m.group(1) or m.group(2)).lower()
+        direction = "+" if word in ("right", "above") else "-"
+        raw = raw[:m.start()]
+    m = re.fullmatch(r"(.+?)\s*\^?\s*\(?([+-])\)?", raw)
+    if m and m.group(1).strip() not in ("", "-", "+") and not re.fullmatch(r"[+-]?(?:oo|inf|infinity)", raw.strip()):
+        raw, direction = m.group(1), m.group(2)
+    return raw.strip(), direction
+
+
+def chat_solve(message: str, subject: str) -> dict:
+    subject = subject if subject in SUBJECTS else "algebra"
+    raw = (message or "").strip()
+    if not raw:
+        raise MathInputError("Type a math problem first, or pick one of the examples.")
+    if len(raw) > 1500:
+        raise MathInputError("That message is too long. Please keep a problem under 1,500 characters.")
+    raw = latex_matrices_to_text(raw)
+    if looks_like_latex(raw) and "[" not in raw:
+        structure = detect_latex_structure(raw)
+        if structure["kind"]:
+            return solve_problem(raw, "latex", "auto", None)
+        raw = latex_to_text(raw)
+    text = normalize_text(raw)
+    low = text.lower()
+
+    # Linear algebra: anything with a matrix literal.
+    if "[" in text:
+        return solve_matrix_problem(text)
+
+    # Differential equations.
+    if looks_like_ode(text) or (subject == "differential_equations" and re.search(r"\by\b", text) and "=" in text and re.search(r"\b(ode|differential)\b", low)):
+        return solve_ode(text)
+
+    # Systems: "solve system: a, b" or several equations separated by commas / semicolons.
+    body = re.sub(r"^(?:solve\s+)?(?:the\s+)?(?:linear\s+)?(?:system(?:\s+of\s+equations)?)\s*:?\s*", "", text, flags=re.IGNORECASE)
+    body = re.sub(r"^solve\s+", "", body, flags=re.IGNORECASE)
+    eq_parts = split_commas_top(body)
+    if len(eq_parts) >= 2 and all("=" in p for p in eq_parts):
+        eq_parts = [re.sub(r"^\s*and\s+", "", p, flags=re.IGNORECASE) for p in eq_parts]
+        return solve_problem(";".join(eq_parts), "text", "auto", None)
+    if " and " in body.lower() and body.count("=") >= 2:
+        return solve_problem(";".join(re.split(r"\s+and\s+", body, flags=re.IGNORECASE)), "text", "auto", None)
+
+    # Series.
+    m = re.match(r"^(?:the\s+)?(taylor|maclaurin|power)?\s*(?:series|expansion|polynomial)(?:\s+expansion)?\s+(?:of|for)\s+(.+?)"
+                 r"(?:\s+(?:around|about|at|centered at|centred at)\s+(?:[a-z]\s*=\s*)?([^\s]+))?"
+                 r"(?:\s+(?:up\s+to|to|until|of)\s+(?:order|degree)?\s*(\d+)(?:\s*terms?)?)?\s*$", text, flags=re.IGNORECASE)
+    if m:
+        expr = parse_math(m.group(2), "function")
+        x = parse_variable(None, expr)
+        a = parse_point(m.group(3), "centre") if m.group(3) else sp.Integer(0)
+        n = int(m.group(4)) if m.group(4) else 6
+        return solve_series(expr, x, a, n)
+
+    # Derivatives in words.
+    m = re.match(r"^(?:the\s+)?(?:(first|second|third|fourth|fifth|sixth|\d+(?:st|nd|rd|th)?)\s+)?"
+                 r"(?:derivative|differentiate|diff|derive)\s*(?:of\s+)?(.+?)(?:\s+(twice|three times))?$", text, flags=re.IGNORECASE)
+    if m and m.group(2):
+        word = (m.group(1) or "first").lower()
+        order = ORDINALS[word] if word in ORDINALS else int(re.match(r"\d+", word).group(0))
+        if m.group(3):
+            order = 2 if m.group(3).lower() == "twice" else 3
+        body, var = strip_wrt(m.group(2))
+        body = re.sub(r"^(?:y|f\s*\(\s*[a-z]\s*\))\s*=\s*", "", body)
+        return solve_problem(f"d^{order}/d{var}^{order} {body}" if order > 1 else f"d/d{var} {body}", "text", "auto", None)
+
+    # Integrals in words.
+    m = re.match(r"^(?:the\s+)?(?:(definite|indefinite)\s+)?(?:integrate|integral|antiderivative|anti-derivative|int)\s*(?:of\s+)?(.+)$",
+                 text, flags=re.IGNORECASE)
+    if m:
+        body = m.group(2).strip()
+        lower = upper = None
+        fm = re.search(r"\s+(?:from|between)\s+(.+?)\s+(?:to|and)\s+(.+?)\s*$", body, flags=re.IGNORECASE)
+        if fm:
+            lower, upper, body = fm.group(1), fm.group(2), body[:fm.start()]
+        body, var = strip_wrt(body)
+        dm = re.search(r"\s*\*?\s*\bd([a-z])\s*$", body)
+        if dm:
+            var, body = dm.group(1), body[:dm.start()]
+        if fm is None:
+            fm = re.search(r"\s+(?:from|between)\s+(.+?)\s+(?:to|and)\s+(.+?)\s*$", body, flags=re.IGNORECASE)
+            if fm:
+                lower, upper, body = fm.group(1), fm.group(2), body[:fm.start()]
+        if not body.strip():
+            raise MathInputError("Write the function to integrate, e.g. integrate x^2 * cos(x).")
+        if lower is not None:
+            return solve_problem(f"integrate {body} d{var} from {lower.replace(' ', '')} to {upper.replace(' ', '')}", "text", "auto", None)
+        if m.group(1) and m.group(1).lower() == "definite":
+            raise MathInputError("A definite integral needs limits, e.g. definite integral of e^(-x) from 0 to oo.")
+        return solve_problem(f"integrate {body} d{var}", "text", "auto", None)
+
+    # Limits in words.
+    m = LIMIT_PATTERN.match(text)
+    if m:
+        point, direction = _limit_point(m.group(3))
+        sign = direction if direction in "+-" and direction != "+-" else ""
+        return solve_problem(f"lim {m.group(2)}->{point.replace(' ', '')}{sign} {m.group(1)}", "text", "auto", None)
+    m = re.match(r"^lim(?:it)?\s*_\s*\{?\(?\s*([a-z])\s*->\s*([^\s)}]+)\s*\)?\}?\s*(.+)$", text, flags=re.IGNORECASE)
+    if m:
+        return solve_problem(f"lim {m.group(1)}->{m.group(2)} {m.group(3)}", "text", "auto", None)
+
+    # Identities.
+    m = re.match(r"^(?:prove|verify|show|check|confirm|is it true)(?:\s+that)?\s+(.+?=.+)$", text, flags=re.IGNORECASE)
+    if m and m.group(1).count("=") == 1:
+        lhs_t, rhs_t = m.group(1).split("=")
+        return verify_identity(parse_math(lhs_t, "left side"), parse_math(rhs_t, "right side"))
+
+    # Partial fractions.
+    m = re.match(r"^(?:partial\s+fractions?(?:\s+decomposition)?|decompose|apart)\s*(?:of|for)?\s*(.+)$", text, flags=re.IGNORECASE)
+    if m:
+        expr = parse_math(m.group(1), "expression")
+        return solve_partial_fractions(expr, parse_variable(None, expr))
+
+    # Plot / graph.
+    m = re.match(r"^(?:plot|graph|sketch|draw)\s*(?:of\s+|the\s+)?(.+)$", text, flags=re.IGNORECASE)
+    if m or (subject == "graphs" and "=" not in re.sub(r"^\s*(?:y|f\s*\(\s*x\s*\))\s*=", "", text)):
+        body = m.group(1) if m else text
+        parts = [re.sub(r"^\s*and\s+", "", p) for p in split_commas_top(body)]
+        parts = [p for p in parts if p]
+        return solve_graph_mode(parts, None)
+
+    # Simple command words.
+    m = re.match(r"^(simplify|expand|factor|factorise|factorize|evaluate|approximate|numeric value of|decimal value of|solve)\s*(?:of\s+)?:?\s*(.+)$",
+                 text, flags=re.IGNORECASE)
+    if m:
+        verb, body = m.group(1).lower(), m.group(2)
+        mode = {"factorise": "factor", "factorize": "factor", "approximate": "evaluate", "numeric value of": "evaluate",
+                "decimal value of": "evaluate"}.get(verb, verb)
+        variable = None
+        if verb == "solve":
+            body, variable = strip_wrt(body, "")
+        parts = split_commas_top(body)
+        if len(parts) > 1 and all("=" not in p for p in parts) and verb != "solve":
+            raise MathInputError("Please send one expression at a time.")
+        return solve_problem(body, "text", mode, variable or None)
+
+    # Words that are not math usually mean a typo or an unsupported request.
+    unknown = [w for w in re.findall(r"[A-Za-z]{3,}", text) if w.lower() not in KNOWN_WORDS]
+    if unknown:
+        raise MathInputError(f"I couldn't understand \"{unknown[0]}\". Write the problem with math notation or one of the "
+                             "supported commands (solve, simplify, factor, expand, integrate, derivative, limit, series, plot).")
+
+    # Several plain expressions -> plot them together.
+    parts = split_commas_top(text)
+    if len(parts) > 1 and all("=" not in p for p in parts):
+        return solve_graph_mode(parts, None)
+    return solve_problem(text, "text", "auto", None)
+
+
+# ---------------------------------------------------------------------------
+# Chat response format
+# ---------------------------------------------------------------------------
+
+def compact_floats(values: List[Optional[float]]) -> List[Optional[float]]:
+    return [None if v is None else float(f"{v:.6g}") for v in values]
+
+
+def build_plot_data(graph: Optional[dict]) -> Optional[dict]:
+    if not graph:
+        return None
+    try:
+        data = graph_functions(";".join(graph["functions"]), graph["xmin"], graph["xmax"], 600, graph.get("shade"))
+    except MathInputError:
+        return None
+    traces, markers = [], []
+    for tr, name in zip(data["traces"], graph["labels"]):
+        traces.append({"name": name, "x": compact_floats(tr["x"]), "y": compact_floats(tr["y"])})
+    first = data["traces"][0] if data["traces"] else None
+    if first and len(data["traces"]) <= 2:
+        for r in first["roots"][:12]:
+            markers.append({"x": r, "y": 0.0, "label": f"root x ≈ {r:.6g}"})
+        if first["y_intercept"] is not None:
+            markers.append({"x": 0.0, "y": float(f"{first['y_intercept']:.6g}"), "label": f"y-intercept {first['y_intercept']:.6g}"})
+    shade = data.get("shade")
+    if shade:
+        shade = {"x": compact_floats(shade["x"]), "y": compact_floats(shade["y"])}
+    return {"functions": graph["functions"], "labels": graph["labels"], "traces": traces, "markers": markers,
+            "xmin": graph["xmin"], "xmax": graph["xmax"], "y_range": data["y_range"], "shade": shade,
+            "shade_bounds": graph.get("shade")}
+
+
+def numeric_for(card: dict) -> Optional[str]:
+    if card.get("numeric_value"):
+        return card["numeric_value"]
+    value = card.get("value")
+    if value is not None:
+        try:
+            v = sp.sympify(value)
+        except (sp.SympifyError, TypeError, SyntaxError):
+            v = None
+        if v is not None and not v.is_Integer:
+            return num_value(v)
+        return None
+    sols = card.get("solutions")
+    if sols:
+        nums = []
+        for s in sols:
+            try:
+                n = num_value(sp.sympify(s))
+            except (sp.SympifyError, TypeError, SyntaxError):
+                n = None
+            if n:
+                nums.append(n)
+        if nums and len(nums) == len(sols) and not all(re.fullmatch(r"-?\d+", n) for n in nums):
+            return ", ".join(nums)
+    return None
+
+
+def to_chat_response(card: dict, subject: str) -> dict:
+    steps = [{"number": s["number"], "title": s["title"], "explanation": s.get("text", ""), "latex": s.get("latex", ""),
+              "badge": s.get("badge", "Step")} for s in card.get("steps", [])]
+    props = list(card.get("properties") or [])
+    graph = card.get("graph")
+    if card.get("kind") == "graph" and graph and len(graph["functions"]) >= 1:
+        try:
+            x = sp.Symbol("x")
+            f0 = parse_math(graph["functions"][0], "function")
+            cp = aux(critical_points_property, f0, x, timeout=6.0)
+            if cp:
+                props.append(cp)
+        except MathInputError:
+            pass
+    return {
+        "ok": True,
+        "subject": subject,
+        "kind": card.get("kind"),
+        "kind_label": card.get("kind_label") or KIND_LABELS.get(card.get("kind"), ""),
+        "interpretation": re.sub(r"(?<=\d)\*(?=[A-Za-z(])", "", card.get("interpretation", {}).get("label", "")),
+        "interpreted_latex": card.get("interpretation", {}).get("latex", ""),
+        "answer_latex": card.get("answer", {}).get("latex", ""),
+        "answer_text": card.get("answer", {}).get("text", ""),
+        "general_latex": card.get("general_latex"),
+        "numeric_value": numeric_for(card),
+        "steps": steps,
+        "alternate_forms": card.get("alternate_forms") or [],
+        "properties": props,
+        "plot_data": build_plot_data(graph),
+        "error": None,
+    }
+
+
+def chat_answer(message: str, subject: str) -> dict:
+    return to_chat_response(chat_solve(message, subject), subject if subject in SUBJECTS else "algebra")
+
+
+# ---------------------------------------------------------------------------
+# Optional vision OCR (Claude or Gemini) for /api/ocr
+# ---------------------------------------------------------------------------
+# The user's key arrives in a request header, is used for this one call and is never stored or logged.
+# Raw HTTPS (urllib) keeps requirements.txt to the six packages the project specifies.
+
+OCR_PROMPT = (
+    "Transcribe the math problem in this image as ONE line of plain text that a solver can read. "
+    "Use ^ for powers, * where multiplication is ambiguous, sqrt(), pi, oo for infinity, and words for operations, e.g. "
+    "'integrate x^2*sin(x) from 0 to 1', 'd/dx (x^3*sin(x))', 'limit of sin(3x)/x as x -> 0', '2x^2 + 3x - 5 = 0', "
+    "'determinant of [[2, 5], [1, 3]]', \"y'' + y = sin(x)\". If there are several problems, give only the first. "
+    "Reply with the text only, no explanation. If there is no math in the image, reply NONE."
+)
+ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
+ANTHROPIC_MODEL = "claude-opus-5-5"
+ANTHROPIC_VERSION = "2026-10-21"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+OCR_MAX_BYTES = 8 * 1024 * 1024
+OCR_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
+
+
+def _post_json(url: str, payload: dict, headers: dict, timeout: float = 60.0) -> dict:
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), method="POST",
+                                 headers={"content-type": "application/json", **headers})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read().decode("utf-8"))
+            msg = (detail.get("error") or {}).get("message") or str(detail)[:200]
+        except Exception:
+            msg = exc.reason
+        if exc.code in (401, 403):
+            raise MathInputError("The vision API rejected the key. Check it in Vision API Key settings.")
+        if exc.code == 429:
+            raise MathInputError("The vision API is rate-limiting this key. Wait a moment, or remove the key to use built-in OCR.")
+        raise MathInputError(f"The vision API returned an error ({exc.code}): {msg}")
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise MathInputError("Couldn't reach the vision API. Check your internet connection, or remove the key to use built-in OCR.")
+
+
+def claude_vision(image_b64: str, media_type: str, key: str) -> str:
+    data = _post_json(ANTHROPIC_URL, {
+        "model": ANTHROPIC_MODEL,
+        "max_tokens": 1024,
+        "messages": [{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
+            {"type": "text", "text": OCR_PROMPT},
+        ]}],
+    }, {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION})
+    if data.get("stop_reason") == "refusal":
+        raise MathInputError("Claude declined to read this image. Try another screenshot, or remove the key to use built-in OCR.")
+    return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+
+
+def gemini_vision(image_b64: str, media_type: str, key: str, model: str) -> str:
+    model = model if re.fullmatch(r"[A-Za-z0-9.\-]{1,60}", model or "") else "gemini-2.5-flash"
+    data = _post_json(GEMINI_URL.format(model=model), {
+        "contents": [{"parts": [{"inline_data": {"mime_type": media_type, "data": image_b64}}, {"text": OCR_PROMPT}]}],
+    }, {"x-goog-api-key": key})
+    cands = data.get("candidates") or []
+    if not cands:
+        raise MathInputError("Gemini returned no text for this image.")
+    return "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", []))
+
+
+def clean_ocr_reply(text: str) -> str:
+    text = (text or "").strip()
+    text = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", text).strip()
+    text = text.strip("`$ ").splitlines()[0].strip() if text else ""
+    if not text or text.upper() == "NONE":
+        raise MathInputError("No math was found in that image. Try a clearer or tighter crop.")
+    return text
 
 
 # ---------------------------------------------------------------------------
 # API models and routes
 # ---------------------------------------------------------------------------
 
-class CalculusRequest(BaseModel):
-    operation: str = "derivative"
-    expression: str = ""
-    variable: str = "x"
-    order: int = 1
-    lower: Optional[str] = None
-    upper: Optional[str] = None
-    point: Optional[str] = None
-    direction: str = "+-"
-
-
-class TrigRequest(BaseModel):
-    operation: str = "simplify"
-    expression: str = ""
-    variable: str = "x"
-
-
-class AlgebraRequest(BaseModel):
-    operation: str = "solve"
-    expression: str = ""
-    variable: Optional[str] = None
+class ChatRequest(BaseModel):
+    message: str = ""
+    subject: str = "algebra"
 
 
 class GraphRequest(BaseModel):
@@ -2026,77 +3239,29 @@ class GraphRequest(BaseModel):
     shade_to: Optional[float] = None
 
 
-class SolveRequest(BaseModel):
-    input: str = ""
-    format: str = "auto"
-    mode: str = "auto"
-    variable: Optional[str] = None
+def error_payload(message: str, subject: str = "") -> dict:
+    example = SUBJECT_EXAMPLES.get(subject)
+    return {"ok": False, "error": message, "example": example,
+            "hint": f"Try something like: {example}" if example else None}
 
 
-def do_calculus(req: CalculusRequest) -> dict:
-    op = req.operation
-    expr = parse_math(req.expression, "expression")
-    x = parse_variable(req.variable, expr)
-    if op == "derivative":
-        return solve_derivative(expr, x, int(req.order))
-    if op == "integral":
-        return solve_indefinite(expr, x)
-    if op == "definite":
-        a = parse_point(req.lower, "lower bound")
-        b = parse_point(req.upper, "upper bound")
-        return solve_definite(expr, x, a, b)
-    if op == "limit":
-        point = parse_point(req.point, "point x approaches")
-        return solve_limit(expr, x, point, req.direction)
-    raise MathInputError("Unknown calculus operation.")
-
-
-def do_trig(req: TrigRequest) -> dict:
-    op = req.operation
-    if op == "solve":
-        eq = parse_equation(req.expression)
-        x = parse_variable(req.variable, eq.lhs - eq.rhs)
-        return trig_solve(eq, x)
-    expr = parse_math(req.expression, "expression")
-    if op == "simplify":
-        return trig_simplify(expr)
-    if op == "expand":
-        return trig_expand(expr)
-    raise MathInputError("Unknown trigonometry operation.")
-
-
-def do_algebra(req: AlgebraRequest) -> dict:
-    op = req.operation
-    if op == "solve":
-        return algebra_solve(parse_equation(req.expression), req.variable)
-    if op == "factor":
-        return algebra_factor(parse_math(req.expression, "expression"))
-    if op == "system":
-        return algebra_system(req.expression)
-    raise MathInputError("Unknown algebra operation.")
-
-
-def respond(func: Callable, req) -> JSONResponse:
+def respond(func: Callable, req, subject: str = "") -> JSONResponse:
     try:
         return JSONResponse(run_limited(func, req))
     except MathInputError as exc:
-        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
-    except (NotImplementedError, ValueError, TypeError, ZeroDivisionError, AttributeError,
+        return JSONResponse(error_payload(str(exc), subject), status_code=400)
+    except (NotImplementedError, ValueError, TypeError, ZeroDivisionError, AttributeError, IndexError, KeyError,
             sp.PolynomialError, sp.SympifyError, RecursionError):
-        return JSONResponse(
-            {"ok": False, "error": "SymPy could not solve this one. Check the input or try a simpler form."},
-            status_code=400,
-        )
+        return JSONResponse(error_payload("SymPy could not solve this one. Check the input or try a simpler form.", subject),
+                            status_code=400)
     except Exception:
-        return JSONResponse(
-            {"ok": False, "error": "Something went wrong while solving this problem. Try rewriting it in a simpler form."},
-            status_code=500,
-        )
+        return JSONResponse(error_payload("Something went wrong while solving this problem. Try rewriting it in a simpler form.", subject),
+                            status_code=500)
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(request: Request, exc: RequestValidationError):
-    return JSONResponse({"ok": False, "error": "Some fields are missing or have the wrong type (numbers expected)."}, status_code=422)
+    return JSONResponse({"ok": False, "error": "Some fields are missing or have the wrong type."}, status_code=422)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -2106,36 +3271,56 @@ def index() -> HTMLResponse:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "app": "MATHEMATICA AI"}
 
 
-@app.post("/api/calculus")
-def api_calculus(req: CalculusRequest):
-    return respond(do_calculus, req)
+@app.post("/api/chat")
+def api_chat(req: ChatRequest):
+    return respond(lambda r: chat_answer(r.message, r.subject), req, req.subject)
 
 
-@app.post("/api/trig")
-def api_trig(req: TrigRequest):
-    return respond(do_trig, req)
-
-
-@app.post("/api/algebra")
-def api_algebra(req: AlgebraRequest):
-    return respond(do_algebra, req)
+@app.post("/api/solve")
+def api_solve(req: ChatRequest):
+    return api_chat(req)
 
 
 @app.post("/api/graph")
 def api_graph(req: GraphRequest):
     shade = [req.shade_from, req.shade_to] if req.shade_from is not None and req.shade_to is not None else None
-    return respond(lambda r: graph_functions(r.functions, r.xmin, r.xmax, r.points, shade), req)
+
+    def sample(r):
+        data = graph_functions(r.functions, r.xmin, r.xmax, r.points, shade)
+        for tr in data["traces"]:
+            tr["x"], tr["y"] = compact_floats(tr["x"]), compact_floats(tr["y"])
+        return data
+    return respond(sample, req)
 
 
-@app.post("/api/solve")
-def api_solve(req: SolveRequest):
-    return respond(lambda r: solve_problem(r.input, r.format, r.mode, r.variable), req)
+@app.post("/api/ocr")
+def api_ocr(request: Request, image: UploadFile = File(...)):
+    key = (request.headers.get("x-vision-key") or "").strip()
+    provider = (request.headers.get("x-vision-provider") or "auto").strip().lower()
+    model = (request.headers.get("x-gemini-model") or "gemini-2.5-flash").strip()
+    if not key:
+        return JSONResponse({"ok": True, "engine": "browser", "text": None,
+                             "message": "No vision key set, so the browser's built-in OCR (Tesseract.js) reads the image."})
+    media_type = (image.content_type or "").lower()
+    if media_type not in OCR_TYPES:
+        return JSONResponse(error_payload("Please use a PNG, JPG, WEBP or GIF image."), status_code=400)
+    content = image.file.read(OCR_MAX_BYTES + 1)
+    if len(content) > OCR_MAX_BYTES:
+        return JSONResponse(error_payload("That image is larger than 8 MB. Please crop it or use a smaller screenshot."), status_code=400)
+    if provider == "auto":
+        provider = "gemini" if key.startswith("AIza") else "anthropic"
+    b64 = base64.b64encode(content).decode("ascii")
+    try:
+        raw = gemini_vision(b64, media_type, key, model) if provider == "gemini" else claude_vision(b64, media_type, key)
+        return JSONResponse({"ok": True, "engine": "gemini" if provider == "gemini" else "claude", "text": clean_ocr_reply(raw)})
+    except MathInputError as exc:
+        return JSONResponse(error_payload(str(exc)), status_code=502)
 
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+    uvicorn.run("app:app", host="127.0.0.1", port=int(os.environ.get("PORT", "8000")))
