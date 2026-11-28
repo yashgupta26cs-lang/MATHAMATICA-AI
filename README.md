@@ -36,6 +36,17 @@ uvicorn app:app --host 127.0.0.1 --port 8000
 
 Then open http://localhost:8000.
 
+## Deploy on Render
+
+`render.yaml` is a Render Blueprint. In Render choose **New → Blueprint**, pick this repository and apply it, or create a
+Web Service by hand with:
+
+* Build command: `pip install -r requirements.txt`
+* Start command: `uvicorn app:app --host 0.0.0.0 --port $PORT`
+* Health check path: `/health`
+
+The free plan sleeps after 15 minutes without traffic, so the first request after a pause takes about a minute.
+
 ## Tests
 
 ```bash
@@ -62,4 +73,5 @@ app.py               FastAPI app and the SymPy solver
 templates/index.html Home page and chat workspaces
 test_app.py          Automated verification
 requirements.txt     Unpinned dependencies (Python 3.14 compatible)
+render.yaml          Render Blueprint (free web service, Singapore)
 ```

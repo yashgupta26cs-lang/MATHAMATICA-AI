@@ -3271,7 +3271,7 @@ def index() -> HTMLResponse:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "app": "MATHEMATICA AI"}
+    return {"status": "ok"}
 
 
 @app.post("/api/chat")
@@ -3323,4 +3323,5 @@ def api_ocr(request: Request, image: UploadFile = File(...)):
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("app:app", host="127.0.0.1", port=int(os.environ.get("PORT", "8000")))
+    # On Render (PORT is set) listen on all interfaces; locally stay on 127.0.0.1.
+    uvicorn.run("app:app", host="0.0.0.0" if "PORT" in os.environ else "127.0.0.1", port=int(os.environ.get("PORT", "8000")))
