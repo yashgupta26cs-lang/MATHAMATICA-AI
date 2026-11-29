@@ -1392,6 +1392,8 @@ def find_roots(f: Callable, lo: float, hi: float, samples: int = 1200) -> List[f
     ys = [safe_value(f, xv) for xv in xs]
     finite = [abs(y) for y in ys if y is not None]
     scale = max(1.0, sorted(finite)[len(finite) // 2] if finite else 1.0)
+    if finite and max(finite) < 1e-12:
+        return []  # identically zero (only floating-point noise): there are no isolated roots
     tol_x = (hi - lo) * 1e-6
     roots: List[float] = []
 
@@ -1994,6 +1996,9 @@ def equation_forms(eq: sp.Eq) -> List[dict]:
 
 
 def real_roots_property(f: sp.Expr, x: sp.Symbol) -> dict:
+    zero = aux(lambda: V.pev_equal(f, sp.Integer(0), [x], n=8)["verified"], timeout=2.0)
+    if zero:
+        return {"label": "Real roots", "latex": rf"\text{{every real }} {tex(x)}", "text": "every real x (the expression is identically 0)"}
     sols = aux(lambda: sp.solveset(f, x, sp.S.Reals), timeout=4.0)
     if isinstance(sols, sp.FiniteSet) and len(sols) <= 10:
         items = sorted(sols, key=lambda s: float(sp.N(s)))
