@@ -303,20 +303,24 @@ class TestVision(unittest.TestCase):
 
 
 class TestGeminiDiscovery(unittest.TestCase):
-    """Gemini Vision 404 handling: retired models are skipped and an active Flash model is discovered."""
+    """Gemini Vision: retired models are skipped, 503/429 are retried once, and an active Flash model is discovered."""
 
     MODELS = [
         ("gemini-2.0-flash", ["generateContent"]), ("gemini-2.5-flash", ["generateContent"]),
-        ("gemini-3.1-flash", ["generateContent", "countTokens"]), ("gemini-3.1-flash-lite", ["generateContent"]),
-        ("gemini-3.1-flash-image", ["generateContent"]), ("gemini-3.1-flash-tts", ["generateContent"]),
-        ("gemini-3.2-flash-preview", ["generateContent"]), ("gemini-3.5-pro", ["generateContent"]),
+        ("gemini-3.5-flash", ["generateContent"]), ("gemini-3.6-flash", ["generateContent"]),
+        ("gemini-3.7-flash", ["generateContent"]), ("gemini-3.8-flash", ["generateContent", "countTokens"]),
+        ("gemini-3.8-flash-lite", ["generateContent"]), ("gemini-3.6-flash-lite", ["generateContent"]),
+        ("gemini-3.8-flash-image", ["generateContent"]), ("gemini-3.8-flash-tts", ["generateContent"]),
+        ("gemini-3.9-flash-preview", ["generateContent"]), ("gemini-3.8-pro", ["generateContent"]),
         ("text-embedding-004", ["embedContent"]), ("gemini-4-flash", ["embedContent"]),
         ("gemini-flash-latest", ["generateContent"]),
     ]
 
-    def fake_google(self, working, calls, bad_key=False, list_status=200):
+    def fake_google(self, behaviour, calls, bad_key=False, list_status=200):
+        """behaviour: model -> list of outcomes per call ('ok', 404, 503, 429, 'timeout'); default 404."""
         import io
         from unittest import mock
+        counters = {}
 
         def urlopen(req, timeout=None):
             url = req.full_url
@@ -332,8 +336,18 @@ class TestGeminiDiscovery(unittest.TestCase):
                 body = {"models": [{"name": "models/" + n, "supportedGenerationMethods": m} for n, m in self.MODELS]}
             else:
                 name = url.split("/models/")[1].split(":")[0]
-                if name not in working:
+                outcomes = behaviour.get(name, [404])
+                i = counters.get(name, 0)
+                counters[name] = i + 1
+                outcome = outcomes[min(i, len(outcomes) - 1)]
+                if outcome == "timeout":
+                    raise urllib.error.URLError(TimeoutError("timed out"))
+                if outcome == 404:
                     fail(404, f"This model models/{name} is no longer available to new users.")
+                if outcome == 503:
+                    fail(503, "The model is overloaded. Please try again later. (experiencing high demand)")
+                if outcome == 429:
+                    fail(429, "Resource has been exhausted")
                 body = {"candidates": [{"content": {"parts": [{"text": "x^2 = 4 via " + name}]}}]}
             resp = mock.MagicMock()
             resp.__enter__.return_value.read.return_value = json.dumps(body).encode()
@@ -341,68 +355,127 @@ class TestGeminiDiscovery(unittest.TestCase):
         return mock.patch.object(mathematica.urllib.request, "urlopen", urlopen)
 
     def setUp(self):
+        from unittest import mock
         mathematica._GEMINI_MODEL_CACHE.clear()
+        self.sleeps = []
+        self._sleep = mock.patch.object(mathematica.time, "sleep", lambda s: self.sleeps.append(s))
+        self._sleep.start()
+
+    def tearDown(self):
+        self._sleep.stop()
 
     def test_normalize_model(self):
         n = mathematica.normalize_gemini_model
-        self.assertEqual(n("models/gemini-2.5-flash"), "gemini-2.5-flash")
-        self.assertEqual(n("gemini-2.0-flash"), "gemini-2.5-flash")
-        self.assertEqual(n("models/gemini-2.0-flash-001"), "gemini-2.5-flash")
-        self.assertEqual(n(""), "gemini-2.5-flash")
-        self.assertEqual(n("gemini-3.1-flash"), "gemini-3.1-flash")
+        self.assertEqual(mathematica.GEMINI_DEFAULT_MODEL, "gemini-3.8-flash")
+        self.assertEqual(n("models/gemini-3.8-flash"), "gemini-3.8-flash")
+        for retired in ("gemini-2.0-flash", "models/gemini-2.0-flash-001", "gemini-2.5-flash", "gemini-2.5-flash-lite", ""):
+            self.assertEqual(n(retired), "gemini-3.8-flash", retired)
+        self.assertEqual(n("gemini-3.6-flash-lite"), "gemini-3.6-flash-lite")
 
-    def test_ranking_prefers_newest_stable_flash(self):
+    def test_ranking_default_then_lite_then_newest(self):
         calls = []
-        with self.fake_google(set(), calls):
+        with self.fake_google({}, calls):
             ranked = mathematica.discover_gemini_models("k")
-        self.assertEqual(ranked[:2], ["gemini-3.1-flash", "gemini-2.5-flash"])
-        self.assertLess(ranked.index("gemini-flash-latest"), ranked.index("gemini-3.1-flash-lite"))
-        self.assertLess(ranked.index("gemini-3.1-flash-lite"), ranked.index("gemini-3.2-flash-preview"))
-        for bad in ("gemini-2.0-flash", "gemini-3.1-flash-image", "gemini-3.1-flash-tts", "gemini-3.5-pro", "text-embedding-004", "gemini-4-flash"):
+        self.assertEqual(ranked[:6], ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.6-flash-lite",
+                                      "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash"])
+        self.assertEqual(ranked[-1], "gemini-2.5-flash")
+        for bad in ("gemini-2.0-flash", "gemini-3.8-flash-image", "gemini-3.8-flash-tts", "gemini-3.8-pro", "text-embedding-004", "gemini-4-flash"):
             self.assertNotIn(bad, ranked)
-        self.assertIn("gemini-3.2-flash-preview", ranked)
 
     def test_404_discovers_and_caches(self):
         calls = []
-        with self.fake_google({"gemini-3.1-flash"}, calls):
-            text = mathematica.gemini_vision("AAAA", "image/png", "key-1", "models/gemini-2.5-flash")
-            self.assertEqual(text, "x^2 = 4 via gemini-3.1-flash")
-            self.assertEqual(calls, ["models/gemini-2.5-flash:generateContent", "models?pageSize=1000", "models/gemini-3.1-flash:generateContent"])
+        with self.fake_google({"gemini-3.8-flash": [404], "gemini-3.8-flash-lite": ["ok"]}, calls):
+            text = mathematica.gemini_vision("AAAA", "image/png", "key-1", "models/gemini-3.8-flash")
+            self.assertEqual(text, "x^2 = 4 via gemini-3.8-flash-lite")
+            self.assertEqual(calls, ["models/gemini-3.8-flash:generateContent", "models?pageSize=1000",
+                                     "models/gemini-3.8-flash-lite:generateContent"])
             calls.clear()
-            mathematica.gemini_vision("AAAA", "image/png", "key-1", "gemini-2.5-flash")
-            self.assertEqual(calls, ["models/gemini-3.1-flash:generateContent"])  # cached, no 404 round trip
+            mathematica.gemini_vision("AAAA", "image/png", "key-1", "")
+            self.assertEqual(calls, ["models/gemini-3.8-flash-lite:generateContent"])  # cached, no 404 round trip
 
     def test_retired_model_is_never_called(self):
         calls = []
-        with self.fake_google({"gemini-2.5-flash"}, calls):
-            mathematica.gemini_vision("AAAA", "image/png", "key-2", "gemini-2.0-flash")
-        self.assertEqual(calls, ["models/gemini-2.5-flash:generateContent"])
+        with self.fake_google({"gemini-3.8-flash": ["ok"]}, calls):
+            mathematica.gemini_vision("AAAA", "image/png", "key-2", "gemini-2.5-flash")
+        self.assertEqual(calls, ["models/gemini-3.8-flash:generateContent"])
 
-    def test_all_fail_reports_each_model(self):
+    def test_503_is_retried_once_after_2s(self):
         calls = []
-        with self.fake_google(set(), calls):
+        with self.fake_google({"gemini-3.8-flash": [503, "ok"]}, calls):
+            text = mathematica.gemini_vision("AAAA", "image/png", "key-3")
+        self.assertEqual(text, "x^2 = 4 via gemini-3.8-flash")
+        self.assertEqual(calls, ["models/gemini-3.8-flash:generateContent"] * 2)
+        self.assertEqual(self.sleeps, [2.0])
+
+    def test_503_falls_back_to_flash_lite(self):
+        calls = []
+        with self.fake_google({"gemini-3.8-flash": [503], "gemini-3.8-flash-lite": [429, "ok"]}, calls):
+            text = mathematica.gemini_vision("AAAA", "image/png", "key-4")
+        self.assertEqual(text, "x^2 = 4 via gemini-3.8-flash-lite")
+        self.assertEqual(calls, ["models/gemini-3.8-flash:generateContent"] * 2 + ["models?pageSize=1000"]
+                         + ["models/gemini-3.8-flash-lite:generateContent"] * 2)
+
+    def test_all_busy_gives_short_retryable_message(self):
+        calls = []
+        busy = {n: [503] for n, _ in self.MODELS}
+        busy["gemini-3.7-flash"] = ["timeout"]
+        with self.fake_google(busy, calls):
             with self.assertRaises(mathematica.MathInputError) as ctx:
-                mathematica.gemini_vision("AAAA", "image/png", "key-3")
+                mathematica.gemini_vision("AAAA", "image/png", "key-5")
+        self.assertEqual(str(ctx.exception), mathematica.GEMINI_BUSY_MESSAGE)
+        self.assertTrue(ctx.exception.retryable)
+        self.assertIn("gemini-3.8-flash: 503", ctx.exception.detail)
+        self.assertLessEqual(len([c for c in calls if "generateContent" in c]), 10)
+
+    def test_all_404_reports_short_reason(self):
+        calls = []
+        with self.fake_google({}, calls):
+            with self.assertRaises(mathematica.MathInputError) as ctx:
+                mathematica.gemini_vision("AAAA", "image/png", "key-6")
         msg = str(ctx.exception)
-        for name in ("gemini-2.5-flash: 404", "gemini-3.1-flash: 404", "gemini-3.1-flash-lite: 404"):
-            self.assertIn(name, msg)
-        self.assertNotIn("gemini-2.0-flash", msg)
+        self.assertIn("404", msg)
+        self.assertLess(len(msg), 260)
+        self.assertFalse(ctx.exception.retryable)
+        for name in ("gemini-3.8-flash: 404", "gemini-3.8-flash-lite: 404"):
+            self.assertIn(name, ctx.exception.detail)
 
     def test_bad_key_stops_immediately(self):
         calls = []
-        with self.fake_google(set(), calls, bad_key=True):
+        with self.fake_google({}, calls, bad_key=True):
             with self.assertRaises(mathematica.MathInputError) as ctx:
                 mathematica.gemini_vision("AAAA", "image/png", "bad")
         self.assertIn("rejected the key", str(ctx.exception))
         self.assertEqual(len(calls), 1)
 
-    def test_model_list_failure_is_reported(self):
+    def test_model_list_failure_is_logged(self):
         calls = []
-        with self.fake_google(set(), calls, list_status=500):
+        with self.fake_google({}, calls, list_status=500):
             with self.assertRaises(mathematica.MathInputError) as ctx:
-                mathematica.gemini_vision("AAAA", "image/png", "key-4")
-        self.assertIn("gemini-2.5-flash: 404", str(ctx.exception))
-        self.assertIn("model list: 500", str(ctx.exception))
+                mathematica.gemini_vision("AAAA", "image/png", "key-7")
+        self.assertIn("gemini-3.8-flash: 404", ctx.exception.detail)
+        self.assertIn("model list: 500", ctx.exception.detail)
+
+    def test_api_returns_short_error_with_retry_flag(self):
+        orig = mathematica.gemini_vision
+
+        def busy(*a, **k):
+            raise mathematica.gemini_failure([("gemini-3.8-flash", mathematica.VisionAPIError("x", 503, "503: overloaded"))])
+        mathematica.gemini_vision = busy
+        try:
+            boundary = "----mathematica"
+            body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.png\"\r\n"
+                    f"Content-Type: image/png\r\n\r\n").encode() + b"\x89PNG\r\n" + f"\r\n--{boundary}--\r\n".encode()
+            req = urllib.request.Request(BASE + "/api/ocr", data=body, headers={
+                "Content-Type": f"multipart/form-data; boundary={boundary}", "X-Gemini-Key": "AIza-test"})
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(req, timeout=30)
+            data = json.loads(ctx.exception.read())
+            self.assertEqual(ctx.exception.code, 502)
+            self.assertEqual(data["error"], mathematica.GEMINI_BUSY_MESSAGE)
+            self.assertTrue(data["retryable"])
+            self.assertIn("503: overloaded", data["details"])
+        finally:
+            mathematica.gemini_vision = orig
 
 
 class TestPages(unittest.TestCase):
@@ -417,7 +490,7 @@ class TestPages(unittest.TestCase):
     def test_health(self):
         status, _, body = get("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"status": "ok", "version": "3.1-vision-autodiscover"})
+        self.assertEqual(json.loads(body), {"status": "ok", "version": "3.2-mobile-vision-resilient"})
 
     def test_ocr_without_key_uses_browser(self):
         boundary = "----mathematica"

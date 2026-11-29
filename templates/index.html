@@ -192,13 +192,18 @@
   .composer-inner { max-width: 900px; margin: 0 auto; padding: 10px 20px 12px; }
   .img-strip { display: flex; align-items: center; gap: 12px; padding: 8px; margin-bottom: 8px; border: 1px solid var(--border); background: var(--bg); }
   .img-strip img { width: 64px; height: 48px; object-fit: contain; background: #FFFFFF; border: 1px solid var(--border); flex: none; }
-  .img-strip .s { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+  .img-strip .s { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; max-height: 6.5em; overflow-y: auto; }
   .img-strip .s.ok { color: var(--ok); }
   .img-strip .s.err { color: var(--err); }
   .ocr-warn { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px; border: 1px solid #F59E0B; border-left: 4px solid #B45309; background: #FFFBEB; color: #78350F; font-size: 13px; line-height: 1.45; }
   .ocr-warn[hidden] { display: none; }
   .ocr-warn b { color: #78350F; }
-  .ocr-warn button { flex: none; margin-left: auto; font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #B45309; background: #FFFFFF; color: #78350F; cursor: pointer; border-radius: 0; }
+  .ocr-warn > div { min-width: 0; overflow-wrap: anywhere; }
+  .ocr-warn .warn-actions { flex: none; margin-left: auto; display: flex; flex-direction: column; gap: 6px; }
+  .ocr-warn #ocr-warn-err { display: block; margin-top: 2px; }
+  .ocr-warn #ocr-warn-err[hidden] { display: none; }
+  @media (max-width: 560px) { .ocr-warn { flex-wrap: wrap; } .ocr-warn .warn-actions { flex-direction: row; margin-left: 0; } }
+  .ocr-warn button { flex: none; font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #B45309; background: #FFFFFF; color: #78350F; cursor: pointer; border-radius: 0; }
   .symbols { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; }
   .symbols::-webkit-scrollbar { display: none; }
   .chip { flex: none; height: 28px; min-width: 34px; padding: 0 9px; border: 1px solid var(--border); background: var(--surface); font: 13px var(--mono); }
@@ -305,7 +310,7 @@
         <input id="key-input" type="password" placeholder="sk-ant-… or AIza…" autocomplete="off" spellcheck="false">
       </label>
       <label class="field">Gemini model
-        <input id="gemini-model" type="text" value="gemini-2.5-flash" placeholder="gemini-2.5-flash" autocomplete="off" spellcheck="false">
+        <input id="gemini-model" type="text" value="gemini-3.8-flash" placeholder="gemini-3.8-flash" autocomplete="off" spellcheck="false">
       </label>
       <div class="row">
         <button class="btn primary" type="button" id="key-save">Save key</button>
@@ -320,7 +325,7 @@
 
   <div class="composer">
     <div class="composer-inner">
-      <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b>Please check the scanned text before solving.</b> <span id="ocr-warn-err" hidden></span> Built-in OCR often misreads integrals, fractions and powers, so it was placed in the box for you to review and edit.<span id="ocr-warn-tip"> Adding a free Gemini Vision key unlocks exact equation scanning for integrals and fractions.</span></div><button type="button" id="ocr-warn-key">Add Vision key</button></div>
+      <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b>Please check the scanned text before solving.</b> <span id="ocr-warn-err" hidden></span> Built-in OCR often misreads integrals, fractions and powers, so it was placed in the box for you to review and edit.<span id="ocr-warn-tip"> Adding a free Gemini Vision key unlocks exact equation scanning for integrals and fractions.</span></div><div class="warn-actions"><button type="button" id="ocr-retry" hidden>Retry Vision Scan</button><button type="button" id="ocr-warn-key">Add Vision key</button></div></div>
       <div class="img-strip" id="img-strip" hidden>
         <img id="img-thumb" alt="Attached image">
         <div class="s" id="img-status">Scanning image…</div>
@@ -911,13 +916,15 @@
     const ctx = c.getContext("2d");
     ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(canvas, 0, 0);
-    return c.toDataURL("image/jpeg", 0.92);
+    return c.toDataURL("image/jpeg", 0.85);
   }
 
   const ocr = { worker: null, run: 0 };
+  const MAX_UPLOAD_SIDE = 1400;
   async function scanCanvas(canvas) {
     const my = ++ocr.run;
-    const small = shrink(canvas, 1568);
+    // Phone photos can be 4000px / 5 MB: downscale to at most 1400px and JPEG 0.85 (~150 KB) before any upload.
+    const small = shrink(canvas, MAX_UPLOAD_SIDE);
     const dataUrl = toJpeg(small);
     state.image = dataUrl;
     $("img-thumb").src = dataUrl;
@@ -926,7 +933,7 @@
     setImageStatus("Scanning image…", "");
     $("ocr-warn").hidden = true;
     const key = store.get("mathematica_vision_key");
-    let text = "", engine = "", note = "", visionErr = "";
+    let text = "", engine = "", note = "", visionErr = "", retryable = false;
     const hasVision = !!key || state.serverVision !== "none";
     try {
       if (hasVision) {
@@ -935,6 +942,7 @@
           text = r.text; engine = r.engine === "gemini" ? "Gemini vision" : "Claude vision";
         } catch (e) {
           visionErr = e && e.message ? e.message : String(e);
+          retryable = !!(e && e.retryable);
           note = visionErr + " Using built-in OCR instead. ";
         }
       }
@@ -953,9 +961,10 @@
         $("ocr-warn-err").hidden = !visionErr;
         $("ocr-warn-err").textContent = visionErr ? "Vision OCR failed: " + visionErr : "";
         $("ocr-warn-key").textContent = hasVision ? "Vision key settings" : "Add Vision key";
+        $("ocr-retry").hidden = !(hasVision && visionErr);
         $("ocr-warn").hidden = false;
         setImageStatus(hasVision
-          ? note + "Check the extracted equation below and edit it before solving."
+          ? (visionErr ? "Vision scan failed (see above), so built-in OCR was used. " : "") + "Check the extracted equation below and edit it before solving."
           : note + "Tip: Built-in OCR struggles with fractions & integrals. Add a free Gemini key in 'Vision API Key' or edit the extracted equation below before solving.", "");
       } else {
         setImageStatus(note + "Extracted with " + engine + ". Check it in the box below, then press Solve.", "ok");
@@ -981,9 +990,37 @@
       res = await fetch("/api/ocr", { method: "POST", body: form, headers });
     } catch (e) { throw new Error("Could not reach the server for vision OCR."); }
     const data = await res.json().catch(() => ({ ok: false, error: "Unreadable OCR response." }));
-    if (!data.ok || !data.text) throw new Error(data.error || data.message || "The vision API returned no text.");
+    if (!data.ok || !data.text) {
+      const err = new Error(data.error || data.message || "The vision API returned no text.");
+      err.retryable = !!data.retryable;
+      throw err;
+    }
     return data;
   }
+  async function retryVisionScan() {
+    if (!state.image || state.ocrBusy) return;
+    const my = ++ocr.run;
+    state.ocrBusy = true;
+    const btn = $("ocr-retry");
+    btn.disabled = true; btn.textContent = "Retrying…";
+    setImageStatus("Retrying the vision scan…", "");
+    try {
+      const r = await visionOcr(state.image, store.get("mathematica_vision_key"));
+      if (my !== ocr.run) return;
+      input.value = r.text; autoGrow(); input.focus();
+      $("ocr-warn").hidden = true;
+      setImageStatus("Extracted with " + (r.engine === "gemini" ? "Gemini vision" : "Claude vision") + ". Check it in the box below, then press Solve.", "ok");
+    } catch (e) {
+      if (my !== ocr.run) return;
+      $("ocr-warn-err").textContent = "Vision OCR failed: " + (e && e.message ? e.message : e);
+      $("ocr-warn-err").hidden = false;
+      setImageStatus("The vision scan failed again. The built-in OCR text is still in the box below.", "");
+    } finally {
+      if (my === ocr.run) state.ocrBusy = false;
+      btn.disabled = false; btn.textContent = "Retry Vision Scan";
+    }
+  }
+  $("ocr-retry").addEventListener("click", (e) => { e.stopPropagation(); retryVisionScan(); });
   async function tesseractRead(canvas) {
     if (!window.Tesseract) throw new Error("the OCR library did not load (check your internet connection)");
     if (!ocr.worker) {
@@ -1057,10 +1094,11 @@
   });
 
   // ---------- vision key popover ----------
-  const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+  const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
   function normalizeGeminiModel(m) {
     m = (m || "").trim().replace(/^models\//i, "");
-    if (!m || /(^|-)(1\.\d|2\.0)(-|$)/.test(m)) return DEFAULT_GEMINI_MODEL; // retired models fall back to the default
+    const v = /^gemini-(\d+(?:\.\d+)?)-/i.exec(m);
+    if (!m || (v && parseFloat(v[1]) < 3)) return DEFAULT_GEMINI_MODEL; // retired models (below 3.x) fall back to the default
     return m;
   }
   function geminiModel() { return normalizeGeminiModel(store.get("mathematica_gemini_model")); }

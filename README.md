@@ -62,9 +62,12 @@ The API returns this as `verification: {verified, method, details, max_error}`.
     The key stays on the server and is never sent to the browser.
   * **Just for you:** paste a key under **Vision API Key**. It stays in your browser's localStorage and is sent to the
     server only while scanning (`POST /api/ocr`), which forwards it to the provider and never stores it.
-* Gemini uses `gemini-2.5-flash` by default (or the model you set). If Google retires that model (HTTP 404), the server lists
-  the models your key can use, picks the newest Flash model that supports `generateContent`, remembers it and retries.
-  If every model fails, the error names each model tried and the exact reason.
+* Gemini uses `gemini-3.8-flash` by default (or the model you set). A busy model (HTTP 503 or 429) is retried once after
+  2 seconds. If it still fails, or Google has retired it (404), the server lists the models your key can use and tries
+  flash-lite models next (they rarely hit overload spikes), then the newest other Flash models, and remembers the one that works.
+  Each request may take up to 25 seconds. If every model is busy you get one short message and a **Retry Vision Scan** button.
+* Photos are shrunk in the browser to at most 1400 px and JPEG quality 0.85 before upload, so a 5 MB phone photo
+  becomes roughly 150 KB.
 
 ## Run locally
 
@@ -103,9 +106,9 @@ and prints a per-subject accuracy and verification report.
 |---|---|---|---|
 | POST | `/api/chat` | `{"message": "...", "subject": "calculus"}` | `interpreted_latex`, `answer_latex`, `numeric_value`, `steps`, `alternate_forms`, `plot_data`, `verification`, `error` |
 | POST | `/api/graph` | `{"functions": "sin(x); x^2", "xmin": -10, "xmax": 10}` | sampled curves, roots, intercepts |
-| POST | `/api/ocr` | multipart `image` + optional headers `X-Gemini-Key` or `X-Anthropic-Key` | extracted problem as LaTeX |
+| POST | `/api/ocr` | multipart `image` + optional headers `X-Gemini-Key` or `X-Anthropic-Key` | extracted problem as LaTeX; on failure a short `error`, `retryable` and a `details` log |
 | GET | `/api/ocr/status` | | `{"vision_enabled": true/false, "provider": "gemini" / "anthropic" / "none"}` |
-| GET | `/health` | | `{"status": "ok", "version": "3.1-vision-autodiscover"}` |
+| GET | `/health` | | `{"status": "ok", "version": "3.2-mobile-vision-resilient"}` |
 
 Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `differential_equations`.
 

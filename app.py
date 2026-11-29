@@ -21,6 +21,7 @@ import json
 import math
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -3746,7 +3747,11 @@ OCR_PROMPT = (
     "Transcribe ONLY the exact mathematical expression or question in this image into clean LaTeX. "
     "Return ONLY the math/question text, with zero explanation and no markdown code fences."
 )
-GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+GEMINI_DEFAULT_MODEL = "gemini-3.8-flash"
+GEMINI_TIMEOUT = 25.0        # seconds per Gemini request (large phone photos upload slowly)
+GEMINI_BUDGET = 75.0         # seconds for all Gemini attempts of one scan
+GEMINI_RETRY_WAIT = 2.0      # seconds to wait before retrying a 503 / 429 once
+GEMINI_BUSY_MESSAGE = "Google Gemini Vision is temporarily busy (503). Tap Retry in a few seconds, or edit the text below."
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_MODEL = "claude-opus-5-5"
 ANTHROPIC_VERSION = "2026-10-21"
@@ -3759,10 +3764,16 @@ OCR_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 class VisionAPIError(MathInputError):
     """A vision provider error that keeps the HTTP status, so callers can react to a 404 (retired model)."""
 
-    def __init__(self, message: str, code: Optional[int] = None, detail: str = ""):
+    def __init__(self, message: str, code: Optional[int] = None, detail: str = "", timeout: bool = False):
         super().__init__(message)
         self.code = code
         self.detail = detail or message
+        self.timeout = timeout
+
+    @property
+    def transient(self) -> bool:
+        """Overload, rate limit or timeout: worth retrying or trying another model."""
+        return self.timeout or self.code in (429, 500, 502, 503, 504)
 
 
 def _http_json(req: urllib.request.Request, timeout: float) -> dict:
@@ -3780,8 +3791,13 @@ def _http_json(req: urllib.request.Request, timeout: float) -> dict:
         if exc.code == 429:
             raise VisionAPIError("The vision API is rate-limiting this key. Wait a moment, or remove the key to use built-in OCR.", 429, msg)
         raise VisionAPIError(f"The vision API returned an error ({exc.code}): {msg}", exc.code, f"{exc.code}: {msg}")
-    except (urllib.error.URLError, TimeoutError, OSError):
-        raise VisionAPIError("Couldn't reach the vision API. Check your internet connection, or remove the key to use built-in OCR.")
+    except (TimeoutError, OSError) as exc:
+        reason = getattr(exc, "reason", exc)
+        if isinstance(reason, TimeoutError) or "timed out" in str(reason).lower():
+            raise VisionAPIError("The vision API took too long to answer. Tap Retry, or edit the text below.",
+                                 None, f"timed out after {timeout:g} s", timeout=True)
+        raise VisionAPIError("Couldn't reach the vision API. Check your internet connection, or remove the key to use built-in OCR.",
+                             None, "could not connect")
 
 
 def _post_json(url: str, payload: dict, headers: dict, timeout: float = 60.0) -> dict:
@@ -3814,42 +3830,60 @@ _GEMINI_MODEL_CACHE: Dict[Tuple[str, str], str] = {}
 _GEMINI_EXCLUDE = ("embedding", "tts", "audio", "image", "live", "aqa", "robotics", "computer-use")
 
 
+def _gemini_version(name: str) -> Optional[float]:
+    m = re.match(r"gemini-(\d+(?:\.\d+)?)-", name.lower())
+    return float(m.group(1)) if m else None
+
+
 def normalize_gemini_model(model: str) -> str:
-    """'models/gemini-2.5-flash' -> 'gemini-2.5-flash'; retired or invalid names fall back to the default."""
+    """'models/gemini-3.8-flash' -> 'gemini-3.8-flash'; retired (< 3) or invalid names fall back to the default."""
     name = (model or "").strip()
     if name.lower().startswith("models/"):
         name = name[7:]
-    if not re.fullmatch(r"[A-Za-z0-9.\-]{1,60}", name) or re.search(r"(^|-)(1\.\d|2\.0)(-|$)", name):
+    version = _gemini_version(name)
+    if not re.fullmatch(r"[A-Za-z0-9.\-]{1,60}", name) or (version is not None and version < 3):
         return GEMINI_DEFAULT_MODEL
     return name
 
 
 def _gemini_rank(name: str) -> Optional[tuple]:
-    """Sort key for a usable Flash model (higher is better), or None to ignore it."""
+    """Sort key for a usable Flash model (smaller is better), or None to ignore it.
+
+    Order: the default model, then flash-lite models (they rarely hit 503 overload spikes),
+    then the other newest gemini-*-flash models, then aliases and previews, then 2.5 models last.
+    """
     low = name.lower()
     if not low.startswith("gemini-") or "flash" not in low or any(w in low for w in _GEMINI_EXCLUDE):
         return None
-    m = re.match(r"gemini-(\d+(?:\.\d+)?)-", low)
-    if m:
-        version = float(m.group(1))
-        if version < 2.5:
-            return None
-    elif low.startswith("gemini-flash"):
-        version = 0.0  # e.g. gemini-flash-latest: usable, but ranked after explicit versions
-    else:
+    version = _gemini_version(low)
+    if version is None and not low.startswith("gemini-flash"):
         return None
-    stable = not any(w in low for w in ("preview", "exp"))
+    if version is not None and version < 2.5:
+        return None
+    preview = any(w in low for w in ("preview", "exp"))
     lite = "lite" in low
-    return (stable, not lite, version, low.endswith("-flash"), -len(low))
+    if low == GEMINI_DEFAULT_MODEL:
+        tier = 0
+    elif version is not None and version < 3:
+        tier = 5
+    elif preview:
+        tier = 4
+    elif version is None:
+        tier = 3  # e.g. gemini-flash-latest
+    elif lite:
+        tier = 1
+    else:
+        tier = 2
+    return (tier, -(version or 0.0), not low.endswith(("-flash", "-flash-lite")), len(low))
 
 
 def discover_gemini_models(key: str) -> List[str]:
-    """Flash models this key can call with generateContent, best first (newest stable non-lite)."""
+    """Flash models this key can call with generateContent, best first."""
     names: List[str] = []
     token = ""
     for _ in range(5):
         url = GEMINI_MODELS_URL + "?pageSize=1000" + (f"&pageToken={urllib.parse.quote(token)}" if token else "")
-        data = _get_json(url, {"x-goog-api-key": key})
+        data = _get_json(url, {"x-goog-api-key": key}, timeout=15.0)
         for m in data.get("models") or []:
             if "generateContent" in (m.get("supportedGenerationMethods") or []):
                 names.append(str(m.get("name", "")).split("/", 1)[-1])
@@ -3857,13 +3891,13 @@ def discover_gemini_models(key: str) -> List[str]:
         if not token:
             break
     ranked = [(r, n) for n in dict.fromkeys(names) if (r := _gemini_rank(n)) is not None]
-    return [n for _, n in sorted(ranked, reverse=True)]
+    return [n for _, n in sorted(ranked)]
 
 
-def _gemini_call(name: str, image_b64: str, media_type: str, key: str) -> str:
+def _gemini_call(name: str, image_b64: str, media_type: str, key: str, timeout: float = GEMINI_TIMEOUT) -> str:
     data = _post_json(GEMINI_URL.format(model=name), {
         "contents": [{"parts": [{"inline_data": {"mime_type": media_type, "data": image_b64}}, {"text": OCR_PROMPT}]}],
-    }, {"x-goog-api-key": key})
+    }, {"x-goog-api-key": key}, timeout=timeout)
     cands = data.get("candidates") or []
     text = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", [])) if cands else ""
     if not text.strip():
@@ -3872,47 +3906,81 @@ def _gemini_call(name: str, image_b64: str, media_type: str, key: str) -> str:
 
 
 def gemini_vision(image_b64: str, media_type: str, key: str, model: str = "") -> str:
-    """Gemini Vision: try the requested model, and on a 404 (retired model) discover an active Flash model and retry."""
+    """Gemini Vision with automatic fallback.
+
+    1. Try the requested model (default gemini-3.8-flash), or the model that worked last time for this key.
+    2. A 503 / 429 is retried once after 2 s.
+    3. On any other failure, list the key's models and try the best candidates (flash-lite first) until one works.
+    All attempts share a time budget. If all fail, raise one short message; the per-model log stays in .detail.
+    """
     requested = normalize_gemini_model(model)
     cache_key = (hashlib.sha256(key.encode("utf-8")).hexdigest()[:16], requested)
-    attempts: List[Tuple[str, str]] = []
+    attempts: List[Tuple[str, VisionAPIError]] = []
     tried = set()
+    deadline = time.monotonic() + GEMINI_BUDGET
 
     def attempt(name: str) -> Optional[str]:
         tried.add(name)
-        try:
-            text = _gemini_call(name, image_b64, media_type, key)
-        except VisionAPIError as exc:
-            if "rejected the key" in str(exc):
-                raise
-            attempts.append((name, exc.detail))
-            return None
-        if name != requested:
-            _GEMINI_MODEL_CACHE[cache_key] = name
-        return text
+        for retry in (False, True):
+            left = deadline - time.monotonic()
+            if left < 3:
+                return None
+            try:
+                text = _gemini_call(name, image_b64, media_type, key, timeout=min(GEMINI_TIMEOUT, left))
+            except VisionAPIError as exc:
+                if "rejected the key" in str(exc):
+                    raise
+                if exc.code in (429, 503) and not retry and deadline - time.monotonic() > GEMINI_RETRY_WAIT + 5:
+                    time.sleep(GEMINI_RETRY_WAIT)
+                    continue
+                attempts.append((name, exc))
+                return None
+            if name != requested:
+                _GEMINI_MODEL_CACHE[cache_key] = name
+            return text
+        return None
 
     cached = _GEMINI_MODEL_CACHE.get(cache_key)
     for name in ([cached] if cached else []) + [requested]:
-        if name in tried:
-            continue
-        text = attempt(name)
-        if text is not None:
-            return text
+        if name not in tried:
+            text = attempt(name)
+            if text is not None:
+                return text
     _GEMINI_MODEL_CACHE.pop(cache_key, None)
-    try:
-        discovered = discover_gemini_models(key)
-    except VisionAPIError as exc:
-        if "rejected the key" in str(exc):
-            raise
-        discovered = []
-        attempts.append(("model list", exc.detail))
+    discovered: List[str] = []
+    if deadline - time.monotonic() > 5:
+        try:
+            discovered = discover_gemini_models(key)
+        except VisionAPIError as exc:
+            if "rejected the key" in str(exc):
+                raise
+            attempts.append(("model list", exc))
     for name in [n for n in discovered if n not in tried][:4]:
         text = attempt(name)
         if text is not None:
             return text
-    if not discovered and not any(a[0] == "model list" for a in attempts):
-        attempts.append(("model list", "no active Flash model with generateContent was found for this key"))
-    raise VisionAPIError("Gemini Vision failed. " + "; ".join(f"{n}: {d}" for n, d in attempts))
+    raise gemini_failure(attempts)
+
+
+def gemini_failure(attempts: List[Tuple[str, "VisionAPIError"]]) -> VisionAPIError:
+    """One short, user-facing error for a failed Gemini scan; the full per-model log goes into .detail."""
+    log = "; ".join(f"{n}: {e.detail}" for n, e in attempts) or "no usable Gemini Flash model was found for this key"
+    model_errors = [e for n, e in attempts if n != "model list"]
+    if model_errors and all(e.transient for e in model_errors):
+        if all(e.timeout for e in model_errors):
+            msg = "Google Gemini Vision took too long to answer. Tap Retry in a few seconds, or edit the text below."
+        elif all(e.code == 429 for e in model_errors):
+            msg = "Google Gemini Vision is rate-limiting this key (429). Tap Retry in a few seconds, or edit the text below."
+        else:
+            msg = GEMINI_BUSY_MESSAGE
+        err = VisionAPIError(msg, 503, log)
+    else:
+        first = next((e for e in model_errors if not e.transient), model_errors[0] if model_errors else None)
+        reason = first.detail if first else log
+        reason = reason if len(reason) <= 160 else reason[:157] + "…"
+        err = VisionAPIError(f"Gemini Vision couldn't read this image ({reason}). Edit the text below or try again.", None, log)
+    err.retryable = err.code == 503
+    return err
 
 
 def clean_ocr_reply(text: str) -> str:
@@ -4008,7 +4076,7 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
-APP_VERSION = "3.1-vision-autodiscover"
+APP_VERSION = "3.2-mobile-vision-resilient"
 
 
 @app.get("/health")
@@ -4065,7 +4133,11 @@ def api_ocr(request: Request, image: UploadFile = File(...)):
             return JSONResponse({"ok": True, "engine": "gemini" if provider == "gemini" else "claude", "text": clean_ocr_reply(raw)})
         except MathInputError as exc:
             last = exc
-    return JSONResponse(error_payload(str(last)), status_code=502)
+    payload = error_payload(str(last))
+    payload["retryable"] = bool(getattr(last, "retryable", False) or getattr(last, "transient", False))
+    if isinstance(last, VisionAPIError) and last.detail != str(last):
+        payload["details"] = last.detail[:2000]  # full per-model log for debugging; the UI shows only the short error
+    return JSONResponse(payload, status_code=502)
 
 
 if __name__ == "__main__":
