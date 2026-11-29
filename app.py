@@ -603,6 +603,7 @@ def _integration_strategies(expr: sp.Expr, x: sp.Symbol):
     yield "manualintegrate", lambda: manualintegrate(expr, x)
     yield "apart", lambda: sp.integrate(sp.apart(expr, x), x)
     yield "trigsimp", lambda: sp.integrate(sp.trigsimp(expr), x)
+    yield "radsimp", lambda: sp.integrate(sp.radsimp(expr), x)
     yield "powsimp", lambda: sp.integrate(sp.powsimp(expr, force=True), x)
     yield "expand", lambda: sp.integrate(sp.expand(expr), x)
     yield "simplify", lambda: sp.integrate(sp.simplify(expr), x)
@@ -783,8 +784,7 @@ def solve_definite(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr) -> dict:
 
     if value is not None and value in (sp.oo, -sp.oo, sp.zoo):
         steps.add("Conclusion", "The integral diverges (its value is infinite).", f"{head} = {tex(value)}")
-        ver = V.result(numeric[0] is None and numeric[2] is None, "SciPy quad", "SciPy quad cannot integrate it to a finite value, consistent with divergence."
-                       if numeric[0] is None and numeric[2] is None else "A numerical integral returned a finite value, which contradicts divergence.")
+        ver = checked(V.verify_divergence, expr, x, a, b, 1 if value == sp.oo else -1 if value == -sp.oo else 0)
     if method == "numeric":
         steps.add("Final result", f"≈ {sp.N(value, 15)} (no simpler exact form was found)", rf"{head} \approx {sp.N(value, 15)}")
         return result("Definite integral", head, steps, f"≈ {sp.N(value, 15)}", rf"{head} \approx {sp.N(value, 15)}",
@@ -901,6 +901,18 @@ def to_sin_cos(expr: sp.Expr) -> sp.Expr:
                .replace(sp.csc, lambda a: 1 / sp.sin(a))
 
 
+def half_angle_forms(expr: sp.Expr) -> List[sp.Expr]:
+    """Candidates from cos 2u = 1 − 2sin²u and cos 2u = 2cos²u − 1 (power reduction run backwards)."""
+    out = []
+    cos_atoms = list(expr.atoms(sp.cos))
+    if not cos_atoms:
+        return out
+    for to in (lambda u: 1 - 2 * sp.sin(u) ** 2, lambda u: 2 * sp.cos(u) ** 2 - 1):
+        cand = expr.xreplace({c: to(c.args[0] / 2) for c in cos_atoms})
+        out += [sp.factor(cand), sp.expand(cand), sp.cancel(cand)]
+    return out
+
+
 def trig_simplify(expr: sp.Expr) -> dict:
     steps = Steps()
     steps.add("Interpret the input", f"Simplify {pt(expr)}.", tex(expr))
@@ -929,6 +941,23 @@ def trig_simplify(expr: sp.Expr) -> dict:
     if sp.count_ops(final) < sp.count_ops(current):
         steps.add("Simplify further", "Tidy the result.", f"{tex(current)} = {tex(final)}")
         current = final
+    # Fu's transformation rules catch identities trigsimp misses (2 sin 4x cos 4x = sin 8x, (1 − cos 6x)/2 = sin²3x).
+    if current.has(sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc):
+        fu_form = aux(lambda: min(half_angle_forms(current) + [sp.fu(current)], key=sp.count_ops), timeout=3.0)
+        if fu_form is not None and sp.count_ops(fu_form) < sp.count_ops(current) and V.pev_equal(fu_form, current)["verified"]:
+            steps.add("Apply double-angle / power-reduction identities",
+                      "Use sin 2A = 2 sin A cos A, cos 2A = cos²A − sin²A and sin²A = (1 − cos 2A)/2 to shorten the expression.",
+                      f"{tex(current)} = {tex(fu_form)}")
+            current = fu_form
+    # Real variables: sqrt(x^2) = |x|, (x^3)^(1/3) = x, etc. Accepted only if it is simpler AND PEV agrees on ± x.
+    if current.free_symbols and (current.has(sp.Pow) or current.has(sp.log)):
+        real_map = {v: sp.Symbol(v.name, real=True) for v in current.free_symbols}
+        back = {r: v for v, r in real_map.items()}
+        cand = aux(lambda: sp.simplify(sp.refine(current.subs(real_map))).subs(back), timeout=3.0)
+        if cand is not None and sp.count_ops(cand) < sp.count_ops(current) and V.pev_equal(cand, current)["verified"]:
+            steps.add("Use real variables", "For real numbers √(u²) = |u| (not u), so the square root of a square becomes an absolute value.",
+                      f"{tex(current)} = {tex(cand)}")
+            current = cand
     if sp.count_ops(expr) < sp.count_ops(current):
         current = expr
         steps.add("Already simple", "The original expression is already in its simplest form.")
@@ -1104,6 +1133,13 @@ def no_solution_check(eq: sp.Eq, constant: sp.Expr) -> dict:
     return v
 
 
+def _is_real_number(r) -> bool:
+    try:
+        return abs(complex(sp.N(r, 20)).imag) < 1e-12
+    except (TypeError, ValueError):
+        return False
+
+
 def algebra_solve(eq: sp.Eq, var: Optional[str]) -> dict:
     steps = Steps()
     expr = eq.lhs - eq.rhs
@@ -1228,6 +1264,10 @@ def algebra_solve(eq: sp.Eq, var: Optional[str]) -> dict:
         rejected_extra = []
         if extra:
             kept_extra, rejected_extra, _ = V.filter_roots(eq.lhs, eq.rhs, x, extra)
+            nonreal = [r for r, _ in rejected_extra if not _is_real_number(r)]
+            rejected_extra = [(r, why) for r, why in rejected_extra if _is_real_number(r)]
+            if nonreal:
+                steps.add("Discard non-real candidates", f"{len(nonreal)} candidate(s) from the general solver are complex numbers, so they are not real solutions.")
             if eq.lhs.has(sp.Pow) or eq.rhs.has(sp.Pow):
                 steps.add("Candidate roots", "Removing roots/logs (for example squaring both sides) can create extra candidates, so every candidate is checked.",
                           ",\\quad ".join(f"{tex(x)} = {tex(c)}" for c in list(sols) + extra))
@@ -1235,13 +1275,40 @@ def algebra_solve(eq: sp.Eq, var: Optional[str]) -> dict:
                 steps.add(f"Reject extraneous root {x} = {pt(r)}", f"Substituting {x} = {pt(r)} into the original equation gives {why}, so it is not a solution.",
                           rf"{tex(eq.lhs.subs(x, r))} \ne {tex(eq.rhs.subs(x, r))}")
             sols += kept_extra
+        # Lambert W has two real branches: SymPy returns W_0 only, so also try W_{-1}.
+        for s_ in list(sols):
+            for w in s_.atoms(sp.LambertW):
+                if len(w.args) == 1:
+                    alt = s_.xreplace({w: sp.LambertW(w.args[0], -1)})
+                    if alt != s_ and abs(complex(sp.N(alt)).imag) < 1e-12 and all(sp.N(alt - t) != 0 for t in sols):
+                        ok, _, _ = V.check_root(eq.lhs, eq.rhs, x, alt, real_only=True)
+                        if ok:
+                            steps.add("Second Lambert W branch", "W(z) has two real branches for −1/e < z < 0, so W₋₁ gives another root.",
+                                      f"{tex(x)} = {tex(alt)}")
+                            sols.append(alt)
         if not sols:
             roots = aux(V.numeric_real_roots, expr, x, -50.0, 50.0, timeout=10.0, default=[]) or []
             if not roots:
                 raise MathInputError("No solution could be found for this equation, symbolically or numerically in [−50, 50].")
             steps.add("Numerical fallback (SciPy brentq)", "SymPy has no exact formula, so real roots are bracketed by sign changes on [−50, 50] "
                       "and refined with scipy.optimize.brentq.", rf"{tex(x)} \approx " + ",\\ ".join(f"{r:.10g}" for r in roots))
-            sols = [sp.Float(r, 15) for r in roots]
+            sols = [sp.Integer(int(r)) if float(r).is_integer() else sp.Float(r, 15) for r in roots]
+        elif not expr.has(sp.Abs):
+            # Completeness check: a numerical scan must not find real roots that the symbolic solver missed.
+            roots = aux(V.numeric_real_roots, expr, x, -50.0, 50.0, timeout=8.0, default=[]) or []
+            known = []
+            for s_ in sols:
+                try:
+                    c = complex(sp.N(s_, 20))
+                    if abs(c.imag) < 1e-9:
+                        known.append(c.real)
+                except (TypeError, ValueError):
+                    pass
+            missing = [r for r in roots if all(abs(r - k) > 1e-6 * max(1, abs(r)) for k in known)]
+            if missing and len(roots) <= 30:
+                steps.add("Completeness check (SciPy brentq)", "A sign-change scan of [−50, 50] found real root(s) that the symbolic solver missed; "
+                          "they are added and verified like the others.", rf"{tex(x)} \approx " + ",\\ ".join(f"{r:.10g}" for r in missing))
+                sols += [sp.Integer(int(r)) if float(r).is_integer() else sp.Float(r, 15) for r in missing]
     if excluded:
         kept = [s for s in sols if all(sp.simplify(s - e) != 0 for e in excluded)]
         if len(kept) != len(sols):
@@ -1258,9 +1325,14 @@ def algebra_solve(eq: sp.Eq, var: Optional[str]) -> dict:
         return result("Solve equation", head, steps, "No solution", r"\text{No solution}",
                       verification=V.result(bool(rejected), "Substitution", "Every candidate failed substitution into the original equation." if rejected
                                             else "No candidate roots were found to check."))
+    try:
+        sols = sorted(sols, key=lambda s_: (0 if abs(complex(sp.N(s_)).imag) < 1e-12 else 1, complex(sp.N(s_)).real, complex(sp.N(s_)).imag))
+    except (TypeError, ValueError):
+        pass
     symbolic = [s for s in sols if s.free_symbols]
     numeric_only = any(s.has(sp.Float) for s in sols)
-    rej_txt = ("; rejected extraneous " + ", ".join(f"{x} = {pt(r)}" for r, _ in pre_rejected + rejected)) if (rejected or pre_rejected) else ""
+    shown_rej = [(r, w) for r, w in pre_rejected + rejected if _is_real_number(r)]
+    rej_txt = ("; rejected extraneous " + ", ".join(f"{x} = {pt(r)}" for r, _ in shown_rej)) if shown_rej else ""
     if symbolic:
         ver = V.result(False, "Substitution", "Some roots contain parameters, so they could not be checked numerically.")
     elif numeric_only:
@@ -1389,6 +1461,23 @@ def safe_value(f: Callable, xv: float) -> Optional[float]:
     return None
 
 
+def crosses_pole(f: Callable, a: float, b: float, fa: float, fb: float) -> bool:
+    """A sign change between a and b is a pole (not a root) when |f| grows as the bracket shrinks."""
+    start = max(abs(fa), abs(fb))
+    for _ in range(45):
+        m = 0.5 * (a + b)
+        fm = safe_value(f, m)
+        if fm is None:
+            return True
+        if fm == 0:
+            return False
+        if (fm < 0) == (fa < 0):
+            a, fa = m, fm
+        else:
+            b, fb = m, fm
+    return min(abs(fa), abs(fb)) > 100 * max(start, 1.0)
+
+
 def find_roots(f: Callable, lo: float, hi: float, samples: int = 1200) -> List[float]:
     """Find real roots of f in [lo, hi] by sign changes and touching points."""
     xs = [lo + (hi - lo) * i / samples for i in range(samples + 1)]
@@ -1483,9 +1572,16 @@ def graph_functions(text: str, xmin: float, xmax: float, points: int, shade: Opt
             span = max(hi_q - lo_q, 1.0)
             limit = 25 * span + max(abs(lo_q), abs(hi_q))
             # Break the line at vertical asymptotes (huge jumps with a sign change).
+            checked_poles = 0
             for i in range(1, len(ys)):
                 a, b = ys[i - 1], ys[i]
-                if a is not None and b is not None and a * b < 0 and abs(a - b) > 2 * limit:
+                if a is None or b is None or a * b >= 0:
+                    continue
+                pole = abs(a - b) > 2 * limit
+                if not pole and checked_poles < 200:
+                    checked_poles += 1
+                    pole = crosses_pole(f, xs[i - 1], xs[i], a, b)
+                if pole:
                     ys[i - 1] = None if abs(a) > abs(b) else ys[i - 1]
                     ys[i] = None if abs(b) >= abs(a) else ys[i]
             ys = [None if (y is not None and abs(y) > 10 * limit) else y for y in ys]
@@ -2113,7 +2209,7 @@ KIND_LABELS = {
     "derivative": "Derivative", "integral": "Indefinite integral", "definite": "Definite integral",
     "limit": "Limit", "system": "System of equations", "equation": "Equation", "trig_equation": "Trigonometric equation",
     "simplify": "Simplification", "factor": "Factorization", "expand": "Expansion", "evaluate": "Arithmetic",
-    "graph": "Plot",
+    "graph": "Plot", "partial": "Partial derivative", "extrema": "Maxima & minima", "series": "Series",
 }
 
 
@@ -2578,7 +2674,7 @@ MATRIX_KEYWORDS = [
     ("det", "det"), ("inverse", "inverse"), ("invert", "inverse"), ("inv", "inverse"), ("transpose", "transpose"),
     ("reduced row echelon", "rref"), ("row echelon", "rref"), ("row reduce", "rref"), ("rref", "rref"),
     ("rank", "rank"), ("trace", "trace"), ("null space", "nullspace"), ("nullspace", "nullspace"),
-    ("kernel", "nullspace"),
+    ("kernel", "nullspace"), ("pivot", "rref"), ("basis", "rref"), ("column space", "rref"), ("echelon", "rref"),
 ]
 
 
@@ -2687,7 +2783,7 @@ def matrix_inverse(A: sp.Matrix) -> dict:
     if det == 0:
         steps.add("Conclusion", "det(A) = 0, so A is singular and has no inverse.")
         return la_result("Inverse", "Inverse of a matrix", head, steps, "The matrix is singular (no inverse).",
-                         r"\det A = 0 \Rightarrow A^{-1}\ \text{does not exist}", props=matrix_props(A), verification=V.verify_det(A, det))
+                         r"\det A = 0 \Rightarrow A \text{ is singular (non-invertible)},\ A^{-1}\ \text{does not exist}", props=matrix_props(A), verification=V.verify_det(A, det))
     inv = sp.simplify(A.inv())
     if A.rows == 2:
         a, b, c, d = A[0, 0], A[0, 1], A[1, 0], A[1, 1]
@@ -2747,32 +2843,75 @@ def verify_matrix_expression(expr_text: str, mats: List[sp.Matrix], value: sp.Ma
     return V.verify_matrix_equal(value, np.asarray(got), "NumPy recomputes the same matrix")
 
 
+def _pivot_info(A: sp.Matrix):
+    R, pivots = A.rref()
+    col_basis = [A.col(p) for p in pivots]
+    row_basis = [R.row(i) for i in range(len(pivots))]
+    null_basis = A.nullspace()
+    return R, pivots, col_basis, row_basis, null_basis
+
+
+def _basis_tex(vecs) -> str:
+    return (r"\left\{" + r",\ ".join(tex(v) for v in vecs) + r"\right\}") if vecs else r"\{\mathbf{0}\}"
+
+
+def _rank_steps_and_props(A: sp.Matrix, steps: Steps):
+    R, pivots, cb, rb, nb = _pivot_info(A)
+    piv = ", ".join(str(p + 1) for p in pivots) or "none"
+    steps.add("Pivot columns", f"Pivots are in column(s) {piv}, so rank = {len(pivots)} and nullity = {A.cols - len(pivots)}.",
+              rf"	ext{{rank}} = {len(pivots)},\quad 	ext{{nullity}} = {A.cols - len(pivots)}")
+    steps.add("Basis for the column space", "The pivot columns of the ORIGINAL matrix form a basis of Col(A).", rf"\operatorname{{Col}}(A) = \operatorname{{span}}{_basis_tex(cb)}")
+    steps.add("Basis for the row space", "The non-zero rows of the RREF form a basis of Row(A).", rf"\operatorname{{Row}}(A) = \operatorname{{span}}{_basis_tex(rb)}")
+    steps.add("Basis for the null space", "Solve R·x = 0 with one free variable per non-pivot column.", rf"\operatorname{{Null}}(A) = \operatorname{{span}}{_basis_tex(nb)}")
+    props = matrix_props(A) + [
+        {"label": "Pivot columns", "latex": piv, "text": piv},
+        {"label": "Column-space basis", "latex": _basis_tex(cb), "text": "; ".join(pt(v.tolist()) for v in cb) or "{0}"},
+        {"label": "Null-space basis", "latex": _basis_tex(nb), "text": "; ".join(pt(v.tolist()) for v in nb) or "{0}"},
+    ]
+    return R, pivots, nb, props
+
+
+def verify_rank_info(A: sp.Matrix, R: sp.Matrix, pivots, null_basis) -> dict:
+    base = verify_rref(A, R, pivots)
+    an = V._np(A)
+    if an is None or not base["verified"]:
+        return base
+    nr = int(np.linalg.matrix_rank(an))
+    null_ok = all(np.allclose(an @ V._np(v), 0, atol=1e-9) for v in null_basis)
+    ok = nr == len(pivots) and null_ok and len(null_basis) == A.cols - nr
+    return V.result(ok, "NumPy rank + row-space test",
+                    f"{base['details']}; numpy.linalg.matrix_rank = {nr}, and A·v = 0 for every null-space basis vector" if ok
+                    else "NumPy disagrees with the rank or the null-space basis.")
+
+
 def matrix_rref(A: sp.Matrix) -> dict:
     steps = Steps()
     head = rf"\operatorname{{rref}}{tex(A)}"
     steps.add("Interpret the input", "Row reduce to reduced row echelon form (RREF).", tex(A))
-    R, pivots = A.rref()
+    R, _ = A.rref()
     steps.add("Gauss–Jordan elimination", "Use row swaps, scaling and row replacement until each pivot is 1 with zeros above and below it.",
               rf"{tex(A)} \sim {tex(R)}")
-    steps.add("Pivot columns", f"Pivots are in column(s) {', '.join(str(p + 1) for p in pivots) or 'none'}, so rank = {len(pivots)}.",
-              rf"\text{{rank}} = {len(pivots)}")
-    steps.add("Final result", "", f"{head} = {tex(R)}")
-    return la_result("RREF", "Reduced row echelon form", head, steps, pt(R.tolist()), f"{head} = {tex(R)}", props=matrix_props(A),
-                     verification=verify_rref(A, R, pivots))
+    R, pivots, nb, props = _rank_steps_and_props(A, steps)
+    piv = ", ".join(str(p + 1) for p in pivots) or "none"
+    ans_tex = rf"{head} = {tex(R)},\quad \text{{rank}} = {len(pivots)},\quad \text{{pivot columns: }} {piv}"
+    steps.add("Final result", "", ans_tex)
+    return la_result("RREF", "Reduced row echelon form, rank and pivot columns", head, steps,
+                     f"RREF = {pt(R.tolist())}, rank = {len(pivots)}, pivot columns {piv}", ans_tex, props=props,
+                     verification=verify_rank_info(A, R, pivots, nb))
 
 
 def matrix_rank(A: sp.Matrix) -> dict:
     steps = Steps()
     head = rf"\operatorname{{rank}}{tex(A)}"
     steps.add("Interpret the input", "The rank is the number of pivots after row reduction.", tex(A))
-    R, pivots = A.rref()
-    steps.add("Row reduce", "Reduce to row echelon form.", rf"{tex(A)} \sim {tex(R)}")
+    R, _ = A.rref()
+    steps.add("Row reduce", "Reduce to reduced row echelon form.", rf"{tex(A)} \sim {tex(R)}")
+    R, pivots, nb, props = _rank_steps_and_props(A, steps)
+    piv = ", ".join(str(p + 1) for p in pivots) or "none"
     steps.add("Count the pivots", f"There are {len(pivots)} pivot(s).", rf"{head} = {len(pivots)}")
-    an = V._np(A)
-    nr = int(np.linalg.matrix_rank(an)) if an is not None else None
-    ver = V.result(nr == len(pivots), "numpy.linalg.matrix_rank", f"Cross-checked with numpy.linalg.matrix_rank = {nr}" if nr == len(pivots)
-                   else f"numpy.linalg.matrix_rank = {nr} disagrees.") if nr is not None else None
-    return la_result("Rank", "Rank of a matrix", head, steps, str(len(pivots)), f"{head} = {len(pivots)}", props=matrix_props(A), verification=ver)
+    return la_result("Rank", "Rank of a matrix", head, steps, f"{len(pivots)} (pivot columns {piv})",
+                     rf"{head} = {len(pivots)}\quad (\text{{pivot columns: }} {piv})", props=props,
+                     verification=verify_rank_info(A, R, pivots, nb))
 
 
 def matrix_trace(A: sp.Matrix) -> dict:
@@ -2815,8 +2954,8 @@ def matrix_eigenvalues(A: sp.Matrix) -> dict:
     head = rf"\text{{eigenvalues of }} {tex(A)}"
     steps.add("Interpret the input", f"Find the eigenvalues of the {matrix_shape_text(A)} matrix.", tex(A))
     ordered, lam, poly = _eigen_steps(A, steps)
-    ans_tex = ",\\quad ".join(rf"\lambda = {tex(v)}" for v, _ in ordered)
-    ans_txt = ", ".join(f"λ = {pt(v)}" for v, _ in ordered)
+    ans_tex = ",\\quad ".join(rf"\lambda = {tex(v)}" + (rf"\ (\text{{multiplicity }} {m})" if m > 1 else "") for v, m in ordered)
+    ans_txt = ", ".join(f"λ = {pt(v)}" + (f" (multiplicity {m})" if m > 1 else "") for v, m in ordered)
     nums = [num_value(v) for v, _ in ordered]
     numeric = ", ".join(n for n in nums if n) if any(not v.is_Integer for v, _ in ordered) else None
     steps.add("Final result", ans_txt, ans_tex)
@@ -2868,7 +3007,7 @@ def matrix_nullspace(A: sp.Matrix) -> dict:
     ans = r"\operatorname{span}\left\{" + ", ".join(tex(b) for b in basis) + r"\right\}"
     steps.add("Final result", f"Dimension {len(basis)}.", f"{head} = {ans}")
     return la_result("Null space", "Null space of a matrix", head, steps, pt([list(b) for b in basis]), f"{head} = {ans}", props=matrix_props(A),
-                     verification=V.verify_eigenvectors(A, [(sp.Integer(0), b) for b in basis]) | {"method": "A·v = 0"} if basis else None)
+                     verification=V.verify_nullspace(A, basis) if basis else None)
 
 
 def matrix_summary(A: sp.Matrix) -> dict:
@@ -3288,6 +3427,349 @@ def critical_points_property(f: sp.Expr, x: sp.Symbol) -> Optional[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Engineering math: partial derivatives, local extrema, series requests
+# ---------------------------------------------------------------------------
+
+def _partial_lhs(expr: sp.Expr, orders: List[Tuple[sp.Symbol, int]]) -> str:
+    total = sum(k for _, k in orders)
+    den = " ".join(rf"\partial {tex(v)}" + (f"^{{{k}}}" if k > 1 else "") for v, k in reversed(orders))
+    num = r"\partial" + (f"^{{{total}}}" if total > 1 else "")
+    return rf"\frac{{{num}}}{{{den}}}\left[{tex(expr)}\right]"
+
+
+def solve_partial(expr: sp.Expr, orders: List[Tuple[sp.Symbol, int]]) -> dict:
+    """Partial derivative, applied left to right: [(x, 1), (y, 1)] means ∂/∂y (∂f/∂x) = f_xy."""
+    orders = [(v, k) for v, k in orders if k > 0]
+    total = sum(k for _, k in orders)
+    if total < 1 or total > 6:
+        raise MathInputError("The partial derivative order must be between 1 and 6.")
+    sequence = [v for v, k in orders for _ in range(k)]
+    lhs = _partial_lhs(expr, orders)
+    steps = Steps()
+    names = " then ".join(f"{v}" + (f" ({k} times)" if k > 1 else "") for v, k in orders)
+    steps.add("Interpret the input", f"Partial derivative of {pt(expr)} with respect to {names}.", lhs)
+    current = expr
+    for v in sequence:
+        held = sorted((s.name for s in current.free_symbols if s != v))
+        nxt = sp.diff(current, v)
+        steps.add(f"Differentiate with respect to {v}",
+                  f"Treat {', '.join(held)} as constant{'s' if len(held) > 1 else ''}." if held else f"Only {v} varies.",
+                  rf"\frac{{\partial}}{{\partial {tex(v)}}}\left[{tex(current)}\right] = {tex(nxt)}")
+        simp = sp.simplify(nxt) if sp.count_ops(nxt) < 60 else nxt
+        current = simp if sp.count_ops(simp) <= sp.count_ops(nxt) else nxt
+    if len({v for v, _ in orders}) > 1 and total == 2:
+        other = sp.simplify(sp.diff(expr, *reversed(sequence)))
+        if sp.simplify(other - current) == 0:
+            steps.add("Check with Clairaut's theorem", "Differentiating in the opposite order gives the same mixed partial.",
+                      rf"f_{{{''.join(str(v) for v in reversed(sequence))}}} = {tex(other)}")
+    steps.add("Final result", "", f"{lhs} = {tex(current)}")
+    ver = checked(V.verify_partial, current, expr, orders)
+    out = result("Partial derivative", lhs, steps, pt(current), f"{lhs} = {tex(current)}", verification=ver)
+    sub = "".join(str(v) for v in sequence)
+    forms = [form("Expanded", sp.expand(current))] if sp.expand(current) != current else []
+    return build_card_response("partial", out, None, f"Partial derivative f_{sub} of {pt(expr)}", forms, None, [])
+
+
+PARTIAL_WORDS = r"(?:with\s+respect\s+to|w\.?\s*r\.?\s*t\.?|wrt|in)"
+
+
+def parse_partial_vars(spec: str, expr: sp.Expr) -> List[Tuple[sp.Symbol, int]]:
+    """'y' -> [(y,1)]; 'x and y' / 'x then y' / 'x, y' -> [(x,1),(y,1)]; 'x twice' -> [(x,2)]; 'x^2' -> [(x,2)]."""
+    spec = spec.strip().lower()
+    out: List[Tuple[sp.Symbol, int]] = []
+    for part in re.split(r"\s*(?:,|\band\s+then\b|\bthen\b|\band\b|&)\s*", spec):
+        part = part.strip()
+        if not part:
+            continue
+        m = re.fullmatch(r"([a-z])\s*(?:\^\s*(\d)|\s+(twice|two times|thrice|three times))?", part)
+        if not m:
+            raise MathInputError(f"I couldn't read the variable list \"{spec}\". Write it like: with respect to x then y.")
+        k = int(m.group(2)) if m.group(2) else ({"twice": 2, "two times": 2, "thrice": 3, "three times": 3}.get(m.group(3) or "", 1))
+        v = sp.Symbol(m.group(1))
+        if out and out[-1][0] == v:
+            out[-1] = (v, out[-1][1] + k)
+        else:
+            out.append((v, k))
+    if not out:
+        raise MathInputError("Say which variable to differentiate with respect to, e.g. with respect to y.")
+    return out
+
+
+def route_partial(text: str) -> Optional[dict]:
+    """Partial-derivative phrasings: words, ∂ notation, d^2/dxdy and subscripts like f_xy."""
+    t = text.replace("∂", "d")
+    word = re.match(r"^(?:the\s+)?(?:(first|second|third|mixed|\d)(?:st|nd|rd|th)?[\s-]+(?:order\s+)?)?(?:mixed\s+)?partial\s+(?:derivatives?|differentiation|differential)"
+                    r"\s*(?:of\s+)?(?:f\s*(?:\(\s*[a-z](?:\s*,\s*[a-z])*\s*\))?\s*=\s*)?(.+?)(?:\s+" + PARTIAL_WORDS + r"\s+(.+))?$", t, flags=re.IGNORECASE)
+    if word:
+        expr = parse_math(word.group(2), "function")
+        if word.group(3):
+            orders = parse_partial_vars(word.group(3), expr)
+        else:
+            free = sorted(expr.free_symbols, key=lambda s: s.name)
+            if len(free) < 2 and not (word.group(1) or "").lower().startswith(("second", "mixed", "2")):
+                orders = [(free[0] if free else sp.Symbol("x"), 1)]
+            elif len(free) >= 2:
+                orders = [(free[0], 1), (free[1], 1)]
+            else:
+                raise MathInputError("Say which variables to use, e.g. partial derivative of x^2*y with respect to x then y.")
+        nth = (word.group(1) or "").lower()
+        if nth in ("second", "2") and len(orders) == 1 and orders[0][1] == 1:
+            orders = [(orders[0][0], 2)]
+        return solve_partial(expr, orders)
+    # d/dy (f), d^2/dxdy f, d^2 f/dx dy with f = ...  (only when the expression has several variables or the notation is mixed)
+    m = re.match(r"^d\s*(?:\^\s*(\d))?\s*(?:f\s*)?/\s*((?:d\s*[a-z]\s*(?:\^\s*\d)?\s*){1,4})\s*(?:of\s+)?(.+)$", t, flags=re.IGNORECASE)
+    if m:
+        dens = re.findall(r"d\s*([a-z])\s*(?:\^\s*(\d))?", m.group(2))
+        orders_den = [(sp.Symbol(v), int(k) if k else 1) for v, k in dens]
+        body = re.sub(r"^(?:,?\s*(?:where|if|for|with|given)\s+)?(?:f\s*(?:\(\s*[a-z](?:\s*,\s*[a-z])*\s*\))?\s*=\s*)", "", m.group(3).strip())
+        try:
+            expr = parse_math(body, "function")
+        except MathInputError:
+            return None
+        mixed = len({v for v, _ in orders_den}) > 1
+        if not mixed and len(expr.free_symbols) < 2 and "d" not in text[:1]:
+            return None
+        if not mixed and len(expr.free_symbols) < 2:
+            return None
+        # d^2/dxdy means differentiate by y first then x in some books; f_xy convention (x first) is used and Clairaut is noted.
+        return solve_partial(expr, list(reversed(orders_den)))
+    m = re.match(r"^f_?\(?\{?([a-z]{1,4})\}?\)?\s*(?:,\s*)?(?:if|where|for|of|given|when|with)\s+(?:f\s*(?:\(\s*[a-z](?:\s*,\s*[a-z])*\s*\))?\s*=\s*)?(.+)$", t, flags=re.IGNORECASE)
+    if m:
+        expr = parse_math(m.group(2), "function")
+        letters = list(m.group(1).lower())
+        if not all(sp.Symbol(c) in expr.free_symbols or len(expr.free_symbols) >= 1 for c in letters):
+            return None
+        orders: List[Tuple[sp.Symbol, int]] = []
+        for c in letters:
+            v = sp.Symbol(c)
+            if orders and orders[-1][0] == v:
+                orders[-1] = (v, orders[-1][1] + 1)
+            else:
+                orders.append((v, 1))
+        return solve_partial(expr, orders)
+    return None
+
+
+def _classify_by_sign(d1: sp.Expr, x: sp.Symbol, c: sp.Expr) -> str:
+    f1 = sp.lambdify(x, d1, modules=["mpmath"])
+    cv = mpmath.mpf(str(sp.N(c, 30)))
+    try:
+        with mpmath.workdps(30):
+            left, right = f1(cv - mpmath.mpf("1e-4")), f1(cv + mpmath.mpf("1e-4"))
+            left, right = mpmath.re(left), mpmath.re(right)
+    except Exception:
+        return "critical point"
+    if left > 0 and right < 0:
+        return "local maximum"
+    if left < 0 and right > 0:
+        return "local minimum"
+    return "neither (stationary inflection)"
+
+
+def solve_extrema(expr: sp.Expr, x: Optional[sp.Symbol] = None, interval: Optional[Tuple[sp.Expr, sp.Expr]] = None) -> dict:
+    free = sorted(expr.free_symbols, key=lambda s: s.name)
+    if len(free) == 2 and interval is None:
+        return solve_extrema_2d(expr, free)
+    if len(free) > 2:
+        raise MathInputError("I can find extrema of functions of one or two variables.")
+    x = x or (free[0] if free else sp.Symbol("x"))
+    rx = sp.Symbol(x.name, real=True)
+    expr, x = expr.subs(x, rx), rx
+    steps = Steps()
+    where = f" on [{pt(interval[0])}, {pt(interval[1])}]" if interval else ""
+    steps.add("Interpret the input", f"Find the local maxima and minima of f({x}) = {pt(expr)}{where}.", f"f({tex(x)}) = {tex(expr)}")
+    d1 = sp.simplify(sp.diff(expr, x))
+    d2 = sp.simplify(sp.diff(expr, x, 2))
+    steps.add("First derivative", "Critical points are where f'(x) = 0 (or f' is undefined).", f"f'({tex(x)}) = {tex(d1)}")
+    domain = sp.Interval(interval[0], interval[1]) if interval else sp.S.Reals
+    crit = aux(lambda: sp.solveset(d1, x, domain), timeout=6.0)
+    periodic, numeric = False, False
+    if isinstance(crit, sp.FiniteSet):
+        pts = list(crit)
+    elif crit is not None and isinstance(crit, (sp.Union, sp.ImageSet)) and not interval:
+        periodic = True
+        steps.add("Solve f'(x) = 0", "The critical points repeat periodically.", rf"{tex(x)} \in {tex(crit)}")
+        one = aux(lambda: sp.solveset(d1, x, sp.Interval.Ropen(0, 2 * sp.pi)), timeout=4.0)
+        pts = list(one) if isinstance(one, sp.FiniteSet) else []
+    else:
+        lo, hi = (float(sp.N(interval[0])), float(sp.N(interval[1]))) if interval else (-50.0, 50.0)
+        pts = [sp.Float(r, 15) for r in V.numeric_real_roots(d1, x, lo, hi)]
+        numeric = True
+    pts = sorted((p for p in pts if p.is_real is not False and abs(complex(sp.N(p)).imag) < 1e-12), key=lambda p: float(sp.N(p)))
+    if len(pts) > 20:
+        pts = pts[:20]
+    if not periodic:
+        steps.add("Solve f'(x) = 0", ("Numerical roots (SciPy brentq on sign changes)" if numeric else "Exact solutions") + ":",
+                  ",\\ ".join(f"{tex(x)} = {tex(p)}" for p in pts) if pts else r"\text{no real solutions}")
+    elif pts:
+        steps.add("One period", "Critical points in [0, 2π):", ",\\ ".join(f"{tex(x)} = {tex(p)}" for p in pts))
+    steps.add("Second derivative", "f''(c) < 0 means a local maximum, f''(c) > 0 a local minimum, f''(c) = 0 needs the first-derivative test.",
+              f"f''({tex(x)}) = {tex(d2)}")
+    labelled = []
+    rows_tex, rows_txt = [], []
+    for c in pts:
+        curv = sp.simplify(d2.subs(x, c))
+        if curv.is_negative:
+            label, why = "local maximum", rf"f''({tex(c)}) = {tex(curv)} < 0"
+        elif curv.is_positive:
+            label, why = "local minimum", rf"f''({tex(c)}) = {tex(curv)} > 0"
+        else:
+            label = _classify_by_sign(d1, x, c)
+            why = rf"f''({tex(c)}) = {tex(curv)}" + r",\ \text{first-derivative test}"
+        val = sp.simplify(expr.subs(x, c))
+        val_n = sp.N(val, 10)
+        steps.add(f"Classify x = {pt(c)}", f"{label}; f({pt(c)}) = {pt(val)}" + (f" ≈ {val_n}" if not val.is_Rational else ""), why)
+        labelled.append((c, label))
+        rows_tex.append(rf"\text{{{label} at }} {tex(x)} = {tex(c)}:\ f = {tex(val)}")
+        rows_txt.append(f"{label} at {x} = {pt(c)}, f = {pt(val)}")
+    if interval:
+        a, b = interval
+        cand = [(a, sp.simplify(expr.subs(x, a))), (b, sp.simplify(expr.subs(x, b)))] + [(c, sp.simplify(expr.subs(x, c))) for c in pts]
+        hi = max(cand, key=lambda t: float(sp.N(t[1])))
+        lo = min(cand, key=lambda t: float(sp.N(t[1])))
+        steps.add("Compare with the endpoints", "On a closed interval the absolute extremes are among the critical points and the endpoints.",
+                  ",\\ ".join(rf"f({tex(c)}) = {tex(v)}" for c, v in cand))
+        rows_tex += [rf"\text{{absolute maximum }} {tex(hi[1])} \text{{ at }} {tex(x)} = {tex(hi[0])}",
+                     rf"\text{{absolute minimum }} {tex(lo[1])} \text{{ at }} {tex(x)} = {tex(lo[0])}"]
+        rows_txt += [f"absolute maximum {pt(hi[1])} at {x} = {pt(hi[0])}", f"absolute minimum {pt(lo[1])} at {x} = {pt(lo[0])}"]
+    if not pts:
+        rows_tex, rows_txt = [r"\text{no local maxima or minima}"], ["no local maxima or minima"]
+    ans_tex = r"\\ ".join(rows_tex)
+    if periodic:
+        ans_tex = r"\text{in } [0, 2\pi):\ " + ans_tex
+    steps.add("Final result", "; ".join(rows_txt), ans_tex)
+    checks = [(c, l) for c, l in labelled]
+    if pts:
+        ver = checked(V.verify_extrema, expr, x, checks)
+    else:
+        roots = V.numeric_real_roots(d1, x, -50, 50)
+        ver = V.result(not roots, "SciPy sign scan", "Verified: f'(x) has no real root on a 4,000-point scan of [-50, 50] with brentq refinement, so f has no local extrema"
+                       if not roots else f"A numerical scan found f'(x) = 0 near x = {roots[0]:.6g}, which the symbolic solver missed.")
+    out = result("Maxima and minima", f"f({tex(x)}) = {tex(expr)}", steps, "; ".join(rows_txt), ans_tex, verification=ver)
+    centers = [float(sp.N(c)) for c in pts]
+    graph = graph_spec([expr, d1], [f"f(x) = {pt(expr)}", "f'(x)"], x, centers or None)
+    props = [{"label": "Critical points", "latex": ",\\ ".join(tex(c) for c in pts) or r"\text{none}", "text": ", ".join(pt(c) for c in pts) or "none"},
+             {"label": "f'(x)", "latex": tex(d1), "text": pt(d1)}, {"label": "f''(x)", "latex": tex(d2), "text": pt(d2)}]
+    return build_card_response("extrema", out, None, f"Local maxima and minima of {pt(expr)}{where}", [], graph, props)
+
+
+def solve_extrema_2d(expr: sp.Expr, xs: List[sp.Symbol]) -> dict:
+    rx = [sp.Symbol(v.name, real=True) for v in xs]
+    expr = expr.subs(dict(zip(xs, rx)))
+    x, y = rx
+    steps = Steps()
+    steps.add("Interpret the input", f"Find the local maxima, minima and saddle points of f({x}, {y}) = {pt(expr)}.", f"f({tex(x)}, {tex(y)}) = {tex(expr)}")
+    fx, fy = sp.diff(expr, x), sp.diff(expr, y)
+    fxx, fyy, fxy = sp.diff(expr, x, 2), sp.diff(expr, y, 2), sp.diff(expr, x, y)
+    steps.add("Gradient", "Critical points satisfy f_x = 0 and f_y = 0.", rf"f_{{{x}}} = {tex(fx)},\quad f_{{{y}}} = {tex(fy)}")
+    sols = aux(lambda: sp.solve([fx, fy], [x, y], dict=True), timeout=8.0)
+    if sols is None:
+        raise MathInputError("The critical points of this function could not be found in time.")
+    sols = [s for s in sols if all(s.get(v) is not None and s[v].is_real is not False and abs(complex(sp.N(s[v])).imag) < 1e-12 for v in (x, y))]
+    steps.add("Solve the system", f"{len(sols)} real critical point(s).", ",\\ ".join(rf"({tex(s[x])}, {tex(s[y])})" for s in sols) or r"\text{none}")
+    D = sp.simplify(fxx * fyy - fxy ** 2)
+    steps.add("Second-derivative test", "D = f_xx·f_yy − f_xy². D > 0 and f_xx > 0: minimum; D > 0 and f_xx < 0: maximum; D < 0: saddle.",
+              rf"D = {tex(D)}")
+    rows_tex, rows_txt, labelled = [], [], []
+    for s in sols:
+        dv, fv = sp.simplify(D.subs(s)), sp.simplify(fxx.subs(s))
+        label = "saddle point" if dv.is_negative else "local minimum" if dv.is_positive and fv.is_positive else \
+            "local maximum" if dv.is_positive and fv.is_negative else "inconclusive (D = 0)"
+        val = sp.simplify(expr.subs(s))
+        steps.add(f"Classify ({pt(s[x])}, {pt(s[y])})", f"D = {pt(dv)}, f_xx = {pt(fv)}: {label}; f = {pt(val)}.")
+        rows_tex.append(rf"\text{{{label} at }} ({tex(s[x])},\ {tex(s[y])}):\ f = {tex(val)}")
+        rows_txt.append(f"{label} at ({pt(s[x])}, {pt(s[y])}), f = {pt(val)}")
+        if not label.startswith("inconclusive"):
+            labelled.append((s, label))
+    ans_tex = r"\\ ".join(rows_tex) or r"\text{no critical points}"
+    steps.add("Final result", "; ".join(rows_txt) or "no critical points", ans_tex)
+    ver = checked(V.verify_extrema_2d, expr, [x, y], labelled) if labelled else V.result(not sols, "symbolic", "No critical points to check." if not sols else "The test was inconclusive, so the classification is not verified.")
+    out = result("Maxima, minima and saddle points", f"f({tex(x)}, {tex(y)}) = {tex(expr)}", steps, "; ".join(rows_txt), ans_tex, verification=ver)
+    props = [{"label": "f_xx, f_yy, f_xy", "latex": rf"{tex(fxx)},\ {tex(fyy)},\ {tex(fxy)}", "text": f"{pt(fxx)}, {pt(fyy)}, {pt(fxy)}"}]
+    return build_card_response("extrema", out, None, f"Extrema of {pt(expr)}", [], None, props)
+
+
+EXTREMA_PATTERN = re.compile(
+    r"^(?:the\s+)?(?:all\s+)?(?:local\s+|relative\s+|absolute\s+|global\s+)?"
+    r"(?:max(?:ima|imum|imums)?|min(?:ima|imum|imums)?|extrema|extremum|extreme\s+(?:points|values)|critical\s+points?|stationary\s+points?|turning\s+points?)"
+    r"(?:\s*(?:and|&|/|,)\s*(?:local\s+|relative\s+)?(?:max(?:ima|imum)?|min(?:ima|imum)?|saddle\s+points?)){0,2}"
+    r"(?:\s+(?:points?|values?))?\s+(?:of|for)\s+(?:the\s+function\s+)?(?:f\s*\(\s*[a-z](?:\s*,\s*[a-z])*\s*\)\s*=\s*|y\s*=\s*|z\s*=\s*)?(.+?)"
+    r"(?:\s+(?:on|in|over)\s+(?:the\s+interval\s+)?[\[(]\s*([^,\[\]()]+?)\s*,\s*([^,\[\]()]+?)\s*[\])])?$", flags=re.IGNORECASE)
+
+
+def route_extrema(text: str) -> Optional[dict]:
+    m = EXTREMA_PATTERN.match(text)
+    if not m:
+        return None
+    expr = parse_math(m.group(1), "function")
+    interval = (parse_point(m.group(2), "interval start"), parse_point(m.group(3), "interval end")) if m.group(2) else None
+    return solve_extrema(expr, None, interval)
+
+
+ORDER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+
+
+def route_series(text: str) -> Optional[dict]:
+    """Taylor / Maclaurin requests in many phrasings, e.g. 'Taylor expansion of sin(x) around 0 up to x^5'."""
+    if not re.search(r"\b(taylor|maclaurin|power\s+series|series)\b", text, flags=re.IGNORECASE):
+        return None
+    t = text
+    kind = re.search(r"\b(taylor|maclaurin)\b", t, flags=re.IGNORECASE)
+    centre = None
+    m = re.search(r"\s+(?:around|about|at|centered\s+at|centred\s+at|near)\s+(?:the\s+point\s+)?(?:[a-z]\s*=\s*)?(-?[^\s,]+)", t, flags=re.IGNORECASE)
+    if m:
+        centre, t = m.group(1), t[:m.start()] + " " + t[m.end():]
+    n, terms = None, None
+    pats = [
+        (r"(?:up\s+to|upto|through|till|until|including)\s+(?:the\s+)?(?:[a-z]\s*\^\s*(\d+)|(\d+)(?:st|nd|rd|th)?[\s-]+(?:order|degree|power)|(?:order|degree|power)\s+(\d+))(?:\s+terms?)?", "deg"),
+        (r"(?:of|to|with)\s+(?:order|degree)\s+(\d+)", "deg1"),
+        (r"(?:the\s+)?(?:first\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:non-?zero\s+)?terms?", "terms"),
+        (r"(?:up\s+to|upto|to)\s+(\d+)\b", "plain"),
+        (r"(?:order|degree)\s+(\d+)", "deg1"),
+    ]
+    for pat, how in pats:
+        mm = re.search(r"\s*(?:,\s*)?" + pat, t, flags=re.IGNORECASE)
+        if not mm:
+            continue
+        val = next(g for g in mm.groups() if g)
+        val = ORDER_WORDS.get(val.lower(), None) or int(val)
+        if how in ("deg", "deg1"):
+            n = val + 1
+        elif how == "terms":
+            terms = val
+        else:
+            n = val
+        t = t[:mm.start()] + " " + t[mm.end():]
+        break
+    t = re.sub(r"^(?:of\s+)", "", t.strip(), flags=re.IGNORECASE)
+    t = re.sub(r"^(?:the\s+)?(?:first\s+few\s+terms\s+of\s+)?(?:(?:taylor|maclaurin|power)\s+)?(?:series|expansion|polynomial)(?:\s+(?:expansion|series))?\s*(?:of|for)?\s*", "",
+               t.strip(), flags=re.IGNORECASE)
+    t = re.sub(r"^(?:taylor|maclaurin)\s+(?:of|for)\s+", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"^(?:expand)\s+", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"\s+(?:as\s+a\s+)?(?:taylor|maclaurin|power)\s+series$", "", t.strip(), flags=re.IGNORECASE)
+    t = re.sub(r"^(?:f\s*\(\s*[a-z]\s*\)|y)\s*=\s*", "", t.strip())
+    t = t.strip(" ,")
+    if not t or re.search(r"\b(series|taylor|maclaurin|expansion)\b", t, flags=re.IGNORECASE):
+        return None
+    expr = parse_math(t, "function")
+    x = parse_variable(None, expr)
+    a = parse_point(centre, "centre") if centre else sp.Integer(0)
+    if kind and kind.group(1).lower() == "maclaurin":
+        a = sp.Integer(0)
+    if terms:
+        if terms < 1 or terms > 8:
+            raise MathInputError("Ask for between 1 and 8 terms.")
+        n = None
+        for order in range(terms, 13):
+            ser = aux(lambda o=order: sp.series(expr, x, a, o).removeO(), timeout=4.0)
+            if ser is not None and len(sp.Add.make_args(sp.expand(ser))) >= terms:
+                n = order
+                break
+        n = n or 12
+    return solve_series(expr, x, a, n or 6)
+
+
+# ---------------------------------------------------------------------------
 # Natural-language router (one entry point for every subject)
 # ---------------------------------------------------------------------------
 
@@ -3473,9 +3955,24 @@ def chat_solve(message: str, subject: str) -> dict:
     text = normalize_text(raw)
     low = text.lower()
 
+    # Extrema on an interval such as [0, 3] must not be mistaken for a matrix.
+    if "[" in text and EXTREMA_PATTERN.match(text):
+        return route_extrema(text)
     # Linear algebra: anything with a matrix literal.
     if "[" in text:
         return solve_matrix_problem(text)
+
+    # Engineering math with dedicated solvers: partial derivatives, extrema, Taylor / Maclaurin series.
+    if re.search(r"partial|∂|^f_?\(?\{?[a-z]{1,4}\}?\)?\s*,?\s*(?:if|where|for|of|given|when|with)\b|^d\s*(?:\^\s*\d)?\s*(?:f\s*)?/\s*d\s*[a-z]", text, flags=re.IGNORECASE):
+        out = route_partial(text)
+        if out is not None:
+            return out
+    out = route_extrema(text)
+    if out is not None:
+        return out
+    out = route_series(text)
+    if out is not None:
+        return out
 
     # "dy/dx if y = ...", "f'(x) where f(x) = ...", "y = ..., find dy/dx", "f(x) = ..., find f''(x)".
     ask = (r"(?:d\s*(?:\^\s*(\d))?\s*y\s*/\s*d\s*(" + VAR_NAMES + r")(?:\s*\^\s*\d)?|y\s*('{1,3})|f\s*('{1,3})\s*\(\s*(" + VAR_NAMES +
@@ -3500,7 +3997,7 @@ def chat_solve(message: str, subject: str) -> dict:
         return solve_problem(f"d^{order}/d{var}^{order} {body}" if order > 1 else f"d/d{var} {body}", "text", "auto", None)
 
     # Roots / zeros of a function.
-    m = re.match(r"^(?:the\s+)?(?:real\s+)?(?:roots?|zeros?|zeroes|x-intercepts?)\s+(?:of\s+)?(?:the\s+)?(?:equation\s+|function\s+|polynomial\s+)?(.+)$",
+    m = re.match(r"^(?:all\s+)?(?:the\s+)?(?:real\s+)?(?:roots?|zeros?|zeroes|x-intercepts?|solutions?)\s+(?:of\s+|to\s+)?(?:the\s+)?(?:equation\s+|function\s+|polynomial\s+)?(.+)$",
                  text, flags=re.IGNORECASE)
     if m:
         body = re.sub(r"^(?:y|f\s*\(\s*[a-z]\s*\))\s*=\s*", "", m.group(1).strip())
@@ -3521,17 +4018,6 @@ def chat_solve(message: str, subject: str) -> dict:
         return solve_problem(";".join(eq_parts), "text", "auto", None)
     if " and " in body.lower() and body.count("=") >= 2:
         return solve_problem(";".join(re.split(r"\s+and\s+", body, flags=re.IGNORECASE)), "text", "auto", None)
-
-    # Series.
-    m = re.match(r"^(?:the\s+)?(taylor|maclaurin|power)?\s*(?:series|expansion|polynomial)(?:\s+expansion)?\s+(?:of|for)\s+(.+?)"
-                 r"(?:\s+(?:around|about|at|centered at|centred at)\s+(?:[a-z]\s*=\s*)?([^\s]+))?"
-                 r"(?:\s+(?:up\s+to|to|until|of)\s+(?:order|degree)?\s*(\d+)(?:\s*terms?)?)?\s*$", text, flags=re.IGNORECASE)
-    if m:
-        expr = parse_math(m.group(2), "function")
-        x = parse_variable(None, expr)
-        a = parse_point(m.group(3), "centre") if m.group(3) else sp.Integer(0)
-        n = int(m.group(4)) if m.group(4) else 6
-        return solve_series(expr, x, a, n)
 
     # Derivatives in words.
     m = re.match(r"^(?:the\s+)?(?:(first|second|third|fourth|fifth|sixth|\d+(?:st|nd|rd|th)?)\s+)?"
@@ -3894,19 +4380,17 @@ def discover_gemini_models(key: str) -> List[str]:
     return [n for _, n in sorted(ranked)]
 
 
-def _gemini_call(name: str, image_b64: str, media_type: str, key: str, timeout: float = GEMINI_TIMEOUT) -> str:
-    data = _post_json(GEMINI_URL.format(model=name), {
-        "contents": [{"parts": [{"inline_data": {"mime_type": media_type, "data": image_b64}}, {"text": OCR_PROMPT}]}],
-    }, {"x-goog-api-key": key}, timeout=timeout)
+def _gemini_call(name: str, body: dict, key: str, timeout: float = GEMINI_TIMEOUT) -> str:
+    data = _post_json(GEMINI_URL.format(model=name), body, {"x-goog-api-key": key}, timeout=timeout)
     cands = data.get("candidates") or []
-    text = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", [])) if cands else ""
+    text = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", []) if not p.get("thought")) if cands else ""
     if not text.strip():
-        raise VisionAPIError("Gemini returned no text for this image.", None, "returned no text")
+        raise VisionAPIError("Gemini returned no text.", None, "returned no text")
     return text
 
 
-def gemini_vision(image_b64: str, media_type: str, key: str, model: str = "") -> str:
-    """Gemini Vision with automatic fallback.
+def gemini_generate(body: dict, key: str, model: str = "", budget: float = GEMINI_BUDGET, timeout: float = GEMINI_TIMEOUT) -> str:
+    """One Gemini generateContent call with automatic fallback (shared by Vision OCR and the intent translator).
 
     1. Try the requested model (default gemini-3.8-flash), or the model that worked last time for this key.
     2. A 503 / 429 is retried once after 2 s.
@@ -3917,7 +4401,7 @@ def gemini_vision(image_b64: str, media_type: str, key: str, model: str = "") ->
     cache_key = (hashlib.sha256(key.encode("utf-8")).hexdigest()[:16], requested)
     attempts: List[Tuple[str, VisionAPIError]] = []
     tried = set()
-    deadline = time.monotonic() + GEMINI_BUDGET
+    deadline = time.monotonic() + budget
 
     def attempt(name: str) -> Optional[str]:
         tried.add(name)
@@ -3926,7 +4410,7 @@ def gemini_vision(image_b64: str, media_type: str, key: str, model: str = "") ->
             if left < 3:
                 return None
             try:
-                text = _gemini_call(name, image_b64, media_type, key, timeout=min(GEMINI_TIMEOUT, left))
+                text = _gemini_call(name, body, key, timeout=min(timeout, left))
             except VisionAPIError as exc:
                 if "rejected the key" in str(exc):
                     raise
@@ -3960,6 +4444,12 @@ def gemini_vision(image_b64: str, media_type: str, key: str, model: str = "") ->
         if text is not None:
             return text
     raise gemini_failure(attempts)
+
+
+def gemini_vision(image_b64: str, media_type: str, key: str, model: str = "") -> str:
+    """Gemini Vision OCR (see gemini_generate for the retry / fallback rules)."""
+    body = {"contents": [{"parts": [{"inline_data": {"mime_type": media_type, "data": image_b64}}, {"text": OCR_PROMPT}]}]}
+    return gemini_generate(body, key, model)
 
 
 def gemini_failure(attempts: List[Tuple[str, "VisionAPIError"]]) -> VisionAPIError:
@@ -4029,6 +4519,184 @@ def vision_candidates(request: Request) -> List[tuple]:
 
 
 # ---------------------------------------------------------------------------
+# Gemini intent translator: natural language -> one JSON command (translation only, never solving)
+# ---------------------------------------------------------------------------
+# The local deterministic parser always runs first. Only when it cannot read a question is Gemini asked to
+# translate the wording into a structured command. SymPy / NumPy / SciPy then solve that command and
+# verifier.py checks it, exactly as for typed input. Gemini's output is never shown as an answer.
+
+INTENT_OPERATIONS = (
+    "derivative", "partial_derivative", "integral_indef", "integral_def", "limit", "solve", "system", "ode", "taylor",
+    "extrema", "simplify", "factor", "expand", "partial_fractions", "matrix_det", "matrix_inv", "matrix_rref",
+    "matrix_rank", "matrix_eigen", "graph",
+)
+TRANSLATOR_BUDGET = 20.0
+TRANSLATOR_TIMEOUT = 15.0
+INTENT_SAFE = re.compile(r"^[A-Za-z0-9_+\-*/^().,=\[\] ;'<>|!]*$")
+
+INTENT_PROMPT = """You are a TRANSLATOR for a computer-algebra system, not a solver.
+Rewrite the user's math question as exactly ONE JSON object and nothing else:
+{{"operation": "<op>", "expr": "<expression>", "var": "<variable>", "extra": {{}}}}
+
+Allowed operations: {ops}.
+Rules:
+- NEVER compute, simplify, evaluate or state the answer. Only copy the problem into SymPy syntax.
+- expr uses SymPy syntax: * for multiplication, ^ or ** for powers, exp(x), log(x) (natural log), sqrt(x), Abs(x),
+  pi, E, oo for infinity, asin/acos/atan. Matrices are written [[1,2],[3,4]].
+- solve: expr is the equation "lhs = rhs" (use "= 0" if there is no right side).
+- system: expr is the equations separated by ";".
+- ode: expr is the differential equation using y, y', y'' and "="; extra.ics is a list such as ["y(0)=1", "y'(0)=0"].
+- derivative: extra.order (integer, default 1).
+- partial_derivative: extra.vars is the list of variables in differentiation order, e.g. ["x", "y"].
+- integral_def: extra.lower and extra.upper.
+- limit: extra.point and extra.direction ("+", "-" or "+-").
+- taylor: extra.point (default 0) and extra.order = the highest power to include.
+- extrema: optional extra.interval = [a, b].
+- graph: expr holds one or more functions separated by ";".
+- matrix_*: expr is the matrix literal.
+- If the text is not a math problem, return {{"operation": "none"}}.
+
+Question: <<<{question}>>>"""
+
+
+def _intent_str(value, what: str, limit: int = 400) -> str:
+    text = str(value if value is not None else "").strip()
+    if len(text) > limit or "__" in text or not INTENT_SAFE.match(text):
+        raise MathInputError(f"The translated {what} contains characters that are not allowed.")
+    return text
+
+
+def intent_to_command(intent: dict) -> str:
+    """Turn a validated JSON intent into a plain command for the deterministic local parser."""
+    if not isinstance(intent, dict):
+        raise MathInputError("The translator did not return a JSON object.")
+    op = str(intent.get("operation", "")).strip().lower()
+    if op == "none":
+        raise MathInputError("That doesn't look like a math problem. Try something like: 2x^2 + 3x - 5 = 0.")
+    if op not in INTENT_OPERATIONS:
+        raise MathInputError(f"The translator returned an unknown operation \"{op[:30]}\".")
+    expr = _intent_str(intent.get("expr"), "expression")
+    if not expr:
+        raise MathInputError("The translator returned an empty expression.")
+    var = _intent_str(intent.get("var") or "", "variable", 12)
+    if var and not re.fullmatch(r"[A-Za-z]{1,2}", var):
+        var = ""
+    extra = intent.get("extra") if isinstance(intent.get("extra"), dict) else {}
+    get = lambda k, d="": _intent_str(extra.get(k, d), k, 60)
+    # Translator, never solver: an answer such as "4" in place of a problem is refused.
+    if op not in ("simplify", "factor", "expand", "graph") and not op.startswith("matrix") and not re.search(r"[A-Za-z]", expr):
+        raise MathInputError("The translator returned a number instead of the problem, so it was ignored.")
+    v = var or "x"
+    if op == "derivative":
+        k = get("order", "1") or "1"
+        k = int(k) if k.isdigit() and 1 <= int(k) <= 10 else 1
+        return f"d^{k}/d{v}^{k} {expr}" if k > 1 else f"d/d{v} {expr}"
+    if op == "partial_derivative":
+        vars_ = extra.get("vars") if isinstance(extra.get("vars"), list) else [v]
+        vars_ = [_intent_str(x, "variable", 4) for x in vars_][:6]
+        if not vars_ or not all(re.fullmatch(r"[A-Za-z]", x) for x in vars_):
+            raise MathInputError("The translator returned invalid partial-derivative variables.")
+        return f"partial derivative of {expr} with respect to {' then '.join(vars_)}"
+    if op == "integral_indef":
+        return f"integrate {expr} d{v}"
+    if op == "integral_def":
+        lo, hi = get("lower"), get("upper")
+        if not lo or not hi:
+            raise MathInputError("The translator did not give both integration limits.")
+        return f"integrate {expr} d{v} from {lo.replace(' ', '')} to {hi.replace(' ', '')}"
+    if op == "limit":
+        point = (get("point", "0") or "0").replace(" ", "")
+        direction = get("direction", "+-")
+        sign = direction if direction in ("+", "-") else ""
+        return f"lim {v}->{point}{sign} {expr}"
+    if op == "solve":
+        eqn = expr if "=" in expr else f"{expr} = 0"
+        return f"solve {eqn}" + (f" for {var}" if var else "")
+    if op == "system":
+        parts = [p.strip() for p in expr.split(";") if p.strip()]
+        if len(parts) < 2:
+            raise MathInputError("A system needs at least two equations.")
+        return ", ".join(parts)
+    if op == "ode":
+        ics = extra.get("ics") if isinstance(extra.get("ics"), list) else []
+        ics = [_intent_str(c, "initial condition", 40) for c in ics][:4]
+        return ", ".join([expr] + ics)
+    if op == "taylor":
+        point = get("point", "0") or "0"
+        order = get("order", "5") or "5"
+        order = order if order.isdigit() else "5"
+        return f"Taylor series of {expr} around {point.replace(' ', '')} up to {v}^{order}"
+    if op == "extrema":
+        interval = extra.get("interval")
+        if isinstance(interval, list) and len(interval) == 2:
+            a, b = (_intent_str(t, "interval", 30) for t in interval)
+            return f"local maxima and minima of {expr} on ({a}, {b})"
+        return f"local maxima and minima of {expr}"
+    if op in ("simplify", "factor", "expand"):
+        return f"{op} {expr}"
+    if op == "partial_fractions":
+        return f"partial fractions of {expr}"
+    if op.startswith("matrix"):
+        if "[" not in expr:
+            raise MathInputError("The translator did not return a matrix.")
+        word = {"matrix_det": "determinant", "matrix_inv": "inverse", "matrix_rref": "rref", "matrix_rank": "rank",
+                "matrix_eigen": "eigenvalues"}[op]
+        return f"{word} of {expr}"
+    if op == "graph":
+        return "plot " + ", ".join(p.strip() for p in expr.split(";") if p.strip())
+    raise MathInputError("The translator returned an unsupported operation.")
+
+
+def parse_intent_json(text: str) -> dict:
+    t = (text or "").strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t).strip()
+    m = re.search(r"\{.*\}", t, flags=re.S)
+    if not m:
+        raise MathInputError("The translator did not return JSON.")
+    try:
+        data = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        raise MathInputError("The translator returned invalid JSON.")
+    return data
+
+
+def translate_intent(question: str, key: str, model: str = "") -> dict:
+    body = {
+        "contents": [{"parts": [{"text": INTENT_PROMPT.format(ops=", ".join(INTENT_OPERATIONS), question=question[:1200])}]}],
+        "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
+    }
+    return parse_intent_json(gemini_generate(body, key, model, budget=TRANSLATOR_BUDGET, timeout=TRANSLATOR_TIMEOUT))
+
+
+def translator_key(request: Request) -> Tuple[str, str]:
+    """Gemini key for the translator: the server's GEMINI_API_KEY first, then the browser's own Gemini key."""
+    key = (os.getenv("GEMINI_API_KEY") or "").strip() or (request.headers.get("x-gemini-key") or "").strip()
+    return key, (request.headers.get("x-gemini-model") or "").strip()
+
+
+def translatable(message: str) -> bool:
+    """Worth asking the translator: there are real words in it (garbled OCR such as 'L114 20' is not)."""
+    words = re.findall(r"[A-Za-z]{3,}", message or "")
+    return len(words) >= 2 and not looks_garbled(message)
+
+
+def chat_from_intent(message: str, subject: str, intent: dict, model_used: str) -> dict:
+    command = intent_to_command(intent)
+    out = chat_answer(command, subject)
+    shown = {k: intent.get(k) for k in ("operation", "expr", "var", "extra") if intent.get(k) not in (None, "", {})}
+    note = {"number": 0, "title": "Translate the wording (Gemini, translation only)",
+            "explanation": f"The built-in parser could not read this phrasing, so Gemini translated it into a structured command: "
+                           f"{json.dumps(shown, ensure_ascii=False)[:300]}. Gemini does not solve anything: SymPy solved the command "
+                           f"\"{command}\" and verifier.py checked the result.",
+            "latex": "", "badge": "Translator"}
+    out["steps"] = [note] + out.get("steps", [])
+    for i, s_ in enumerate(out["steps"], 1):
+        s_["number"] = i
+    out["translated"] = {"engine": "gemini", "intent": shown, "command": command}
+    return out
+
+
+# ---------------------------------------------------------------------------
 # API models and routes
 # ---------------------------------------------------------------------------
 
@@ -4076,7 +4744,7 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
-APP_VERSION = "3.2-mobile-vision-resilient"
+APP_VERSION = "4.0-smart-verified"
 
 
 @app.get("/health")
@@ -4085,8 +4753,22 @@ def health() -> dict:
 
 
 @app.post("/api/chat")
-def api_chat(req: ChatRequest):
-    return respond(lambda r: chat_answer(r.message, r.subject), req, req.subject)
+def api_chat(req: ChatRequest, request: Request):
+    """Local deterministic parser first; if it cannot read the wording, Gemini translates it (never solves it)."""
+    first = respond(lambda r: chat_answer(r.message, r.subject), req, req.subject)
+    if first.status_code != 400:
+        return first
+    key, model = translator_key(request)
+    if not key or not translatable(req.message):
+        return first
+    try:
+        intent = translate_intent(req.message, key, model)
+    except MathInputError:
+        return first  # translator unavailable or busy: keep the local parser's message
+    resp = respond(lambda r: chat_from_intent(r.message, r.subject, intent, model), req, req.subject)
+    if resp.status_code != 200:
+        return first
+    return resp
 
 
 @app.post("/api/solve")

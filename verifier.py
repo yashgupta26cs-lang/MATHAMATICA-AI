@@ -114,24 +114,45 @@ def _value(f: Callable, vals, real: bool = True):
 
 
 def _candidate_points(rng: random.Random, nvars: int, count: int, positive_bias: bool = False) -> Iterable[list]:
+    """Sign-aware sampling: points always come from BOTH negative and positive ranges (so sqrt(x^2) != x is caught).
+
+    Univariate points cycle through [-10, -0.2], [0.2, 10], [-3, 3] and [0.05, 4] (the last one keeps log/sqrt
+    domains well sampled). Multivariate points are drawn along random lines x0 + t*h whose base point is
+    negative, positive or mixed in turn.
+    """
     if nvars == 1:
-        # Axis-based sampling over several scales, with a positive range for log / sqrt style domains.
+        bins = [(-10.0, -0.2), (0.2, 10.0), (-3.0, 3.0), (0.05, 4.0)]
+        if positive_bias:
+            bins = [(0.05, 4.0), (0.2, 10.0)]
         for i in range(count):
-            r = rng.random()
-            if r < 0.45:
-                x = rng.uniform(-3.0, 3.0)
-            elif r < 0.8 or positive_bias:
-                x = rng.uniform(0.05, 4.0)
-            else:
-                x = rng.uniform(-9.0, 9.0)
-            yield [x]
+            lo, hi = bins[i % len(bins)]
+            yield [rng.uniform(lo, hi)]
     else:
-        # Line-based sampling: x1 + t*h along random lines.
         for i in range(count):
-            base = [rng.uniform(0.2, 2.5) for _ in range(nvars)]
+            mode = i % 3
+            if mode == 0:
+                base = [rng.uniform(-3.0, -0.2) for _ in range(nvars)]
+            elif mode == 1:
+                base = [rng.uniform(0.2, 3.0) for _ in range(nvars)]
+            else:
+                base = [rng.uniform(-3.0, 3.0) for _ in range(nvars)]
             h = [rng.uniform(-1.0, 1.0) for _ in range(nvars)]
             t = rng.uniform(-1.0, 1.0)
             yield [b + t * d for b, d in zip(base, h)]
+
+
+def scaled_points(expr: sp.Basic, syms: Sequence[sp.Symbol], n: int = N_POINTS) -> int:
+    """More points for harder expressions: CO n, UP degree+3, MP 2·degree+10, UF 20, MF 30 (never below n)."""
+    cat = categorize(expr, syms) if syms else "CO"
+    if cat == "CO":
+        return n
+    if cat in ("UP", "MP"):
+        try:
+            deg = int(sp.Poly(expr, *[s for s in syms if s in expr.free_symbols]).total_degree())
+        except Exception:
+            deg = 4
+        return max(n, deg + 3 if cat == "UP" else 2 * deg + 10)
+    return max(n, 20 if cat == "UF" else 30)
 
 
 def pev_equal(f: sp.Basic, g: sp.Basic, symbols: Optional[Sequence[sp.Symbol]] = None, n: int = N_POINTS,
@@ -145,13 +166,15 @@ def pev_equal(f: sp.Basic, g: sp.Basic, symbols: Optional[Sequence[sp.Symbol]] =
     sf = _compile(abs_scale, syms) if abs_scale is not None else None
     rng = random.Random(seed)
     errors, used = [], 0
+    n = scaled_points(f - g if not (f - g).is_zero else f, syms, n) if syms else n
+    signs = set()
     if not syms:
         a, b = _value(ff, [], real), _value(gf, [], real)
         if a is None or b is None:
             return result(False, "PEV (CO)", f"Could not evaluate {what} numerically.")
         err = float(abs(a - b) / max(1, abs(a), abs(b)))
         return result(err < tol, "PEV (CO)", f"Both sides evaluate to {mpmath.nstr(a, 15)} (difference {fmt_err(err)}).", err)
-    for pt in _candidate_points(rng, len(syms), 400):
+    for pt in _candidate_points(rng, len(syms), 600):
         a = _value(ff, pt, real)
         if a is None:
             continue
@@ -165,13 +188,16 @@ def pev_equal(f: sp.Basic, g: sp.Basic, symbols: Optional[Sequence[sp.Symbol]] =
                 scale = max(scale, abs(s))
         errors.append(float(abs(a - b) / scale))
         used += 1
+        if len(syms) == 1:
+            signs.add(pt[0] > 0)
         if used >= n:
             break
     if used < max(5, n // 3):
         return result(False, f"PEV ({cat})", f"Only {used} valid sample points were found, so {what} could not be compared reliably.")
     worst = max(errors)
     ok = worst < tol
-    detail = (f"PEV ({cat}): {what} agree at {used} random points (max error {fmt_err(worst)})" if ok else
+    span = " on both negative and positive x" if len(signs) == 2 else ""
+    detail = (f"PEV ({cat}): {what} agree at {used} random points{span} (max error {fmt_err(worst)})" if ok else
               f"PEV ({cat}): {what} differ at random points (max error {fmt_err(worst)})")
     return result(ok, f"PEV ({cat})", detail, worst)
 
@@ -479,7 +505,19 @@ def numeric_real_roots(expr: sp.Expr, x: sp.Symbol, lo: float = -50.0, hi: float
             continue
         if all(abs(cand - r) > 1e-7 for r in roots):
             roots.append(float(cand))
-    return sorted(roots)
+    return sorted(_snap_root(expr, x, r) for r in roots)
+
+
+def _snap_root(expr: sp.Expr, x: sp.Symbol, r: float) -> float:
+    """Return an exact integer (e.g. 0 instead of -1.7e-18) when it really is a root."""
+    k = round(r)
+    if abs(r - k) < 1e-9:
+        try:
+            if sp.simplify(expr.subs(x, sp.Integer(k))) == 0:
+                return float(k)
+        except Exception:
+            pass
+    return r
 
 
 # ---------------------------------------------------------------------------
@@ -549,11 +587,32 @@ def verify_eigenvectors(A: sp.Matrix, pairs: Sequence[Tuple[sp.Expr, sp.Matrix]]
             return result(False, "NumPy", "An eigenvector has symbolic entries.")
         vv = vv.reshape(-1)
         lv = complex(sp.N(lam, 20))
-        r = np.linalg.norm(a @ vv - lv * vv) / max(1.0, np.linalg.norm(vv))
+        av = a @ vv
+        # A non-square A (null-space vectors, λ = 0) maps R^n to R^m, so only A·v = 0 is meaningful.
+        r = np.linalg.norm(av - lv * vv if av.shape == vv.shape else av) / max(1.0, np.linalg.norm(vv))
         worst = max(worst, float(r))
     ok = worst < 1e-9
     return result(ok, "A·v = λ·v", f"Verified: A·v = λ·v for every eigenvector with NumPy (max residual {fmt_err(worst)})" if ok else
                   f"A·v ≠ λ·v for an eigenvector (residual {fmt_err(worst)}).", worst)
+
+
+def verify_nullspace(A: sp.Matrix, basis: Sequence[sp.Matrix]) -> dict:
+    """Every basis vector satisfies A·v = 0, and there are exactly n − rank(A) of them (rank–nullity)."""
+    a = _np(A)
+    if a is None:
+        return result(False, "NumPy", "The matrix has symbolic entries, so NumPy cannot cross-check it.")
+    vs = [_np(b) for b in basis]
+    if any(v is None for v in vs):
+        return result(False, "NumPy", "A basis vector has symbolic entries.")
+    vs = [v.reshape(-1) for v in vs]
+    worst = max(float(np.linalg.norm(a @ v) / max(1.0, np.linalg.norm(v))) for v in vs)
+    rank = int(np.linalg.matrix_rank(a))
+    indep = int(np.linalg.matrix_rank(np.column_stack(vs))) == len(vs)
+    ok = worst < 1e-9 and indep and len(vs) == a.shape[1] - rank
+    return result(ok, "A·v = 0 + rank–nullity",
+                  f"Verified: A·v = 0 for every basis vector (max residual {fmt_err(worst)}), and {len(vs)} independent vectors = "
+                  f"{a.shape[1]} columns − rank {rank} (NumPy)" if ok else
+                  f"The null-space basis failed the check (residual {fmt_err(worst)}, {len(vs)} vectors vs {a.shape[1] - rank} expected).", worst)
 
 
 def verify_matrix_equal(M: sp.Matrix, N_: np.ndarray, what: str) -> dict:
@@ -655,3 +714,147 @@ def verify_series(f: sp.Expr, poly: sp.Expr, x: sp.Symbol, a: sp.Expr, order: in
     ok = all(r < 10 for r in ratios) and ratios[-1] <= ratios[0] * 10 + 1e-12
     return result(ok, "Truncation error", f"Verified: f − P_n shrinks like (x − a)^{order} near the centre (ratios {', '.join(f'{r:.2g}' for r in ratios)})" if ok else
                   "The polynomial does not approximate the function to the stated order.", max(ratios) if ratios else None)
+
+
+# ---------------------------------------------------------------------------
+# Engineering-math checks: partial derivatives, extrema, divergent integrals
+# ---------------------------------------------------------------------------
+
+def verify_partial(result_expr: sp.Expr, f: sp.Expr, orders: Sequence[Tuple[sp.Symbol, int]], n: int = 10) -> dict:
+    """Compare a (mixed) partial derivative with mpmath numerical differentiation at random points."""
+    syms = sorted(f.free_symbols | result_expr.free_symbols, key=lambda s: s.name)
+    if not syms:
+        return verify_value(result_expr, sp.Integer(0))
+    fm, rm = _compile(f, syms), _compile(result_expr, syms)
+    order_tuple = tuple(sum(k for v, k in orders if v == s) for s in syms)
+    rng = random.Random(4242)
+    errs, used = [], 0
+    for pt in _candidate_points(rng, len(syms), 200):
+        want = _value(rm, pt)
+        if want is None or _value(fm, pt) is None:
+            continue
+        try:
+            with mpmath.workdps(40):
+                got = mpmath.diff(lambda *a: fm(*a), [mpmath.mpf(v) for v in pt], order_tuple)
+                got = mpmath.mpmathify(got)
+                if isinstance(got, mpmath.mpc):
+                    got = got.real
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError, ArithmeticError):
+            continue
+        if not mpmath.isfinite(got):
+            continue
+        errs.append(float(abs(got - want) / max(1, abs(want))))
+        used += 1
+        if used >= n:
+            break
+    if used < 4:
+        return result(False, "mpmath.diff", "Too few valid points to check the partial derivative numerically.")
+    worst = max(errs)
+    label = "".join(f"∂{s}" * k for s, k in orders)
+    ok = worst < 1e-8
+    return result(ok, "mpmath numerical differentiation",
+                  f"Verified: numerical {label} (mpmath.diff, 40 digits) matches at {used} random points (max error {fmt_err(worst)})"
+                  if ok else f"Numerical differentiation disagrees (max error {fmt_err(worst)}).", worst)
+
+
+def verify_extrema(f: sp.Expr, x: sp.Symbol, points: Sequence[Tuple[sp.Expr, str]]) -> dict:
+    """Each point must have f'(c) ≈ 0, and nearby values must confirm its label (max / min / neither)."""
+    if not points:
+        return result(True, "derivative sign scan", "f' never changes sign on a scan of [-50, 50], consistent with no local extrema.")
+    fm = _compile(f, [x])
+    worst = 0.0
+    for c, label in points:
+        with mpmath.workdps(50):
+            cv = mpmath.mpf(str(sp.N(c, 50)))
+            try:
+                d1 = mpmath.diff(lambda t: fm(t), cv)
+            except (ValueError, ZeroDivisionError, ArithmeticError, TypeError):
+                return result(False, "mpmath", f"f'({sp.sstr(c)}) could not be evaluated.")
+            fc = fm(cv)
+            scale = max(1, abs(fc))
+            worst = max(worst, float(abs(d1) / scale))
+            if abs(d1) > 1e-10 * scale:
+                return result(False, "mpmath", f"f'({sp.sstr(c)}) = {mpmath.nstr(d1, 5)} is not 0, so it is not a critical point.")
+            for h in (mpmath.mpf("1e-3"), mpmath.mpf("1e-5")):
+                left, right = fm(cv - h) - fc, fm(cv + h) - fc
+                if label == "local maximum" and not (left < 0 and right < 0):
+                    return result(False, "neighbourhood test", f"x = {sp.sstr(c)} is not a local maximum: f is not smaller on both sides.")
+                if label == "local minimum" and not (left > 0 and right > 0):
+                    return result(False, "neighbourhood test", f"x = {sp.sstr(c)} is not a local minimum: f is not larger on both sides.")
+    return result(True, "mpmath derivative + neighbourhood test",
+                  f"Verified: f'(c) = 0 at all {len(points)} critical point(s) (max |f'| {fmt_err(worst)}) and f(c ± 10^-3), f(c ± 10^-5) confirm each max/min label", worst)
+
+
+def verify_extrema_2d(f: sp.Expr, xs: Sequence[sp.Symbol], points: Sequence[Tuple[dict, str]]) -> dict:
+    """Two-variable critical points: gradient ≈ 0, and a ring of nearby points confirms max / min / saddle."""
+    fm = _compile(f, list(xs))
+    worst = 0.0
+    for sub, label in points:
+        with mpmath.workdps(40):
+            c = [mpmath.mpf(str(sp.N(sub[s], 40))) for s in xs]
+            g = [mpmath.diff(lambda *a: fm(*a), c, tuple(1 if j == i else 0 for j in range(len(xs)))) for i in range(len(xs))]
+            fc = fm(*c)
+            gn = float(max(abs(v) for v in g) / max(1, abs(fc)))
+            worst = max(worst, gn)
+            if gn > 1e-10:
+                return result(False, "mpmath", "The gradient is not zero at one of the critical points.")
+            h = mpmath.mpf("1e-3")
+            diffs = [fm(*(c[0] + h * mpmath.cos(t), c[1] + h * mpmath.sin(t))) - fc for t in [k * mpmath.pi / 8 for k in range(16)]]
+            if label == "local maximum" and not all(d < 0 for d in diffs):
+                return result(False, "ring test", "A point marked as a local maximum has larger values nearby.")
+            if label == "local minimum" and not all(d > 0 for d in diffs):
+                return result(False, "ring test", "A point marked as a local minimum has smaller values nearby.")
+            if label == "saddle point" and not (any(d > 0 for d in diffs) and any(d < 0 for d in diffs)):
+                return result(False, "ring test", "A point marked as a saddle does not have both larger and smaller values nearby.")
+    return result(True, "mpmath gradient + ring test",
+                  f"Verified: ∇f = 0 at all {len(points)} critical point(s) (max {fmt_err(worst)}) and 16 nearby points on a ring confirm each label", worst)
+
+
+def verify_divergence(f: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr, sign: int = 0) -> dict:
+    """Show numerically that ∫_a^b f diverges: truncated integrals approaching the bad endpoint keep growing."""
+    a, b = sp.sympify(a), sp.sympify(b)
+    fm = _compile(f, [x])
+    bad = []  # (endpoint, side) where side=+1 means approach from the right
+    if a.is_infinite:
+        bad.append(("lo", None))
+    if b.is_infinite:
+        bad.append(("hi", None))
+    for end, side in (("lo", 1), ("hi", -1)):
+        p = a if end == "lo" else b
+        if p.is_infinite:
+            continue
+        v = _value(fm, [float(sp.N(p)) + side * 1e-9])
+        if v is None or abs(v) > 1e6:
+            bad.append((end, side))
+    try:
+        sing = [s for s in sp.singularities(f, x, sp.Interval.open(a, b)) if s.is_real] if not (a.is_infinite and b.is_infinite) else []
+    except Exception:
+        sing = []
+    lo_f = float(sp.N(a)) if a.is_finite else None
+    hi_f = float(sp.N(b)) if b.is_finite else None
+
+    def truncated(eps: float, R: float):
+        lo = lo_f if lo_f is not None else -R
+        hi = hi_f if hi_f is not None else R
+        pieces, cuts = [], [lo] + sorted(float(sp.N(s)) for s in sing[:5]) + [hi]
+        for i in range(len(cuts) - 1):
+            l, r = cuts[i], cuts[i + 1]
+            l2 = l + eps if (i > 0 or any(e == ("lo", 1) for e in bad)) and not (i == 0 and lo_f is None) else l
+            r2 = r - eps if (i < len(cuts) - 2 or any(e == ("hi", -1) for e in bad)) and not (i == len(cuts) - 2 and hi_f is None) else r
+            pieces.append((l2, r2))
+        with mpmath.workdps(25):
+            return sum(mpmath.quad(lambda t: fm(t), [l, r]) for l, r in pieces if r > l)
+
+    try:
+        vals = [truncated(10.0 ** -k, 10.0 ** k) for k in (2, 4, 6, 8)]
+        vals = [complex(v).real for v in vals]
+    except Exception:
+        return result(False, "mpmath quad", "Truncated integrals could not be evaluated, so divergence was not confirmed numerically.")
+    d = [vals[i + 1] - vals[i] for i in range(3)]
+    grows = all(abs(v) > 1e-6 for v in d) and (all(v > 0 for v in d) or all(v < 0 for v in d)) and abs(d[-1]) > 0.5 * abs(d[0])
+    if sign and grows and (d[-1] > 0) != (sign > 0):
+        grows = False
+    seq = ", ".join(f"{v:.4g}" for v in vals)
+    return result(grows, "truncated mpmath quad",
+                  f"Verified divergence: truncating the integral 10^-2 … 10^-8 away from the problem point gives {seq}, growing without bound"
+                  if grows else f"Truncated integrals ({seq}) seem to settle, which does not confirm divergence.")

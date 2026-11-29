@@ -438,7 +438,15 @@
   async function api(path, body) {
     let res;
     try {
-      res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const headers = { "Content-Type": "application/json" };
+      if (path === "/api/chat") {
+        // A saved Gemini key lets the server translate wordy questions it can't parse (translation only, never solving).
+        const key = store.get("mathematica_vision_key");
+        let provider = store.get("mathematica_vision_provider") || "auto";
+        if (provider !== "gemini" && provider !== "anthropic") provider = key && key.startsWith("AIza") ? "gemini" : "anthropic";
+        if (key && provider === "gemini") { headers["X-Gemini-Key"] = key; headers["X-Gemini-Model"] = geminiModel(); }
+      }
+      res = await fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
     } catch (e) {
       return { ok: false, error: "Could not reach the MATHEMATICA AI server. Is it still running?" };
     }

@@ -478,6 +478,122 @@ class TestGeminiDiscovery(unittest.TestCase):
             mathematica.gemini_vision = orig
 
 
+def post_with_headers(path: str, body: dict, headers: dict):
+    req = urllib.request.Request(BASE + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        with e:
+            return e.code, json.loads(e.read())
+
+
+class TestTranslator(unittest.TestCase):
+    """Gemini only translates wording into a JSON intent; SymPy solves it and verifier.py checks it."""
+
+    WORDY = "what is the slope of the curve x cubed plus two x when x equals three"
+
+    def test_every_operation_maps_to_a_command_the_local_parser_solves(self):
+        intents = [
+            ({"operation": "derivative", "expr": "x^3 + 2*x", "var": "x"}, "derivative"),
+            ({"operation": "derivative", "expr": "sin(x)", "extra": {"order": 2}}, "derivative"),
+            ({"operation": "partial_derivative", "expr": "x^2*y^3", "extra": {"vars": ["x", "y"]}}, "partial"),
+            ({"operation": "integral_indef", "expr": "x*sin(x)", "var": "x"}, "integral"),
+            ({"operation": "integral_def", "expr": "x^2", "extra": {"lower": "0", "upper": "3"}}, "integral"),
+            ({"operation": "limit", "expr": "sin(4*x)/x", "extra": {"point": "0"}}, "limit"),
+            ({"operation": "solve", "expr": "x^2 - 5*x + 6 = 0"}, "solve"),
+            ({"operation": "system", "expr": "x + y = 3; x - y = 1"}, "system"),
+            ({"operation": "ode", "expr": "y' = 2*y", "extra": {"ics": ["y(0)=3"]}}, "ode"),
+            ({"operation": "taylor", "expr": "exp(x)", "extra": {"point": "0", "order": "4"}}, "series"),
+            ({"operation": "extrema", "expr": "x^3 - 3*x^2 + 2"}, "extrema"),
+            ({"operation": "extrema", "expr": "x^2", "extra": {"interval": ["-1", "2"]}}, "extrema"),
+            ({"operation": "simplify", "expr": "sin(x)^2 + cos(x)^2"}, "simplify"),
+            ({"operation": "factor", "expr": "x^2 - 9"}, "factor"),
+            ({"operation": "expand", "expr": "(x + 1)^3"}, "expand"),
+            ({"operation": "partial_fractions", "expr": "1/(x^2 - 1)"}, "apart"),
+            ({"operation": "matrix_det", "expr": "[[1,2],[3,4]]"}, "det"),
+            ({"operation": "matrix_inv", "expr": "[[1,2],[3,4]]"}, "inv"),
+            ({"operation": "matrix_rref", "expr": "[[1,2],[2,4]]"}, "rref"),
+            ({"operation": "matrix_rank", "expr": "[[1,2],[2,4]]"}, "rank"),
+            ({"operation": "matrix_eigen", "expr": "[[2,0],[0,3]]"}, "eigen"),
+            ({"operation": "graph", "expr": "sin(x); x^2"}, "graph"),
+        ]
+        for intent, label in intents:
+            with self.subTest(label=label, intent=intent):
+                cmd = mathematica.intent_to_command(intent)
+                d = mathematica.chat_answer(cmd, "algebra")
+                self.assertTrue(d["ok"], cmd)
+                self.assertTrue(d["verification"]["verified"], f"{cmd}: {d['verification']}")
+        self.assertEqual(mathematica.intent_to_command({"operation": "derivative", "expr": "x^3 + 2*x"}), "d/dx x^3 + 2*x")
+        self.assertIn("with respect to x then y",
+                      mathematica.intent_to_command({"operation": "partial_derivative", "expr": "x*y", "extra": {"vars": ["x", "y"]}}))
+
+    def test_translator_never_solves_and_unsafe_text_is_refused(self):
+        bad = [{"operation": "solve", "expr": "4"},                       # an answer instead of the problem
+               {"operation": "integral_def", "expr": "2.5"},
+               {"operation": "simplify", "expr": "__import__('os')"},     # code injection
+               {"operation": "solve", "expr": "x; import os"},
+               {"operation": "launch_rockets", "expr": "x"},
+               {"operation": "none"},
+               {"operation": "integral_def", "expr": "x^2"},              # missing limits
+               {"operation": "matrix_det", "expr": "x^2"},                # no matrix
+               {"operation": "partial_derivative", "expr": "x*y", "extra": {"vars": ["x1y"]}},
+               "not a dict"]
+        for intent in bad:
+            with self.subTest(intent=intent):
+                with self.assertRaises(mathematica.MathInputError):
+                    # Refused either by the intent guard or by the deterministic parser (which never evaluates code).
+                    mathematica.chat_answer(mathematica.intent_to_command(intent), "algebra")
+        self.assertEqual(mathematica.parse_intent_json('```json\n{"operation": "solve", "expr": "x = 1"}\n```')["operation"], "solve")
+        for text in ["", "sorry, I can't", "{not json}"]:
+            with self.assertRaises(mathematica.MathInputError):
+                mathematica.parse_intent_json(text)
+        self.assertTrue(mathematica.translatable(self.WORDY))
+        self.assertFalse(mathematica.translatable("L114 20"))
+        self.assertFalse(mathematica.translatable("x^2 = 4"))
+
+    def test_chat_falls_back_to_the_translator_only_with_a_key(self):
+        import os
+        from unittest import mock
+        intent = {"operation": "derivative", "expr": "x^3 + 2*x", "var": "x"}
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}), \
+                mock.patch.object(mathematica, "translate_intent", return_value=intent) as tr:
+            # No key anywhere: the local parser's friendly error is kept and Gemini is never called.
+            status, d = post("/api/chat", {"message": self.WORDY, "subject": "calculus"})
+            self.assertEqual(status, 400)
+            self.assertFalse(d["ok"])
+            tr.assert_not_called()
+            # Math notation the local parser understands never reaches Gemini, even with a key.
+            status, d = post_with_headers("/api/chat", {"message": "d/dx x^3", "subject": "calculus"}, {"X-Gemini-Key": "test-key"})
+            self.assertEqual(status, 200)
+            tr.assert_not_called()
+            self.assertNotIn("translated", d)
+            # Wordy question + browser key: Gemini translates, SymPy solves, verifier.py checks.
+            status, d = post_with_headers("/api/chat", {"message": self.WORDY, "subject": "calculus"},
+                                          {"X-Gemini-Key": "test-key", "X-Gemini-Model": "gemini-3.8-flash"})
+            self.assertEqual(status, 200, d)
+            tr.assert_called_once()
+            self.assertEqual(tr.call_args.args[1], "test-key")
+            self.assertEqual(d["translated"]["command"], "d/dx x^3 + 2*x")
+            self.assertEqual(d["steps"][0]["badge"], "Translator")
+            self.assertIn("does not solve", d["steps"][0]["explanation"])
+            self.assertTrue(d["verification"]["verified"])
+            self.assertEqual(sp.simplify(sp.sympify(d["answer_text"].split("=", 1)[1].replace("^", "**")) - (3 * sp.Symbol("x") ** 2 + 2)), 0)
+        # The translator answering with a number, or failing, keeps the original local error.
+        for side in [dict(return_value={"operation": "solve", "expr": "29"}),
+                     dict(side_effect=mathematica.MathInputError("Gemini is busy right now."))]:
+            with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}), mock.patch.object(mathematica, "translate_intent", **side):
+                status, d = post_with_headers("/api/chat", {"message": self.WORDY, "subject": "calculus"}, {"X-Gemini-Key": "test-key"})
+                self.assertEqual(status, 400)
+                self.assertIn("slope", d["error"])
+        # The server's own GEMINI_API_KEY is used when the browser sends none.
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "server-key"}), \
+                mock.patch.object(mathematica, "translate_intent", return_value=intent) as tr:
+            status, d = post("/api/chat", {"message": self.WORDY, "subject": "calculus"})
+            self.assertEqual(status, 200)
+            self.assertEqual(tr.call_args.args[1], "server-key")
+
+
 class TestPages(unittest.TestCase):
     def test_home_page(self):
         status, ctype, html = get("/")
@@ -490,7 +606,7 @@ class TestPages(unittest.TestCase):
     def test_health(self):
         status, _, body = get("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"status": "ok", "version": "3.2-mobile-vision-resilient"})
+        self.assertEqual(json.loads(body), {"status": "ok", "version": "4.0-smart-verified"})
 
     def test_ocr_without_key_uses_browser(self):
         boundary = "----mathematica"
