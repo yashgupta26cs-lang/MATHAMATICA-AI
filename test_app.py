@@ -603,10 +603,16 @@ class TestPages(unittest.TestCase):
         self.assertNotRegex(html, r"\{\{|\{%|%\}|\}\}")  # no unrendered template tags
         self.assertEqual(html.count("<script"), html.count("</script>"))
 
+    def test_solve_alias(self):
+        status, d = post("/api/solve", {"message": "x^2 - 4 = 0", "subject": "algebra"})
+        self.assertEqual(status, 200, d)
+        self.assertTrue(d["ok"] and d["verification"]["verified"])
+        self.assertIn("x = 2", d["answer_text"])
+
     def test_health(self):
         status, _, body = get("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"status": "ok", "version": "4.0.1-smart-verified"})
+        self.assertEqual(json.loads(body), {"status": "ok", "version": "4.2-architectural-ui"})
 
     def test_ocr_without_key_uses_browser(self):
         boundary = "----mathematica"

@@ -1,349 +1,580 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-palette="alabaster">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MATHEMATICA AI</title>
 <meta name="description" content="Step-by-step symbolic solving, graphing and image scanning for calculus, trigonometry, linear algebra, algebra and differential equations.">
+<script>
+  // Apply the saved studio palette before first paint (no flash of the default palette).
+  try { var p = localStorage.getItem("mathematica_palette"); if (p === "blueprint" || p === "ivory") document.documentElement.setAttribute("data-palette", p); } catch (e) {}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
+  /* ================================================================
+     Design system: three light studio palettes, strict 0px geometry
+     ================================================================ */
+  :root, :root[data-palette="alabaster"] {
+    --bg: #F8F9FB; --surface: #FFFFFF; --ink: #0F172A; --muted: #526075;
+    --accent: #1D4ED8; --copper: #B45309; --border: #D8DEE9; --grid: rgba(15, 23, 42, .045);
+  }
+  :root[data-palette="blueprint"] {
+    --bg: #F2F6FC; --surface: #FAFDFE; --ink: #0B1F3A; --muted: #4A6282;
+    --accent: #1E40AF; --copper: #0369A1; --border: #C7D7EE; --grid: rgba(30, 64, 175, .06);
+  }
+  :root[data-palette="ivory"] {
+    --bg: #FAF7F2; --surface: #FFFDF9; --ink: #1C1917; --muted: #645C54;
+    --accent: #1D4ED8; --copper: #9A3412; --border: #E3DDD0; --grid: rgba(28, 25, 23, .045);
+  }
   :root {
-    --bg: #F8FAFC;
-    --surface: #FFFFFF;
-    --border: #CBD5E1;
-    --line: #E2E8F0;
-    --ink: #0F172A;
-    --muted: #475569;
-    --faint: #64748B;
-    --accent: #1D4ED8;
-    --accent-tint: #EFF6FF;
-    --ok: #047857;
-    --ok-tint: #ECFDF5;
-    --err: #B91C1C;
-    --err-tint: #FEF2F2;
-    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --line: color-mix(in srgb, var(--border) 60%, var(--surface));
+    --accent-tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    --accent-line: color-mix(in srgb, var(--accent) 30%, var(--surface));
+    --copper-tint: color-mix(in srgb, var(--copper) 8%, var(--surface));
+    --hover-tint: color-mix(in srgb, var(--accent) 3%, var(--surface));
+    --ok: #047857; --ok-tint: #ECFDF5; --ok-line: #A7F3D0;
+    --warn: #B45309; --warn-ink: #78350F; --warn-tint: #FFFBEB; --warn-line: #FCD34D;
+    --err: #B91C1C; --err-tint: #FEF2F2;
+    --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+    --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --ease: 180ms ease;
+    --top: 56px;
   }
   *, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; }
   html, body { margin: 0; height: 100%; }
+  body {
+    background-color: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 28px 28px; transition: background-color var(--ease), color var(--ease);
+  }
   body.in-work { overflow: hidden; }
-  body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
   [hidden] { display: none !important; }
   .mono { font-family: var(--mono); }
+  .serif { font-family: var(--serif); font-weight: 400; }
+  option { color: #0F172A; background: #FFFFFF; }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px;
-         background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 12px;
+         background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 500; white-space: nowrap;
+         transition: border-color var(--ease), color var(--ease), background-color var(--ease); }
   .btn:hover { border-color: var(--accent); color: var(--accent); }
-  .btn:focus-visible, .chip:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible, .card:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn:focus-visible, .chip:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible, .card:focus-visible,
+  .tab:focus-visible, .hero-modes button:focus-visible, .example:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
-  .btn.primary:hover { background: #1E40AF; border-color: #1E40AF; color: #FFFFFF; }
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 82%, #000); border-color: color-mix(in srgb, var(--accent) 82%, #000); color: #FFFFFF; }
   .btn.icon { width: 38px; padding: 0; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
   .btn svg { width: 16px; height: 16px; flex: none; }
 
-  /* ---------- top navigation ---------- */
-  .nav { position: sticky; top: 0; z-index: 20; height: 56px; display: flex; align-items: center; justify-content: space-between;
-         padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .06em; font-size: 15px; color: var(--ink);
-           text-decoration: none; background: none; border: 0; padding: 0; }
-  .mark { width: 28px; height: 28px; background: var(--ink); color: #FFFFFF; display: grid; place-items: center; font: 600 16px var(--mono); }
-  .status-badge { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 1px solid var(--border);
-                  font-size: 12px; color: var(--muted); background: var(--bg); }
-  .status-badge i { width: 7px; height: 7px; background: var(--ok); display: inline-block; }
-  .status-badge.down i { background: var(--err); }
-
-  /* ---------- home ---------- */
-  .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--border); background: var(--surface); }
-  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .hero-inner { position: relative; max-width: 880px; margin: 0 auto; padding: 84px 24px 76px; text-align: center; }
-  .eyebrow { display: inline-block; font: 500 12px var(--mono); letter-spacing: .08em; color: var(--accent); text-transform: uppercase;
-             border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; }
-  .hero h1 { margin: 18px 0 10px; font-size: clamp(34px, 6vw, 56px); line-height: 1.05; letter-spacing: .04em; font-weight: 700; }
-  .hero p { margin: 0 auto; max-width: 620px; font-size: 17px; color: var(--muted); }
-  .home-main { max-width: 1120px; margin: 0 auto; padding: 40px 24px 56px; }
-  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-  .section-head h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .section-head span { font-size: 13px; color: var(--faint); }
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .card { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 196px; padding: 22px; text-align: left;
-          background: var(--surface); border: 1px solid var(--border); transition: box-shadow 80ms linear, border-color 80ms linear; }
-  .card:hover { border-color: #94A3B8; box-shadow: inset 3px 0 0 var(--accent), inset 0 3px 0 var(--accent); }
-  .card .icon { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--border); color: var(--accent); background: var(--bg); }
-  .card .icon svg { width: 26px; height: 26px; }
-  .card h3 { margin: 6px 0 0; font-size: 17px; font-weight: 600; }
-  .card p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
-  .card .go { font-size: 13px; font-weight: 600; color: var(--accent); }
-  .home-foot { max-width: 1120px; margin: 0 auto; padding: 0 24px 40px; color: var(--faint); font-size: 13px;
-               display: flex; flex-wrap: wrap; gap: 8px 24px; }
-
-  /* ---------- workspace ---------- */
-  #view-work { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
-  .wbar { flex: none; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 16px; background: var(--surface);
-          border-bottom: 1px solid var(--border); position: relative; z-index: 15; }
-  .wbar .sep { width: 1px; height: 24px; background: var(--border); flex: none; }
-  .subject-badge { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; background: var(--accent-tint);
-                   border: 1px solid #BFDBFE; color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
-  .subject-badge svg { width: 16px; height: 16px; }
-  .tabs { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  /* ================================================================
+     Top architectural header bar (shared by home and workspace)
+     ================================================================ */
+  .topbar { position: sticky; top: 0; z-index: 40; height: var(--top); display: flex; align-items: center; gap: 12px; padding: 0 20px;
+            background: var(--surface); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 10px; flex: none; color: var(--ink); background: none; border: 0; padding: 0; text-decoration: none; }
+  .brand-mark { width: 30px; height: 30px; flex: none; border: 1px solid var(--ink); display: grid; place-items: center; color: var(--ink); }
+  .brand-mark svg { width: 22px; height: 22px; }
+  .wordmark { font-family: var(--serif); font-weight: 400; letter-spacing: .02em; white-space: nowrap; }
+  .wordmark em { font-style: italic; color: var(--accent); }
+  .brand .wordmark { font-size: 21px; line-height: 1; }
+  .top-center { flex: 1; min-width: 0; display: flex; align-items: stretch; height: 100%; }
+  .tabs { display: flex; overflow-x: auto; scrollbar-width: none; min-width: 0; margin: 0 auto; }
   .tabs::-webkit-scrollbar { display: none; }
-  .tab { height: 56px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 13px; color: var(--muted);
-         white-space: nowrap; }
+  .tab { height: var(--top); padding: 0 13px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 13px;
+         color: var(--muted); white-space: nowrap; transition: color var(--ease), border-color var(--ease); }
   .tab:hover { color: var(--ink); }
   .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
-  .subject-select { display: none; height: 34px; border: 1px solid var(--border); background: var(--surface); padding: 0 8px; min-width: 0; flex: 1; }
-  .wbar-right { display: flex; gap: 8px; margin-left: auto; flex: none; }
+  .subject-select { display: none; height: 34px; border: 1px solid var(--border); background: var(--surface); padding: 0 8px; min-width: 0;
+                    flex: 1; align-self: center; font-size: 13px; }
+  .top-right { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+  .palette { position: relative; display: inline-flex; align-items: center; height: 34px; border: 1px solid var(--border); background: var(--surface); }
+  .palette:hover { border-color: var(--accent); }
+  .palette .sw { width: 12px; height: 12px; margin-left: 10px; flex: none; border: 1px solid var(--ink);
+                 background: linear-gradient(135deg, var(--surface) 0 50%, var(--accent) 50% 100%); }
+  .palette select { height: 32px; border: 0; background: transparent; padding: 0 8px; font-size: 13px; cursor: pointer; appearance: none; -webkit-appearance: none; }
+  .palette select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .key-dot { width: 7px; height: 7px; flex: none; background: var(--border); border: 1px solid var(--muted); }
+  .key-dot.on { background: var(--ok); border-color: var(--ok); }
+  body:not(.in-work) .work-only { display: none !important; }
 
-  .popover { position: absolute; top: 60px; right: 16px; width: 360px; max-width: calc(100vw - 32px); background: var(--surface);
-             border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(15, 23, 42, .12); padding: 16px; z-index: 30; }
-  .popover h4 { margin: 0 0 4px; font-size: 14px; }
+  .popover { position: absolute; top: calc(var(--top) + 4px); right: 16px; width: 380px; max-width: calc(100vw - 32px); background: var(--surface);
+             border: 1px solid var(--border); box-shadow: 0 14px 34px rgba(15, 23, 42, .12); padding: 18px; z-index: 45; }
+  .popover h4 { margin: 0 0 6px; font: 400 22px var(--serif); }
   .popover p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
-  .field { display: grid; gap: 4px; margin-bottom: 10px; font-size: 12px; color: var(--muted); font-weight: 500; }
-  .field input, .field select { height: 34px; border: 1px solid var(--border); background: var(--surface); padding: 0 10px; font-size: 13px; color: var(--ink); }
+  .field { display: grid; gap: 4px; margin-bottom: 10px; font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .field input, .field select { height: 34px; border: 1px solid var(--border); background: var(--surface); padding: 0 10px; font: 13px var(--sans);
+                                letter-spacing: 0; text-transform: none; color: var(--ink); }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .key-state { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .key-state { font-size: 12px; color: var(--muted); margin-top: 10px; }
   .key-state.on { color: var(--ok); }
   .key-server { color: var(--ok); }
 
-  .stream { flex: 1; overflow-y: auto; scroll-behavior: auto; }
-  .stream-inner { max-width: 900px; margin: 0 auto; padding: 24px 20px 32px; display: flex; flex-direction: column; gap: 18px; }
+  /* ================================================================
+     Home: framed hero stage + collapsed-border module grid
+     ================================================================ */
+  .frame { max-width: 1280px; margin: 0 auto; background: var(--surface); border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+  .hero { position: relative; overflow: hidden; min-height: 380px; display: flex; align-items: center; justify-content: center;
+          border-bottom: 1px solid var(--border); background: var(--surface); }
+  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hero-veil { position: absolute; inset: 0; pointer-events: none;
+               background: radial-gradient(ellipse 40% 44% at 50% 48%, color-mix(in srgb, var(--surface) 92%, transparent) 0%,
+                           color-mix(in srgb, var(--surface) 62%, transparent) 55%, transparent 100%); }
+  .hero-copy { position: relative; max-width: 760px; padding: 64px 24px 92px; text-align: center; pointer-events: none; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 10px; font: 500 11px var(--mono); letter-spacing: .12em; color: var(--muted);
+             text-transform: uppercase; border: 1px solid var(--border); background: var(--surface); padding: 5px 10px; }
+  .eyebrow b { color: var(--accent); font-weight: 500; }
+  .hero h1 { margin: 20px 0 12px; font-size: clamp(34px, 8vw, 92px); line-height: .98; }
+  .hero p { margin: 0 auto; max-width: 560px; font-size: 16.5px; color: var(--muted); }
+  .hero-corner { position: absolute; z-index: 2; font: 500 11px var(--mono); letter-spacing: .04em; color: var(--muted); background: var(--surface);
+                 border: 1px solid var(--border); padding: 5px 9px; white-space: nowrap; }
+  .hero-status { top: 16px; left: 16px; display: inline-flex; align-items: center; gap: 8px; }
+  .hero-status i { width: 7px; height: 7px; background: var(--ok); display: inline-block; }
+  .hero-status.down i { background: var(--err); }
+  .hero-telemetry { top: 16px; right: 16px; min-width: 210px; text-align: right; }
+  .hero-telemetry b { color: var(--accent); font-weight: 500; }
+  .hero-readout { bottom: 16px; left: 16px; }
+  .hero-readout b { color: var(--copper); font-weight: 500; }
+  .hero-modes { position: absolute; z-index: 2; right: 16px; bottom: 16px; display: flex; border: 1px solid var(--border); background: var(--surface); }
+  .hero-modes button { height: 32px; padding: 0 12px; border: 0; border-left: 1px solid var(--border); background: transparent;
+                       font: 500 11px var(--mono); letter-spacing: .04em; color: var(--muted); position: relative;
+                       transition: color var(--ease), background-color var(--ease); }
+  .hero-modes button:first-child { border-left: 0; }
+  .hero-modes button:hover { color: var(--ink); background: var(--hover-tint); }
+  .hero-modes button.active { color: var(--accent); background: var(--accent-tint); }
+  .hero-modes button.active::after { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--accent);
+                                     transform-origin: left; animation: mode-progress 6s linear forwards; }
+  .hero-modes.paused button.active::after { animation: none; }
+  @keyframes mode-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-  .msg-user { align-self: flex-end; max-width: min(640px, 88%); background: #F1F5F9; border: 1px solid var(--border); padding: 10px 14px; }
+  .modules-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 22px 24px 18px;
+                  border-bottom: 1px solid var(--border); }
+  .modules-head h2 { margin: 0; font: 400 30px/1 var(--serif); }
+  .modules-head span { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--border); border-bottom: 1px solid var(--border); }
+  .card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 300px; padding: 20px 22px 22px; text-align: left;
+          background: var(--surface); border: 0; color: var(--ink); transition: background-color var(--ease); }
+  .card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent);
+                  transform: scaleX(0); transform-origin: left; transition: transform 240ms ease; }
+  .card:hover, .card:focus-visible { background: var(--hover-tint); }
+  .card:hover::before, .card:focus-visible::before { transform: scaleX(1); }
+  .card-top { display: flex; align-items: center; justify-content: space-between; font: 500 11px var(--mono); letter-spacing: .08em; color: var(--muted); }
+  .card-top .arrow { transition: transform var(--ease), color var(--ease); }
+  .card:hover .card-top .arrow { transform: translate(2px, -2px); color: var(--accent); }
+  .card .pv { width: 100%; height: 128px; display: block; margin: 10px 0 8px; border: 1px solid var(--line); background: var(--surface); }
+  .card h3 { margin: 4px 0 0; font: 400 28px/1.05 var(--serif); }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; flex: 1; }
+  .card .go { margin-top: 6px; font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  .home-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 18px 24px 22px; color: var(--muted);
+               font: 11.5px var(--mono); letter-spacing: .02em; }
+
+  /* ================================================================
+     Rotating θ loader (solving + vision scanning)
+     ================================================================ */
+  .loading { display: flex; align-items: stretch; gap: 16px; padding: 16px; }
+  .tl-dial { width: 72px; height: 72px; flex: none; border: 1px solid var(--border); background: var(--surface); }
+  .tl-dial svg { width: 100%; height: 100%; display: block; }
+  .tl-dial .ticks line { stroke: var(--border); stroke-width: 1; }
+  .tl-dial .ticks line.major { stroke: var(--muted); }
+  .tl-dial .ring { fill: none; stroke: var(--line); stroke-width: 1; }
+  .tl-dial .arc { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: square; }
+  .tl-dial .wedge { fill: var(--copper); opacity: .10; }
+  .tl-dial .dot { fill: var(--copper); }
+  .tl-dial .glyph { font: italic 400 24px var(--serif); fill: var(--ink); }
+  .tl-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .tl-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+  .tl-title { font: 400 19px/1 var(--serif); }
+  .tl-deg { font: 500 11.5px var(--mono); color: var(--accent); min-width: 72px; }
+  .tl-toggle { margin-left: auto; display: inline-flex; border: 1px solid var(--border); }
+  .tl-toggle button { height: 22px; padding: 0 8px; border: 0; background: var(--surface); font: 500 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); }
+  .tl-toggle button + button { border-left: 1px solid var(--border); }
+  .tl-toggle button[aria-pressed="true"] { background: var(--accent); color: #FFFFFF; }
+  .tl-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+  .tl-stages li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font: 12px var(--mono); color: var(--muted);
+                  transition: color var(--ease); }
+  .tl-stages li::before { content: ""; width: 8px; height: 8px; flex: none; border: 1px solid var(--border); background: var(--surface);
+                          transition: background-color var(--ease), border-color var(--ease); }
+  .tl-stages li.active { color: var(--ink); }
+  .tl-stages li.active::before { border-color: var(--accent); background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent); }
+  .tl-stages li.done { color: var(--ok); }
+  .tl-stages li.done::before { background: var(--ok); border-color: var(--ok); }
+  .loading.compact { padding: 0; gap: 10px; }
+  .loading.compact .tl-dial { width: 48px; height: 48px; }
+  .loading.compact .tl-title { font-size: 15px; }
+  .loading.compact .tl-stages li { padding: 2px 0; font-size: 11px; }
+
+  /* ================================================================
+     Workspace: 58 / 42 split — solver stream | plot & coordinate inspector
+     ================================================================ */
+  #view-work { height: calc(100vh - var(--top)); height: calc(100dvh - var(--top)); display: grid;
+               grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); background: var(--surface); }
+  .work-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+  .work-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 22px;
+               border-bottom: 1px solid var(--border); background: var(--surface); }
+  .work-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+  .work-title .num { font: 500 11px var(--mono); letter-spacing: .08em; color: var(--accent); }
+  .work-title .label { font: 400 23px/1.1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .work-meta { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .stream { flex: 1; overflow-y: auto; background: var(--bg); }
+  .stream-inner { max-width: 880px; margin: 0 auto; padding: 22px 22px 30px; display: flex; flex-direction: column; gap: 18px; }
+
+  .welcome { background: var(--surface); border: 1px solid var(--border); padding: 22px; }
+  .welcome .kicker { font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+  .welcome h2 { margin: 6px 0 4px; font: 400 30px/1.1 var(--serif); }
+  .welcome p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); }
+  .example { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; width: 100%; padding: 11px 13px;
+             background: var(--surface); border: 0; font: 13px var(--mono); color: var(--ink); min-width: 0;
+             transition: background-color var(--ease), color var(--ease); }
+  .example:hover { background: var(--accent-tint); color: var(--accent); }
+  .example span:first-child { overflow-wrap: anywhere; }
+  .example span:last-child { font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .welcome .tips { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+
+  .msg-user { align-self: flex-end; max-width: min(620px, 88%); background: var(--surface); border: 1px solid var(--border);
+              border-right: 3px solid var(--ink); padding: 10px 14px; }
   .msg-user .txt { white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 14px; }
   .msg-user img { display: block; max-width: 220px; max-height: 140px; border: 1px solid var(--border); margin-bottom: 8px; background: #FFFFFF; }
-  .msg-user .meta { font-size: 11px; color: var(--faint); margin-top: 4px; text-align: right; }
 
   .reply { align-self: stretch; background: var(--surface); border: 1px solid var(--border); }
-  .reply-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px;
+  .reply.inspected { box-shadow: inset 3px 0 0 var(--accent); }
+  .reply-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 16px;
                 border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
-  .reply-head .who { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); letter-spacing: .04em; }
-  .reply-head .who .mark { width: 20px; height: 20px; font-size: 12px; }
-  .tag { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; border: 1px solid var(--border); padding: 2px 6px; color: var(--muted); }
+  .reply-head .who { display: flex; align-items: center; gap: 8px; font: 400 16px var(--serif); color: var(--ink); }
+  .reply-head .who em { color: var(--accent); }
+  .reply-head .right { display: flex; align-items: center; gap: 8px; }
+  .tag { font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; border: 1px solid var(--border); padding: 2px 6px; color: var(--muted); }
+  .inspect-btn { font: 500 10.5px var(--mono); letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--border); background: var(--surface);
+                 color: var(--muted); padding: 2px 7px; }
+  .inspect-btn:hover { color: var(--accent); border-color: var(--accent); }
   .sec { padding: 14px 16px; border-bottom: 1px solid var(--line); }
   .sec:last-child { border-bottom: 0; }
-  .sec-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-bottom: 8px; }
+  .sec-label { font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
   .interp-text { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .math { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
   .math .katex-display { margin: 4px 0; text-align: left; }
   .math .katex-display > .katex { text-align: left; }
-  .answer { background: var(--ok-tint); border: 1px solid #A7F3D0; border-left: 3px solid var(--ok); padding: 12px 14px; }
-  .answer .sec-label { color: var(--ok); display: flex; align-items: center; gap: 6px; }
-  .answer .math { color: #064E3B; font-size: 1.1em; }
-  .answer .general { margin-top: 6px; font-size: 13px; color: #065F46; }
-  .answer.unverified { background: #FFFBEB; border-color: #FCD34D; border-left-color: #B45309; }
-  .answer.unverified .sec-label { color: #92400E; }
-  .answer.unverified .math { color: #78350F; }
-  .answer.unverified .numeric, .answer.unverified .general { color: #92400E; }
-  .vbadge { display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--sans, inherit); letter-spacing: .08em; text-transform: uppercase; }
-  .proof { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #A7F3D0; font-size: 12.5px; line-height: 1.45; color: #065F46; }
-  .proof b { font-weight: 600; }
-  .answer.unverified .proof { border-top-color: #FCD34D; color: #92400E; }
-  .numeric { margin-top: 8px; font: 13px var(--mono); color: #065F46; word-break: break-all; }
+
+  .answer { background: var(--accent-tint); border: 1px solid var(--accent-line); border-left: 3px solid var(--accent); padding: 12px 14px; }
+  .answer .math { color: var(--ink); font-size: 1.12em; }
+  .answer .general { margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .answer.unverified { background: var(--warn-tint); border-color: var(--warn-line); border-left-color: var(--warn); }
+  .answer.unverified .math { color: var(--warn-ink); }
+  .meta-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; }
+  .meta-strip .m { font: 500 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); border: 1px solid var(--border); background: var(--surface); padding: 2px 7px; }
+  .vbadge { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+            padding: 2px 7px; border: 1px solid var(--ok-line); background: var(--ok-tint); color: var(--ok); }
+  .vbadge[data-verified="false"] { border-color: var(--warn-line); background: var(--warn-tint); color: var(--warn-ink); }
+  .proof { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--accent-line); font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  .proof b { font-weight: 600; color: var(--ok); }
+  .answer.unverified .proof { border-top-color: var(--warn-line); color: var(--warn-ink); }
+  .answer.unverified .proof b { color: var(--warn-ink); }
+  .numeric { margin-top: 8px; font: 13px var(--mono); color: var(--accent); word-break: break-all; }
+  .answer.unverified .numeric, .answer.unverified .general { color: var(--warn-ink); }
+
   details.steps > summary, details.more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between;
-                                                    font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+      font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
   details > summary::-webkit-details-marker { display: none; }
-  details > summary .chev { font: 12px var(--mono); color: var(--muted); text-transform: none; letter-spacing: 0; }
-  details[open] > summary .chev::after { content: "Hide"; }
-  details:not([open]) > summary .chev::after { content: "Show"; }
-  ol.step-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
-  ol.step-list li { display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  details > summary .chev { font: 11px var(--mono); color: var(--accent); text-transform: none; letter-spacing: 0; }
+  details[open] > summary .chev::after { content: "Hide −"; }
+  details:not([open]) > summary .chev::after { content: "Show +"; }
+  ol.step-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; position: relative; }
+  ol.step-list li { position: relative; display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
   ol.step-list li:first-child { border-top: 0; }
-  .step-n { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--border); font: 500 12px var(--mono); color: var(--muted); }
+  ol.step-list li::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 1px; background: var(--line); z-index: 0; }
+  .step-n { position: relative; z-index: 1; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--border); background: var(--surface);
+            font: 500 11.5px var(--mono); color: var(--muted); }
   .step-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-weight: 600; font-size: 14px; }
-  .badge { font: 500 10.5px var(--mono); letter-spacing: .03em; color: var(--accent); background: var(--accent-tint); border: 1px solid #BFDBFE; padding: 1px 6px; }
+  .badge { font: 500 10px var(--mono); letter-spacing: .04em; color: var(--accent); background: var(--accent-tint); border: 1px solid var(--accent-line); padding: 1px 6px; }
   .step-text { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
-  ol.step-list li.final .step-n { background: var(--ok); border-color: var(--ok); color: #FFFFFF; }
-  ol.step-list li.final .badge { color: var(--ok); background: var(--ok-tint); border-color: #A7F3D0; }
-  .plot { width: 100%; height: 330px; border: 1px solid var(--line); }
+  ol.step-list li.final .step-n { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+  .graph-slot-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; text-align: left;
+                    border: 1px solid var(--border); background: var(--bg); font: 500 11px var(--mono); letter-spacing: .04em; color: var(--muted); }
+  .graph-slot-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .plot { width: 100%; height: 330px; border: 1px solid var(--line); background: var(--surface); }
   .plot-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font: 12px var(--mono); }
   .plot-legend span::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: middle; background: currentColor; }
-  .plot-hint { font-size: 12px; color: var(--faint); margin-top: 4px; }
+  .plot-hint { font: 11px var(--mono); color: var(--muted); margin-top: 6px; }
   table.kv { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
   table.kv td { border-top: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
   table.kv td:first-child { width: 34%; color: var(--muted); }
   .err-box { background: var(--err-tint); border: 1px solid #FECACA; border-left: 3px solid var(--err); padding: 12px 14px; color: #7F1D1D; font-size: 14px; }
   .err-box .hint { margin-top: 6px; color: var(--muted); font-size: 13px; }
   .err-box .hint code { font-family: var(--mono); color: var(--ink); }
-  .loading { display: flex; align-items: center; gap: 10px; padding: 14px 16px; color: var(--muted); font-size: 13px; }
-  .loading .bar { width: 120px; height: 3px; background: var(--line); position: relative; overflow: hidden; }
-  .loading .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--accent); animation: slide .9s linear infinite; }
-  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 
-  .welcome { background: var(--surface); border: 1px solid var(--border); padding: 20px; }
-  .welcome h2 { margin: 0 0 4px; font-size: 18px; }
-  .welcome p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
-  .examples { display: grid; gap: 8px; }
-  .example { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; width: 100%; padding: 10px 12px;
-             background: var(--bg); border: 1px solid var(--border); font: 13.5px var(--mono); }
-  .example:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); }
-  .example span:last-child { font-family: var(--sans); font-size: 12px; color: var(--faint); }
-  .welcome .tips { margin-top: 14px; font-size: 12.5px; color: var(--faint); }
+  /* ---------- inspector (right column) ---------- */
+  .inspector { min-width: 0; min-height: 0; overflow-y: auto; background: var(--surface); display: flex; flex-direction: column; }
+  .insp-head { flex: none; position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+               padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .insp-head h3 { margin: 0; font: 400 23px/1.1 var(--serif); }
+  .insp-head .coords { font: 500 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); }
+  .insp-body { padding: 18px 20px 26px; display: flex; flex-direction: column; gap: 16px; }
+  .insp-graph:empty { display: none; }
+  .insp-graph .sec { padding: 0; border: 0; }
+  .insp-graph .plot { height: min(52vh, 460px); }
+  .panel { border: 1px solid var(--border); background: var(--surface); }
+  .panel-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line);
+             font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .panel-b { padding: 12px; font-size: 13px; color: var(--ink); }
+  .panel-b p { margin: 0 0 8px; color: var(--muted); }
+  .panel-b p:last-child { margin-bottom: 0; }
+  .kvm { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 12.5px; }
+  .kvm dt { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+  .kvm dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .kvm dd.mono { font-size: 12px; }
+  .insp-status { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--ok-line); background: var(--ok-tint); color: var(--ok); }
+  .insp-status.warn { border-color: var(--warn-line); background: var(--warn-tint); color: var(--warn-ink); }
+  .insp-status.err { border-color: #FECACA; background: var(--err-tint); color: var(--err); }
+  .insp-status .big { font: 400 26px/1 var(--serif); }
+  .insp-status .small { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+  .insp-axes { width: 100%; height: 150px; display: block; border: 1px solid var(--line); }
+  .tip-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; }
+  .tip-list li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .tip-list li:first-child { border-top: 0; padding-top: 0; }
+  .tip-list code { font: 12.5px var(--mono); color: var(--ink); }
 
   /* ---------- composer ---------- */
   .composer { flex: none; border-top: 1px solid var(--border); background: var(--surface); }
-  .composer-inner { max-width: 900px; margin: 0 auto; padding: 10px 20px 12px; }
+  .composer-inner { max-width: 880px; margin: 0 auto; padding: 10px 22px 12px; }
   .img-strip { display: flex; align-items: center; gap: 12px; padding: 8px; margin-bottom: 8px; border: 1px solid var(--border); background: var(--bg); }
   .img-strip img { width: 64px; height: 48px; object-fit: contain; background: #FFFFFF; border: 1px solid var(--border); flex: none; }
-  .img-strip .s { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; max-height: 6.5em; overflow-y: auto; }
+  .img-strip .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .img-strip .s { min-width: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; max-height: 6.5em; overflow-y: auto; }
   .img-strip .s.ok { color: var(--ok); }
   .img-strip .s.err { color: var(--err); }
-  .ocr-warn { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px; border: 1px solid #F59E0B; border-left: 4px solid #B45309; background: #FFFBEB; color: #78350F; font-size: 13px; line-height: 1.45; }
+  .ocr-warn { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--warn-line);
+              border-left: 3px solid var(--warn); background: var(--warn-tint); color: var(--warn-ink); font-size: 13px; line-height: 1.45; }
   .ocr-warn[hidden] { display: none; }
-  .ocr-warn b { color: #78350F; }
+  .ocr-warn b { color: var(--warn-ink); }
   .ocr-warn > div { min-width: 0; overflow-wrap: anywhere; }
   .ocr-warn .warn-actions { flex: none; margin-left: auto; display: flex; flex-direction: column; gap: 6px; }
   .ocr-warn #ocr-warn-err { display: block; margin-top: 2px; }
   .ocr-warn #ocr-warn-err[hidden] { display: none; }
-  @media (max-width: 560px) { .ocr-warn { flex-wrap: wrap; } .ocr-warn .warn-actions { flex-direction: row; margin-left: 0; } }
-  .ocr-warn button { flex: none; font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #B45309; background: #FFFFFF; color: #78350F; cursor: pointer; border-radius: 0; }
-  .symbols { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; }
+  .ocr-warn button { flex: none; font: 500 11px var(--mono); letter-spacing: .02em; padding: 5px 9px; border: 1px solid var(--warn); background: var(--surface);
+                     color: var(--warn-ink); cursor: pointer; }
+  .ocr-warn button#ocr-retry { background: var(--warn); color: #FFFFFF; }
+  .symbols { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; border: 1px solid var(--border); width: max-content; max-width: 100%; }
   .symbols::-webkit-scrollbar { display: none; }
-  .chip { flex: none; height: 28px; min-width: 34px; padding: 0 9px; border: 1px solid var(--border); background: var(--surface); font: 13px var(--mono); }
-  .chip:hover { border-color: var(--accent); color: var(--accent); }
-  .input-row { display: flex; align-items: flex-end; gap: 8px; }
-  .input-row textarea { flex: 1; min-width: 0; min-height: 42px; max-height: 180px; resize: none; padding: 10px 12px; border: 1px solid var(--border);
-                        background: var(--surface); font: 14.5px/1.45 var(--mono); }
-  .input-row textarea:focus { border-color: var(--accent); outline: none; }
-  .input-row .btn { height: 42px; }
-  .input-row .btn.icon { width: 42px; }
-  .composer-hint { margin-top: 6px; font-size: 11.5px; color: var(--faint); }
-  .drop-cover { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(29, 78, 216, .08);
-                border: 2px dashed var(--accent); font-weight: 600; color: var(--accent); pointer-events: none; }
+  .chip { flex: none; height: 30px; min-width: 36px; padding: 0 9px; border: 0; border-right: 1px solid var(--border); background: var(--surface);
+          font: 13px var(--mono); transition: background-color var(--ease), color var(--ease); }
+  .chip:last-child { border-right: 0; }
+  .chip:hover { background: var(--accent-tint); color: var(--accent); }
+  .input-row { display: flex; align-items: flex-end; gap: 0; border: 1px solid var(--border); background: var(--surface); }
+  .input-row:focus-within { border-color: var(--accent); }
+  .input-row .btn { height: 44px; border: 0; border-right: 1px solid var(--border); }
+  .input-row .btn.icon { width: 44px; }
+  .input-row textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 180px; resize: none; padding: 11px 12px; border: 0;
+                        background: transparent; font: 14.5px/1.45 var(--mono); }
+  .input-row textarea:focus, .input-row textarea:focus-visible { outline: none; }
+  .input-row .btn.primary { border-right: 0; padding: 0 22px; letter-spacing: .04em; }
+  .composer-hint { margin-top: 6px; font: 11px var(--mono); color: var(--muted); }
+  .drop-cover { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 8%, transparent);
+                border: 2px dashed var(--accent); font: 400 28px var(--serif); color: var(--accent); pointer-events: none; }
 
   /* ---------- camera modal ---------- */
   .modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(15, 23, 42, .55); padding: 16px; }
   .modal-box { width: 100%; max-width: 640px; background: var(--surface); border: 1px solid var(--border); }
-  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); font: 400 21px var(--serif); }
   .modal-body { padding: 16px; }
   .modal-body video { width: 100%; aspect-ratio: 4 / 3; background: #0F172A; display: block; object-fit: cover; }
   .modal-body .note { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
   .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
 
-  @media (max-width: 960px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 760px) {
+  /* ---------- responsive ---------- */
+  .tab .short { display: none; }
+  @media (max-width: 1520px) { .tab .full { display: none; } .tab .short { display: inline; } }
+  @media (max-width: 1100px) { .tab { padding: 0 9px; font-size: 12.5px; } .top-right .btn .txt { display: none; } .top-right .btn { width: 38px; padding: 0; gap: 0; } #key-btn .key-dot { position: absolute; top: 5px; right: 5px; } #key-btn { position: relative; } }
+  @media (max-width: 1020px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #view-work { grid-template-columns: minmax(0, 1fr); }
+    .work-left { border-right: 0; }
+    .inspector { display: none; }
+    .inspect-btn { display: none; }
+    .reply.inspected { box-shadow: none; }
+  }
+  @media (max-width: 860px) {
     .tabs { display: none; }
     .subject-select { display: block; }
-    .subject-badge .label, .wbar .sep { display: none; }
-    .wbar-right .btn .txt { display: none; }
-    .wbar-right .btn { width: 34px; padding: 0; }
+    .top-right .btn .txt { display: none; }
+    .top-right .btn { width: 34px; }
   }
   @media (max-width: 640px) {
-    .nav { padding: 0 16px; }
-    .status-badge .long { display: none; }
+    .topbar { padding: 0 10px; gap: 8px; }
+    body.in-work .brand .wordmark { display: none; }
+    .brand .wordmark { font-size: 19px; }
+    .palette .sw { margin: 0 10px; }
+    .palette select { position: absolute; inset: 0; width: 100%; opacity: 0; }
     .grid { grid-template-columns: minmax(0, 1fr); }
-    .hero-inner { padding: 56px 16px 52px; }
-    .home-main { padding: 28px 16px 40px; }
-    .home-foot { padding: 0 16px 32px; }
-    .stream-inner { padding: 16px 12px 24px; }
-    .composer-inner { padding: 8px 12px 10px; }
-    .wbar { padding: 0 10px; gap: 6px; }
+    .card { min-height: 0; }
+    .hero { min-height: 470px; align-items: flex-start; }
+    .hero-copy { padding: 64px 16px 120px; }
+    .hero p { font-size: 15px; }
+    .hero h1 { font-size: clamp(30px, 9.4vw, 46px); }
+    .eyebrow { letter-spacing: .06em; font-size: 10px; white-space: nowrap; }
+    .eyebrow .long { display: none; }
+    .hero-telemetry { display: none; }
+    .hero-readout { bottom: 96px; left: 12px; right: 12px; text-align: center; white-space: normal; }
+    .hero-modes { left: 12px; right: 12px; bottom: 12px; display: grid; grid-template-columns: 1fr 1fr; }
+    .hero-modes button { border-left: 0; border-top: 1px solid var(--border); }
+    .hero-modes button:nth-child(-n+2) { border-top: 0; }
+    .hero-modes button:nth-child(even) { border-left: 1px solid var(--border); }
+    .hero-status { left: 12px; top: 12px; }
+    .modules-head { padding: 18px 16px 14px; }
+    .home-foot { padding: 16px; }
+    .work-head { padding: 8px 12px; }
+    .work-meta { display: none; }
+    .stream-inner { padding: 14px 10px 22px; }
+    .composer-inner { padding: 8px 10px 10px; }
     .sec { padding: 12px; }
     .msg-user { max-width: 94%; }
+    .examples { grid-template-columns: minmax(0, 1fr); }
     .composer-hint .long { display: none; }
+    .ocr-warn { flex-wrap: wrap; }
+    .ocr-warn .warn-actions { flex-direction: row; flex-wrap: wrap; margin-left: 0; }
+    .loading { gap: 12px; padding: 12px; }
+    .tl-dial { width: 56px; height: 56px; }
+    .img-strip { flex-wrap: wrap; }
+    .img-strip .mid { order: 3; flex-basis: 100%; }
+    .img-strip #img-remove { margin-left: auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .loading .bar::after { animation: none; width: 100%; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+    .hero-modes button.active::after { animation: none; transform: scaleX(1); }
+  }
 </style>
 </head>
 <body>
 
 <!-- =================================================================== -->
+<!-- Top architectural header bar                                         -->
+<!-- =================================================================== -->
+<header class="topbar">
+  <button class="brand" type="button" data-home title="Home" aria-label="MATHEMATICA AI home">
+    <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
+      <path d="M3 21h18M3 21V3" stroke-width="1"/><path d="M15.5 4.5c-1.6-.8-3 .2-3.3 2l-1.6 10.6c-.3 1.8-1.7 2.8-3.3 2" stroke-width="1.6"/>
+      <path d="M17 17h3M18.5 15.5v3" stroke-width="1" stroke="var(--accent)"/></svg></span>
+    <span class="wordmark">MATHEMATICA <em>AI</em></span>
+  </button>
+  <div class="top-center work-only">
+    <nav class="tabs" id="subject-tabs" aria-label="Modules"></nav>
+    <select class="subject-select" id="subject-select" aria-label="Switch module"></select>
+  </div>
+  <div class="top-right">
+    <label class="palette" title="Studio palette">
+      <span class="sw" aria-hidden="true"></span>
+      <select id="palette" aria-label="Studio palette">
+        <option value="alabaster">Alabaster &amp; Cobalt</option>
+        <option value="blueprint">Swiss Blueprint</option>
+        <option value="ivory">Archival Ivory</option>
+      </select>
+    </label>
+    <button class="btn" type="button" id="key-btn" aria-expanded="false" title="Vision API key (optional)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg><span class="txt">Vision API Key</span><span class="key-dot" id="key-dot" aria-hidden="true"></span></button>
+    <button class="btn work-only" type="button" id="new-chat" title="Start a new chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="txt">New Chat</span></button>
+  </div>
+  <div class="popover" id="key-pop" hidden role="dialog" aria-label="Vision API key">
+    <h4>Vision API Key <span class="mono" style="font-size:11px;color:var(--muted)">OPTIONAL</span></h4>
+    <p>Without a key, images are read in your browser by built-in OCR (Tesseract.js), which works best on clear printed math.
+       A Claude or Gemini key reads handwriting and complex layouts more accurately. The key is stored only in this browser's localStorage and is sent
+       to the MATHEMATICA AI server only while scanning, which forwards it to the provider and never stores it.
+       A free Gemini key (aistudio.google.com) is enough for exact scanning of integrals and fractions.</p>
+    <p class="key-server" id="key-server" hidden></p>
+    <label class="field">Provider
+      <select id="key-provider"><option value="auto">Auto-detect from key</option><option value="anthropic">Anthropic Claude</option><option value="gemini">Google Gemini</option></select>
+    </label>
+    <label class="field">API key
+      <input id="key-input" type="password" placeholder="sk-ant-… or AIza…" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field">Gemini model
+      <input id="gemini-model" type="text" value="gemini-3.8-flash" placeholder="gemini-3.8-flash" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="row">
+      <button class="btn primary" type="button" id="key-save">Save key</button>
+      <button class="btn" type="button" id="key-remove">Remove</button>
+      <button class="btn" type="button" id="key-close">Close</button>
+    </div>
+    <div class="key-state" id="key-state"></div>
+  </div>
+</header>
+
+<!-- =================================================================== -->
 <!-- Page 1: home                                                         -->
 <!-- =================================================================== -->
 <div id="view-home">
-  <header class="nav">
-    <button class="brand" type="button" data-home><span class="mark">∑</span>MATHEMATICA AI</button>
-    <span class="status-badge" id="engine-status" title="Backend status"><i></i><span class="long">Symbolic &amp; AI Computation Engine</span></span>
-  </header>
-  <section class="hero">
-    <canvas id="hero-canvas" aria-hidden="true"></canvas>
-    <div class="hero-inner">
-      <span class="eyebrow">Symbolic · Independently verified · Step-by-step</span>
-      <h1>MATHEMATICA AI</h1>
-      <p>Exact step-by-step solutions, interactive graphs and screenshot or camera scanning for six areas of mathematics.</p>
-    </div>
-  </section>
-  <main class="home-main">
-    <div class="section-head"><h2>Choose a subject</h2><span>Each subject opens its own chat workspace</span></div>
+  <div class="frame">
+    <section class="hero" id="hero" aria-label="MATHEMATICA AI">
+      <canvas id="hero-canvas" aria-hidden="true"></canvas>
+      <div class="hero-veil" aria-hidden="true"></div>
+      <span class="hero-corner hero-status" id="engine-status" title="Backend status"><i></i><span id="engine-text">ENGINE · CONNECTING</span></span>
+      <span class="hero-corner hero-telemetry" id="hero-telemetry" aria-hidden="true">x = <b>+0.000</b>&nbsp;&nbsp;y = <b>+0.000</b></span>
+      <div class="hero-copy">
+        <span class="eyebrow"><b>∑</b> Symbolic <b>·</b> <span class="long">Independently&nbsp;</span>verified <b>·</b> Step-by-step</span>
+        <h1 class="wordmark">MATHEMATICA <em>AI</em></h1>
+        <p>Exact step-by-step solutions, interactive graphs and screenshot or camera scanning across six areas of mathematics.</p>
+      </div>
+      <span class="hero-corner hero-readout" id="hero-readout" aria-live="off"></span>
+      <div class="hero-modes" id="hero-modes" role="tablist" aria-label="Hero visual">
+        <button type="button" role="tab" data-mode="0">01 // 3D Surface</button>
+        <button type="button" role="tab" data-mode="1">02 // Polar θ</button>
+        <button type="button" role="tab" data-mode="2">03 // Integral</button>
+        <button type="button" role="tab" data-mode="3">04 // Phase Flow</button>
+      </div>
+    </section>
+    <div class="modules-head"><h2>Modules</h2><span>06 workspaces · click to open</span></div>
     <div class="grid" id="subject-grid"></div>
-  </main>
-  <footer class="home-foot">
-    <span>Powered by SymPy and mpmath on your own machine.</span>
-    <span>Images are read by built-in OCR, or by Claude or Gemini if you add a key.</span>
-  </footer>
+    <footer class="home-foot">
+      <span>SymPy · mpmath · NumPy · SciPy — every answer independently re-checked (PEV)</span>
+      <span>Images: built-in OCR, or Gemini / Claude Vision with a key</span>
+    </footer>
+  </div>
 </div>
 
 <!-- =================================================================== -->
-<!-- Page 2: chat workspace                                               -->
+<!-- Page 2: solver workspace (58 / 42 split)                             -->
 <!-- =================================================================== -->
 <div id="view-work" hidden>
-  <div class="wbar">
-    <button class="btn" type="button" data-home title="Back to the home screen">← Home</button>
-    <span class="sep"></span>
-    <span class="subject-badge" id="subject-badge"><span id="subject-badge-icon"></span><span class="label" id="subject-badge-label"></span></span>
-    <nav class="tabs" id="subject-tabs" aria-label="Subjects"></nav>
-    <select class="subject-select" id="subject-select" aria-label="Switch subject"></select>
-    <div class="wbar-right">
-      <button class="btn" type="button" id="key-btn" aria-expanded="false" title="Vision API key (optional)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg><span class="txt">Vision API Key</span></button>
-      <button class="btn" type="button" id="new-chat" title="Start a new chat">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="txt">New Chat</span></button>
+  <div class="work-left">
+    <div class="work-head">
+      <div class="work-title"><span class="num mono" id="subject-num">01 //</span><span class="label" id="subject-badge-label"></span></div>
+      <span class="work-meta" id="work-meta">Derivation &amp; chat</span>
     </div>
-    <div class="popover" id="key-pop" hidden role="dialog" aria-label="Vision API key">
-      <h4>Vision API Key (optional)</h4>
-      <p>Without a key, images are read in your browser by built-in OCR (Tesseract.js), which works best on clear printed math.
-         A Claude or Gemini key reads handwriting and complex layouts more accurately. The key is stored only in this browser's localStorage and is sent
-         to the MATHEMATICA AI server only while scanning, which forwards it to the provider and never stores it.
-         A free Gemini key (aistudio.google.com) is enough for exact scanning of integrals and fractions.</p>
-      <p class="key-server" id="key-server" hidden></p>
-      <label class="field">Provider
-        <select id="key-provider"><option value="auto">Auto-detect from key</option><option value="anthropic">Anthropic Claude</option><option value="gemini">Google Gemini</option></select>
-      </label>
-      <label class="field">API key
-        <input id="key-input" type="password" placeholder="sk-ant-… or AIza…" autocomplete="off" spellcheck="false">
-      </label>
-      <label class="field">Gemini model
-        <input id="gemini-model" type="text" value="gemini-3.8-flash" placeholder="gemini-3.8-flash" autocomplete="off" spellcheck="false">
-      </label>
-      <div class="row">
-        <button class="btn primary" type="button" id="key-save">Save key</button>
-        <button class="btn" type="button" id="key-remove">Remove</button>
-        <button class="btn" type="button" id="key-close">Close</button>
+    <div class="stream" id="stream"><div class="stream-inner" id="stream-inner"></div></div>
+    <div class="composer">
+      <div class="composer-inner">
+        <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b>Please check the scanned text before solving.</b> <span id="ocr-warn-err" hidden></span> Built-in OCR often misreads integrals, fractions and powers, so it was placed in the box for you to review and edit.<span id="ocr-warn-tip"> Adding a free Gemini Vision key unlocks exact equation scanning for integrals and fractions.</span></div><div class="warn-actions"><button type="button" id="ocr-retry" hidden>Retry Vision Scan</button><button type="button" id="ocr-warn-key">Add Vision key</button></div></div>
+        <div class="img-strip" id="img-strip" hidden>
+          <img id="img-thumb" alt="Attached image">
+          <div class="mid"><div id="scan-loader-slot"></div><div class="s" id="img-status">Scanning image…</div></div>
+          <button class="btn icon" type="button" id="img-remove" title="Remove image" aria-label="Remove image">×</button>
+        </div>
+        <div class="symbols" id="symbols" aria-label="Insert a symbol"></div>
+        <div class="input-row">
+          <button class="btn icon" type="button" id="upload-btn" title="Upload an image" aria-label="Upload an image">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></button>
+          <button class="btn icon" type="button" id="camera-btn" title="Scan with camera" aria-label="Scan with camera">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+          <button class="btn icon" type="button" id="paste-btn" title="Paste a screenshot (Ctrl + V)" aria-label="Paste a screenshot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M9 13h6M9 17h4"/></svg></button>
+          <textarea id="input" rows="1" placeholder="Ask a math question…" spellcheck="false" autocomplete="off" aria-label="Math problem"></textarea>
+          <button class="btn primary" type="button" id="send-btn">Solve</button>
+        </div>
+        <div class="composer-hint">Enter to solve · Shift + Enter for a new line<span class="long"> · Ctrl + V to paste a screenshot · drop an image anywhere</span></div>
+        <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
       </div>
-      <div class="key-state" id="key-state"></div>
     </div>
   </div>
-
-  <div class="stream" id="stream"><div class="stream-inner" id="stream-inner"></div></div>
-
-  <div class="composer">
-    <div class="composer-inner">
-      <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b>Please check the scanned text before solving.</b> <span id="ocr-warn-err" hidden></span> Built-in OCR often misreads integrals, fractions and powers, so it was placed in the box for you to review and edit.<span id="ocr-warn-tip"> Adding a free Gemini Vision key unlocks exact equation scanning for integrals and fractions.</span></div><div class="warn-actions"><button type="button" id="ocr-retry" hidden>Retry Vision Scan</button><button type="button" id="ocr-warn-key">Add Vision key</button></div></div>
-      <div class="img-strip" id="img-strip" hidden>
-        <img id="img-thumb" alt="Attached image">
-        <div class="s" id="img-status">Scanning image…</div>
-        <button class="btn icon" type="button" id="img-remove" title="Remove image" aria-label="Remove image">×</button>
-      </div>
-      <div class="symbols" id="symbols" aria-label="Insert a symbol"></div>
-      <div class="input-row">
-        <button class="btn icon" type="button" id="upload-btn" title="Upload an image" aria-label="Upload an image">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></button>
-        <button class="btn icon" type="button" id="camera-btn" title="Scan with camera" aria-label="Scan with camera">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
-        <textarea id="input" rows="1" placeholder="Ask a math question…" spellcheck="false" autocomplete="off" aria-label="Math problem"></textarea>
-        <button class="btn primary" type="button" id="send-btn">Solve</button>
-      </div>
-      <div class="composer-hint">Enter to solve · Shift + Enter for a new line<span class="long"> · Ctrl + V to paste a screenshot · drop an image anywhere</span></div>
-      <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-    </div>
-  </div>
+  <aside class="inspector" id="inspector" aria-label="Plot and coordinate inspector">
+    <div class="insp-head"><h3>Inspector</h3><span class="coords" id="insp-coords">PLOT · VERIFICATION · METADATA</span></div>
+    <div class="insp-body" id="insp-body"></div>
+  </aside>
 </div>
 
 <div class="drop-cover" id="drop-cover" hidden>Drop the image to scan it</div>
@@ -361,41 +592,37 @@
     </div>
   </div>
 </div>
-
 <script>
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const COLORS = ["#1D4ED8", "#047857", "#B45309", "#7C3AED", "#BE123C", "#0E7490"];
-
-  const ICONS = {
-    calculus: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M19 5c-3-1-5 1-5.5 4L11 23c-.5 3-2.5 5-5.5 4"/><path d="M20 21h7M23.5 17.5v7" stroke-width="1.5"/></svg>',
-    trigonometry: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="16" cy="16" r="10"/><path d="M16 16l7-7M16 16h10M16 16v-10" stroke-width="1.4"/><path d="M20.5 16a4.5 4.5 0 0 0-1.3-3.2" stroke-width="1.4"/></svg>',
-    linear_algebra: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M9 5H6v22h3M23 5h3v22h-3"/><g fill="currentColor" stroke="none"><rect x="10.5" y="9.5" width="3" height="3"/><rect x="18.5" y="9.5" width="3" height="3"/><rect x="10.5" y="19.5" width="3" height="3"/><rect x="18.5" y="19.5" width="3" height="3"/></g></svg>',
-    graphs: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M5 4v23h23" stroke-width="1.4"/><path d="M7 22c4 0 5-14 9-14s5 10 9 10"/></svg>',
-    algebra: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M5 9l8 10M13 9L5 19"/><path d="M15 7.5c0-1.5 1-2.5 2.5-2.5s2.5 1 2.5 2.3c0 1.7-2 3-5 5.2h5" stroke-width="1.4"/><path d="M21 17h7M21 22h7"/></svg>',
-    differential_equations: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M5 8l4-2M13 8l4-2M21 8l4-2M5 16l4 0M13 16l4 0M21 16l4 0M5 24l4 2M13 24l4 2M21 24l4 2" stroke-width="1.3"/><path d="M4 20c6 0 8-12 24-12" stroke-width="2"/></svg>'
-  };
+  const TAU = Math.PI * 2;
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wideMQ = window.matchMedia("(min-width: 1021px)");
 
   const SUBJECTS = [
-    { id: "calculus", name: "Calculus", short: "Calculus", desc: "Derivatives, Integrals, Limits & Series",
-      examples: [["d/dx (x^3 * sin(x))", "Derivative"], ["integrate x^2 * sin(x) from 0 to 1", "Definite integral"], ["limit of sin(3x)/x as x -> 0", "Limit"]],
-      tips: "Also try: integrate x^2*cos(x) · second derivative of e^(2x) · series of sin(x) around 0 up to 5" },
-    { id: "trigonometry", name: "Trigonometry", short: "Trig", desc: "Identities, Equations & Exact Values",
-      examples: [["simplify sin(x)^2 + cos(x)^2", "Identity"], ["solve sin(x) = 1/2", "Equation"], ["prove tan(x)*cos(x) = sin(x)", "Proof"]],
-      tips: "Also try: expand sin(2x) · solve 2cos(x)^2 - 1 = 0 · sin(30 deg)" },
-    { id: "linear_algebra", name: "Linear Algebra", short: "Linear Alg.", desc: "Matrices, Determinants, Eigenvalues & Systems",
-      examples: [["determinant of [[2, 5], [1, 3]]", "Determinant"], ["eigenvalues of [[4, 1], [2, 3]]", "Eigenvalues"], ["solve 2x + y = 5, x - y = 1", "Linear system"]],
-      tips: "Matrices as [[1, 2], [3, 4]] or [1, 2; 3, 4]. Also: inverse, transpose, rank, rref, trace, eigenvectors, A * B" },
-    { id: "graphs", name: "Graphs & Curves", short: "Graphs", desc: "Interactive 2D Plots, Roots & Intercepts",
-      examples: [["sin(x), x^2 - 2", "Two curves"], ["x^3 - 3x", "Cubic"], ["plot tan(x)", "Asymptotes"]],
+    { id: "calculus", tab: "Calculus", n: "01", name: "Calculus", short: "Calculus", desc: "Derivatives · Integrals · Limits · Taylor Series · Extrema",
+      examples: [["d/dx (x^3 * sin(x))", "Derivative"], ["integrate x^2 * sin(x) from 0 to 1", "Definite integral"], ["limit of sin(3x)/x as x -> 0", "Limit"],
+                 ["Taylor expansion of sin(x) around 0 up to x^5", "Taylor series"]],
+      tips: "Also try: partial derivative of x^2*y^3 with respect to y · local maxima and minima of x^3 - 3x^2 + 2 · integrate e^(-x^2) from 0 to oo" },
+    { id: "trigonometry", tab: "Trigonometry", n: "02", name: "Trigonometry", short: "Trig", desc: "Identities · Equations · Inverse Trig · Wave Forms",
+      examples: [["simplify sin(x)^2 + cos(x)^2", "Identity"], ["solve sin(x) = 1/2", "Equation"], ["prove tan(x)*cos(x) = sin(x)", "Proof"],
+                 ["Find all roots of sin(x) = 0.2x", "Transcendental"]],
+      tips: "Also try: expand sin(2x) · solve 2cos(x)^2 - 1 = 0 · sin(30 deg) · simplify 2*sin(4x)*cos(4x)" },
+    { id: "linear_algebra", tab: "Linear Algebra", n: "03", name: "Linear Algebra", short: "Linear Alg.", desc: "Matrices · RREF · Rank · Determinants · Eigenvalues",
+      examples: [["determinant of [[2, 5], [1, 3]]", "Determinant"], ["eigenvalues of [[4, 1], [2, 3]]", "Eigenvalues"], ["solve 2x + y = 5, x - y = 1", "Linear system"],
+                 ["rank and RREF of [[1,2,3],[2,4,6],[1,1,1]]", "RREF · rank"]],
+      tips: "Matrices as [[1, 2], [3, 4]] or [1, 2; 3, 4]. Also: inverse, transpose, nullspace, pivot columns, trace, eigenvectors, A * B" },
+    { id: "graphs", tab: "Graphs", n: "04", name: "Graphs & Curves", short: "Graphs", desc: "2D Plotting · Extrema · Asymptotes · Intercepts",
+      examples: [["sin(x), x^2 - 2", "Two curves"], ["x^3 - 3x", "Cubic"], ["plot tan(x)", "Asymptotes"], ["y = 1/(x^2 - 1)", "Poles"]],
       tips: "Separate several functions with commas. Drag to pan, scroll to zoom; the curve is re-sampled as you move." },
-    { id: "algebra", name: "Algebra & Equations", short: "Algebra", desc: "Polynomials, Factoring & Equation Solving",
-      examples: [["2x^2 + 3x - 5 = 0", "Quadratic"], ["factor x^2 - 9", "Factoring"], ["x^3 - 6x^2 + 11x - 6 = 0", "Cubic"]],
-      tips: "Also try: partial fractions of (3x+5)/(x^2-1) · simplify (x^2-1)/(x-1) · 1/x + 1/(x+1) = 1" },
-    { id: "differential_equations", name: "Differential Equations", short: "ODEs", desc: "1st & 2nd Order ODE Solutions",
-      examples: [["y' + 2y = 0", "First order"], ["y'' + y = sin(x)", "Second order"], ["dy/dx = x*y", "Separable"]],
-      tips: "Add initial conditions after a comma: y'' - 3y' + 2y = 0, y(0) = 1, y'(0) = 0" }
+    { id: "algebra", tab: "Algebra", n: "05", name: "Algebra & Equations", short: "Algebra", desc: "Polynomials · Systems · Radicals · Transcendental Roots",
+      examples: [["2x^2 + 3x - 5 = 0", "Quadratic"], ["factor x^2 - 9", "Factoring"], ["x^3 - 6x^2 + 11x - 6 = 0", "Cubic"], ["sqrt(x+3) = x-3", "Radical"]],
+      tips: "Also try: partial fractions of (3x+5)/(x^2-1) · e^x = 3x + 2 · |2x - 3| = 5 · 1/x + 1/(x+1) = 1" },
+    { id: "differential_equations", tab: "ODEs", n: "06", name: "Differential Equations", short: "ODEs", desc: "1st & 2nd Order ODEs · IVPs · Slope Fields",
+      examples: [["y' + 2y = 0", "First order"], ["y'' + y = sin(x)", "Second order"], ["dy/dx = x*y", "Separable"],
+                 ["y'' - 3y' + 2y = 0, y(0) = 1, y'(0) = 0", "Initial value problem"]],
+      tips: "Add initial conditions after a comma: y'' + 4y = 0, y(0) = 1, y'(0) = 0" }
   ];
   const byId = Object.fromEntries(SUBJECTS.map((s) => [s.id, s]));
 
@@ -418,6 +645,40 @@
     if (text !== undefined && text !== null) n.textContent = text;
     return n;
   }
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs) { const n = document.createElementNS(SVGNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; }
+
+  // =====================================================================
+  // Studio palettes: CSS custom properties drive the UI, canvases and Plotly
+  // =====================================================================
+  const PALETTES = ["alabaster", "blueprint", "ivory"];
+  let TH = null;
+  function readTheme() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    TH = { bg: v("--bg"), surface: v("--surface"), ink: v("--ink"), muted: v("--muted"), accent: v("--accent"), copper: v("--copper"),
+           border: v("--border"), grid: v("--grid") };
+    return TH;
+  }
+  function rgba(hex, a) {
+    const h = (hex || "#000000").replace("#", "");
+    const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6), 16);
+    return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")";
+  }
+  function seriesColors() { return [TH.accent, TH.copper, "#047857", "#7C3AED", "#BE123C", "#0E7490"]; }
+  function setPalette(name) {
+    if (!PALETTES.includes(name)) name = "alabaster";
+    document.documentElement.setAttribute("data-palette", name);
+    store.set("mathematica_palette", name);
+    $("palette").value = name;
+    readTheme();
+    heroDraw();
+    previews.forEach((p) => p.draw());
+    retheme();
+    if (state.inspected) drawInspAxes();
+  }
+  $("palette").addEventListener("change", (e) => setPalette(e.target.value));
+
   // Libraries load with "defer"; anything rendered before they arrive is upgraded on window load.
   const pendingMath = [];
   function katexReady() { return typeof window.katex !== "undefined"; }
@@ -454,82 +715,215 @@
   }
 
   // =====================================================================
-  // Home: subject cards + animated hero background
+  // Canvas helpers (DPR-scaled, retina crisp)
   // =====================================================================
-  const grid = $("subject-grid");
-  SUBJECTS.forEach((s) => {
-    const card = el("button", "card");
-    card.type = "button";
-    card.dataset.subject = s.id;
-    const icon = el("span", "icon");
-    icon.innerHTML = ICONS[s.id];
-    card.append(icon, el("h3", "", s.name), el("p", "", s.desc), el("span", "go", "Open Workspace →"));
-    card.addEventListener("click", () => openSubject(s.id));
-    grid.appendChild(card);
-  });
+  function fitCanvas(c) {
+    const r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const ctx = c.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+  function line(ctx, x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+  function arrow(ctx, x1, y1, x2, y2, head) {
+    line(ctx, x1, y1, x2, y2);
+    const a = Math.atan2(y2 - y1, x2 - x1), s = head || 6;
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - s * Math.cos(a - .45), y2 - s * Math.sin(a - .45));
+    ctx.lineTo(x2 - s * Math.cos(a + .45), y2 - s * Math.sin(a + .45));
+    ctx.closePath(); ctx.fill();
+  }
+  function plotFn(ctx, f, x0, x1, X, Y, step) {
+    ctx.beginPath(); let first = true;
+    for (let x = x0; x <= x1 + 1e-9; x += step) { const px = X(x), py = Y(f(x)); if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py); }
+    ctx.stroke();
+  }
 
-  const hero = { canvas: $("hero-canvas"), ctx: null, w: 0, h: 0, t: 0, raf: 0, glyphs: [], last: 0, running: false };
-  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function heroResize() {
-    const c = hero.canvas, r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
-    hero.w = r.width; hero.h = r.height;
-    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-    hero.ctx = c.getContext("2d");
-    hero.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!hero.glyphs.length) {
-      const chars = ["∫", "∑", "π", "∇", "λ", "∞", "∂", "θ"];
-      for (let i = 0; i < 16; i++) {
-        hero.glyphs.push({ ch: chars[i % chars.length], x: Math.random(), y: Math.random(), s: 16 + Math.random() * 22,
-                           vx: (Math.random() - .5) * .006, vy: (Math.random() - .5) * .004, a: .05 + Math.random() * .05 });
+  // =====================================================================
+  // Hero stage: grid + rulers, cursor telemetry, glyphs, 4 crossfading modes
+  // =====================================================================
+  const MODES = ["3D Surface", "Polar θ", "Integral", "Phase Flow"];
+  const hero = { canvas: $("hero-canvas"), t: 0, raf: 0, last: 0, running: false, visible: true, mouse: null, glyphs: [],
+                 mode: 0, from: 0, fade: 1, modeT: 0, pinnedUntil: 0, traj: null };
+  const GLYPHS = ["θ", "∫", "∂/∂x", "∑", "∇", "λ", "eⁱᵖ", "∞", "π"];
+  for (let i = 0; i < 18; i++) {
+    hero.glyphs.push({ ch: GLYPHS[i % GLYPHS.length], x: Math.random(), y: Math.random(), s: 14 + Math.random() * 16,
+                       vx: (Math.random() - .5) * .010, vy: (Math.random() - .5) * .007 });
+  }
+  function damped(x, y) { return [y, -x - .32 * y]; }
+  function buildTrajectories() {
+    const starts = [[2.6, 0], [-2.2, 1.8], [0.4, -2.7]], out = [];
+    starts.forEach(([x, y]) => {
+      const pts = [[x, y]], h = .04;
+      for (let i = 0; i < 520; i++) {
+        const k1 = damped(x, y), k2 = damped(x + h / 2 * k1[0], y + h / 2 * k1[1]);
+        const k3 = damped(x + h / 2 * k2[0], y + h / 2 * k2[1]), k4 = damped(x + h * k3[0], y + h * k3[1]);
+        x += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); y += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+        pts.push([x, y]);
+      }
+      out.push(pts);
+    });
+    return out;
+  }
+  hero.traj = buildTrajectories();
+  function sideCenter(w) { return w > 900 ? w * .78 : w * .5; }
+
+  function drawStage(ctx, w, h) {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = TH.grid;
+    ctx.beginPath();
+    for (let x = 0; x < w; x += 28) { ctx.moveTo(Math.round(x) + .5, 0); ctx.lineTo(Math.round(x) + .5, h); }
+    for (let y = 0; y < h; y += 28) { ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(w, Math.round(y) + .5); }
+    ctx.stroke();
+    // precision ruler ticks along the top, bottom and left edges
+    ctx.strokeStyle = rgba(TH.muted, .45);
+    ctx.beginPath();
+    for (let x = 0; x < w; x += 14) {
+      const len = x % 140 === 0 ? 10 : x % 70 === 0 ? 7 : 4;
+      ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, len); ctx.moveTo(x + .5, h); ctx.lineTo(x + .5, h - len);
+    }
+    for (let y = 0; y < h; y += 14) { const len = y % 140 === 0 ? 10 : y % 70 === 0 ? 7 : 4; ctx.moveTo(0, y + .5); ctx.lineTo(len, y + .5); }
+    ctx.stroke();
+  }
+  function drawSurface(ctx, w, h, t) {
+    const N = 28, R = 9, a = t * .16, ca = Math.cos(a), sa = Math.sin(a);
+    const narrow = w < 700;
+    const k = (narrow ? Math.min(w * .3, h * .2) : Math.min(w * .30, h * .36)) / R, cx = w / 2, cy = h * (narrow ? .7 : .55), kz = h * (narrow ? .12 : .2);
+    const P = (i, j) => {
+      const x = -R + 2 * R * i / N, y = -R + 2 * R * j / N, r = Math.hypot(x, y) * 1.05 + 1e-6;
+      const z = Math.sin(r - t * 1.5) / r * (r < .2 ? 1 : 1);
+      const X = x * ca - y * sa, Y = x * sa + y * ca;
+      return [cx + (X - Y) * k * .866, cy + (X + Y) * k * .5 - z * kz];
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i <= N; i++) {
+        ctx.strokeStyle = i % 4 === 0 ? rgba(TH.accent, .7) : rgba(TH.accent, .26);
+        ctx.lineWidth = i % 4 === 0 ? 1.1 : .8;
+        ctx.beginPath();
+        for (let j = 0; j <= N; j++) { const p = pass ? P(j, i) : P(i, j); if (j) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
+        ctx.stroke();
       }
     }
-    heroDraw();
+    return "z = <b>sin(r)/r</b>&nbsp;&nbsp;φ = " + ((a * 180 / Math.PI) % 360).toFixed(1) + "°";
   }
-  function heroDraw() {
-    const ctx = hero.ctx, w = hero.w, h = hero.h, t = hero.t;
-    if (!ctx) return;
-    ctx.clearRect(0, 0, w, h);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(148,163,184,.18)";
-    const step = 32, ox = (t * 4) % step;
+  function drawPolar(ctx, w, h, t) {
+    const cx = sideCenter(w), cy = h / 2, R = Math.min(h * .38, w * .2);
+    ctx.strokeStyle = rgba(TH.muted, .25); ctx.lineWidth = 1;
+    line(ctx, cx - R * 1.15, cy, cx + R * 1.15, cy); line(ctx, cx, cy - R * 1.15, cx, cy + R * 1.15);
+    [.5, 1].forEach((f) => { ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, TAU); ctx.stroke(); });
+    const th = (t * .55) % TAU;
+    ctx.strokeStyle = rgba(TH.accent, .18); ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let x = -ox; x < w; x += step) { ctx.moveTo(Math.round(x) + .5, 0); ctx.lineTo(Math.round(x) + .5, h); }
-    for (let y = 0; y < h; y += step) { ctx.moveTo(0, y + .5); ctx.lineTo(w, y + .5); }
+    for (let s = 0; s <= 360; s++) { const a = s / 360 * Math.PI, r = Math.cos(3 * a) * R; const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a); if (s) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
     ctx.stroke();
-    ctx.strokeStyle = "rgba(71,85,105,.22)";
-    ctx.beginPath(); ctx.moveTo(0, Math.round(h * .80) + .5); ctx.lineTo(w, Math.round(h * .80) + .5); ctx.stroke();
-    const waves = [
-      { c: "rgba(29,78,216,.28)", amp: .10, k: [1, 1 / 3, 1 / 5], f: 0.012, sp: .45, off: .80 },
-      { c: "rgba(4,120,87,.20)", amp: .07, k: [1, 1 / 2], f: 0.018, sp: -.3, off: .80 },
-      { c: "rgba(15,23,42,.10)", amp: .05, k: [1], f: 0.008, sp: .2, off: .80 }
-    ];
-    waves.forEach((wv) => {
-      ctx.strokeStyle = wv.c; ctx.lineWidth = 1.6; ctx.beginPath();
-      for (let x = 0; x <= w; x += 4) {
-        let y = 0;
-        wv.k.forEach((a, i) => { const n = 2 * i + 1; y += a * Math.sin(n * (x * wv.f + t * wv.sp)); });
-        const py = h * wv.off - y * h * wv.amp;
-        if (x === 0) ctx.moveTo(x, py); else ctx.lineTo(x, py);
-      }
-      ctx.stroke();
-    });
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const glow = ctx.createRadialGradient(w / 2, h * .46, 0, w / 2, h * .46, Math.max(260, Math.min(w, 900) * .5));
-    glow.addColorStop(0, "rgba(255,255,255,.92)"); glow.addColorStop(.6, "rgba(255,255,255,.6)"); glow.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
-    hero.glyphs.forEach((g) => {
-      ctx.fillStyle = "rgba(15,23,42," + g.a + ")";
-      ctx.font = g.s + "px 'JetBrains Mono', monospace";
-      ctx.fillText(g.ch, g.x * w, g.y * h);
-    });
+    ctx.strokeStyle = rgba(TH.accent, .85); ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let a = 0; a <= th; a += .01) { const r = Math.cos(3 * a) * R; const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a); if (a) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+    ctx.stroke();
+    ctx.fillStyle = rgba(TH.copper, .12); ctx.strokeStyle = rgba(TH.copper, .9); ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R * .24, 0, -th, true); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, R * .24, 0, -th, true); ctx.stroke();
+    const r = Math.cos(3 * th) * R, px = cx + r * Math.cos(th), py = cy - r * Math.sin(th);
+    ctx.strokeStyle = rgba(TH.ink, .7); ctx.lineWidth = 1.2; line(ctx, cx, cy, px, py);
+    ctx.fillStyle = TH.copper; ctx.fillRect(px - 3, py - 3, 6, 6);
+    ctx.fillStyle = TH.copper; ctx.font = "italic 18px 'Instrument Serif', Georgia, serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText("θ", cx + R * .3 * Math.cos(th / 2), cy - R * .3 * Math.sin(th / 2));
+    return "r = cos(3θ)&nbsp;&nbsp;θ = <b>" + (th * 180 / Math.PI).toFixed(1) + "°</b>&nbsp;&nbsp;r = " + Math.cos(3 * th).toFixed(3);
   }
+  function drawIntegral(ctx, w, h, t) {
+    const base = h * .78, amp = h * .2;
+    const f = (x) => .55 * Math.sin(x * 1.1 + .4 + t * .18) + .3 * Math.sin(x * 2.3 + 1.7) + .15 * Math.sin(x * 4.1 - t * .25) + .55;
+    const u0 = 0, u1 = 10, X = (u) => w * (u - u0) / (u1 - u0), Y = (v) => base - v * amp, a = 2.2, b = 7.8;
+    ctx.strokeStyle = rgba(TH.muted, .35); ctx.lineWidth = 1; line(ctx, 0, base + .5, w, base + .5);
+    // shaded definite integral + Riemann rectangles
+    ctx.fillStyle = rgba(TH.accent, .08);
+    ctx.beginPath(); ctx.moveTo(X(a), base);
+    for (let u = a; u <= b; u += .02) ctx.lineTo(X(u), Y(f(u)));
+    ctx.lineTo(X(b), base); ctx.closePath(); ctx.fill();
+    const n = 14, dx = (b - a) / n; let sum = 0;
+    ctx.strokeStyle = rgba(TH.accent, .28);
+    for (let i = 0; i < n; i++) { const u = a + (i + .5) * dx, v = f(u); sum += v * dx; ctx.strokeRect(X(a + i * dx) + .5, Y(v) + .5, X(dx) - X(0), base - Y(v)); }
+    ctx.strokeStyle = rgba(TH.accent, .9); ctx.lineWidth = 1.8; plotFn(ctx, f, u0, u1, X, Y, .03);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = rgba(TH.copper, .8); ctx.lineWidth = 1;
+    line(ctx, X(a), base, X(a), Y(f(a)) - 18); line(ctx, X(b), base, X(b), Y(f(b)) - 18); ctx.setLineDash([]);
+    ctx.fillStyle = rgba(TH.copper, .9); ctx.font = "12px 'JetBrains Mono', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("a", X(a), base + 6); ctx.fillText("b", X(b), base + 6);
+    const x0 = a + (b - a) * (.5 + .5 * Math.sin(t * .5)), y0 = f(x0), d = (f(x0 + 1e-3) - f(x0 - 1e-3)) / 2e-3;
+    const L = 1.3, slopePx = d * amp / (w / (u1 - u0));
+    ctx.strokeStyle = TH.copper; ctx.lineWidth = 1.6;
+    line(ctx, X(x0 - L), Y(y0) + slopePx * (X(x0) - X(x0 - L)), X(x0 + L), Y(y0) - slopePx * (X(x0 + L) - X(x0)));
+    ctx.fillStyle = TH.copper; ctx.fillRect(X(x0) - 3, Y(y0) - 3, 6, 6);
+    return "∫ₐᵇ f(x) dx ≈ <b>" + sum.toFixed(3) + "</b>&nbsp;&nbsp;x₀ = " + x0.toFixed(2) + "&nbsp;&nbsp;f′(x₀) = " + d.toFixed(3);
+  }
+  function drawPhase(ctx, w, h, t) {
+    const cx = sideCenter(w), cy = h / 2, S = Math.min(h * .42, w * .21) / 3;
+    ctx.strokeStyle = rgba(TH.muted, .3); ctx.lineWidth = 1;
+    line(ctx, cx - 3.4 * S, cy, cx + 3.4 * S, cy); line(ctx, cx, cy - 3.4 * S, cx, cy + 3.4 * S);
+    ctx.fillStyle = rgba(TH.muted, .45); ctx.strokeStyle = rgba(TH.muted, .45);
+    for (let gx = -3; gx <= 3; gx += .5) for (let gy = -3; gy <= 3; gy += .5) {
+      const [u, v] = damped(gx, gy), m = Math.hypot(u, v) || 1, l = S * .34;
+      const x1 = cx + gx * S, y1 = cy - gy * S;
+      arrow(ctx, x1 - u / m * l / 2, y1 + v / m * l / 2, x1 + u / m * l / 2, y1 - v / m * l / 2, 3.2);
+    }
+    const k = Math.floor(((t * 55) % 640));
+    hero.traj.forEach((pts, i) => {
+      const upto = Math.min(pts.length - 1, k);
+      ctx.strokeStyle = i === 0 ? rgba(TH.accent, .9) : rgba(TH.accent, .45); ctx.lineWidth = i === 0 ? 1.8 : 1.2;
+      ctx.beginPath();
+      for (let j = 0; j <= upto; j++) { const x = cx + pts[j][0] * S, y = cy - pts[j][1] * S; if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke();
+      const p = pts[upto]; ctx.fillStyle = TH.copper; ctx.fillRect(cx + p[0] * S - 3, cy - p[1] * S - 3, 6, 6);
+    });
+    const p = hero.traj[0][Math.min(hero.traj[0].length - 1, k)];
+    return "x′ = y,&nbsp; y′ = −x − 0.32y&nbsp;&nbsp;(x, y) = (<b>" + p[0].toFixed(2) + "</b>, <b>" + p[1].toFixed(2) + "</b>)";
+  }
+  const MODE_DRAW = [drawSurface, drawPolar, drawIntegral, drawPhase];
+
+  function heroDraw() {
+    if (!TH) readTheme();
+    const { ctx, w, h } = fitCanvas(hero.canvas);
+    ctx.clearRect(0, 0, w, h);
+    drawStage(ctx, w, h);
+    let readout = "";
+    if (hero.fade < 1) { ctx.globalAlpha = 1 - hero.fade; MODE_DRAW[hero.from](ctx, w, h, hero.t); }
+    ctx.globalAlpha = hero.fade; readout = MODE_DRAW[hero.mode](ctx, w, h, hero.t); ctx.globalAlpha = 1;
+    // drifting glyphs, highlighted near the cursor
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    hero.glyphs.forEach((g) => {
+      const gx = g.x * w, gy = g.y * h;
+      let near = 0;
+      if (hero.mouse) { const d = Math.hypot(gx - hero.mouse.x, gy - hero.mouse.y); near = Math.max(0, 1 - d / 150); }
+      ctx.fillStyle = near > 0 ? rgba(TH.accent, .14 + .6 * near) : rgba(TH.ink, .11);
+      ctx.font = (g.s * (1 + .15 * near)) + "px 'JetBrains Mono', monospace";
+      ctx.fillText(g.ch, gx, gy);
+    });
+    if (hero.mouse) {
+      ctx.strokeStyle = rgba(TH.accent, .35); ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+      line(ctx, hero.mouse.x + .5, 0, hero.mouse.x + .5, h); line(ctx, 0, hero.mouse.y + .5, w, hero.mouse.y + .5); ctx.setLineDash([]);
+      ctx.strokeStyle = TH.accent; ctx.strokeRect(hero.mouse.x - 4.5, hero.mouse.y - 4.5, 9, 9);
+    }
+    $("hero-readout").innerHTML = "<b>" + String(hero.mode + 1).padStart(2, "0") + "</b> // " + MODES[hero.mode] + "&nbsp;&nbsp;·&nbsp;&nbsp;" + readout;
+  }
+  function setMode(m, user) {
+    if (m === hero.mode) return;
+    hero.from = hero.mode; hero.mode = m; hero.fade = reduceMotion ? 1 : 0; hero.modeT = 0;
+    if (user) hero.pinnedUntil = performance.now() + 6000;
+    document.querySelectorAll("#hero-modes button").forEach((b) => {
+      const on = +b.dataset.mode === m; b.classList.toggle("active", on); b.setAttribute("aria-selected", String(on));
+      if (on) { b.classList.remove("active"); void b.offsetWidth; b.classList.add("active"); } // restart the 6 s progress bar
+    });
+    if (!hero.running) heroDraw();
+  }
+  document.querySelectorAll("#hero-modes button").forEach((b) => b.addEventListener("click", () => setMode(+b.dataset.mode, true)));
   function heroTick(now) {
     if (!hero.running) return;
     hero.raf = requestAnimationFrame(heroTick);
-    if (now - hero.last < 33) return;
     const dt = hero.last ? Math.min((now - hero.last) / 1000, .1) : 0;
     hero.last = now;
-    hero.t += dt;
+    hero.t += dt; hero.modeT += dt;
+    if (hero.fade < 1) hero.fade = Math.min(1, hero.fade + dt / .7);
+    if (hero.modeT >= 6 && now > hero.pinnedUntil) setMode((hero.mode + 1) % 4, false);
     hero.glyphs.forEach((g) => {
       g.x += g.vx * dt; g.y += g.vy * dt;
       if (g.x < -.05) g.x = 1.05; if (g.x > 1.05) g.x = -.05;
@@ -537,26 +931,218 @@
     });
     heroDraw();
   }
+  function heroShouldRun() { return !reduceMotion && !document.hidden && hero.visible && !$("view-home").hidden; }
   function heroStart() {
-    heroResize();
-    if (reduceMotion || hero.running) return;
+    heroDraw();
+    $("hero-modes").classList.toggle("paused", reduceMotion);
+    if (!heroShouldRun() || hero.running) return;
     hero.running = true; hero.last = 0;
     hero.raf = requestAnimationFrame(heroTick);
   }
   function heroStop() { hero.running = false; cancelAnimationFrame(hero.raf); }
-  window.addEventListener("resize", () => { if (!$("view-home").hidden) heroResize(); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) heroStop(); else if (!$("view-home").hidden) heroStart(); });
+  function heroSync() { if (heroShouldRun()) heroStart(); else heroStop(); }
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver((es) => { hero.visible = es[0].isIntersecting; heroSync(); }).observe($("hero"));
+  }
+  document.addEventListener("visibilitychange", heroSync);
+  window.addEventListener("resize", () => { if (!$("view-home").hidden) { heroDraw(); previews.forEach((p) => p.draw()); } });
+  $("hero").addEventListener("pointermove", (e) => {
+    const r = hero.canvas.getBoundingClientRect();
+    hero.mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
+    const mx = (hero.mouse.x - r.width / 2) / 48, my = (r.height / 2 - hero.mouse.y) / 48;
+    const f = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(3);
+    $("hero-telemetry").innerHTML = "x = <b>" + f(mx) + "</b>&nbsp;&nbsp;y = <b>" + f(my) + "</b>";
+    if (!hero.running) heroDraw();
+  });
+  $("hero").addEventListener("pointerleave", () => { hero.mouse = null; if (!hero.running) heroDraw(); });
+  $("hero-modes").querySelector('[data-mode="0"]').classList.add("active");
 
-  fetch("/health").then((r) => r.ok ? r.json() : Promise.reject()).catch(() => $("engine-status").classList.add("down"));
+  // =====================================================================
+  // Module grid with hover-animated previews (static at rest)
+  // =====================================================================
+  const PREVIEW = {
+    calculus(ctx, w, h, t) {
+      const f = (x) => .32 * Math.sin(x * 1.3 + .6) + .18 * Math.sin(x * 2.7) + .5, X = (u) => w * u / 6, Y = (v) => h * .9 - v * h * .8;
+      ctx.fillStyle = rgba(TH.accent, .09); ctx.beginPath(); ctx.moveTo(X(1.6), h * .9);
+      for (let u = 1.6; u <= 4.2; u += .03) ctx.lineTo(X(u), Y(f(u))); ctx.lineTo(X(4.2), h * .9); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = rgba(TH.muted, .4); ctx.lineWidth = 1; line(ctx, 0, h * .9 + .5, w, h * .9 + .5);
+      ctx.strokeStyle = TH.accent; ctx.lineWidth = 1.6; plotFn(ctx, f, 0, 6, X, Y, .03);
+      const x0 = 3 + 2.2 * Math.sin(t * 1.1), d = (f(x0 + 1e-3) - f(x0 - 1e-3)) / 2e-3, s = d * h * .8 / (w / 6), L = w * .16;
+      ctx.strokeStyle = TH.copper; ctx.lineWidth = 1.5; line(ctx, X(x0) - L, Y(f(x0)) + s * L, X(x0) + L, Y(f(x0)) - s * L);
+      ctx.fillStyle = TH.copper; ctx.fillRect(X(x0) - 3, Y(f(x0)) - 3, 6, 6);
+    },
+    trigonometry(ctx, w, h, t) {
+      const r = h * .36, cx = r + 18, cy = h / 2, th = t * 1.3, x0 = cx + r + 22;
+      ctx.strokeStyle = rgba(TH.muted, .35); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke(); line(ctx, cx - r - 6, cy, w - 6, cy); line(ctx, cx, cy - r - 6, cx, cy + r + 6);
+      const px = cx + r * Math.cos(th), py = cy - r * Math.sin(th);
+      ctx.fillStyle = rgba(TH.copper, .12); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r * .3, 0, -(th % TAU), true); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = TH.accent; ctx.lineWidth = 1.5; line(ctx, cx, cy, px, py);
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = rgba(TH.copper, .8); ctx.lineWidth = 1; line(ctx, px, py, x0, py); ctx.setLineDash([]);
+      ctx.strokeStyle = TH.accent; ctx.lineWidth = 1.6; ctx.beginPath();
+      for (let x = x0; x <= w - 6; x += 2) { const y = cy - r * Math.sin(th - (x - x0) / (r * .9)); if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
+      ctx.fillStyle = TH.copper; ctx.fillRect(px - 3, py - 3, 6, 6); ctx.fillRect(x0 - 3, py - 3, 6, 6);
+      ctx.fillStyle = TH.copper; ctx.font = "italic 15px 'Instrument Serif', Georgia, serif"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      ctx.fillText("θ", cx + r * .36, cy - 8);
+    },
+    linear_algebra(ctx, w, h, t) {
+      const s = .65 * Math.sin(t * .9), q = .2 * Math.sin(t * .6), u = 22, cx = w / 2, cy = h / 2;
+      const T = (x, y) => [cx + (x + s * y) * u, cy - (q * x + y) * u];
+      ctx.strokeStyle = rgba(TH.muted, .28); ctx.lineWidth = 1;
+      for (let i = -10; i <= 10; i++) { let a = T(i, -6), b = T(i, 6); line(ctx, a[0], a[1], b[0], b[1]); a = T(-12, i); b = T(12, i); line(ctx, a[0], a[1], b[0], b[1]); }
+      const o = T(0, 0), e1 = T(1.6, 0), e2 = T(0, 1.6);
+      ctx.lineWidth = 2; ctx.strokeStyle = TH.accent; ctx.fillStyle = TH.accent; arrow(ctx, o[0], o[1], e1[0], e1[1], 7);
+      ctx.strokeStyle = TH.copper; ctx.fillStyle = TH.copper; arrow(ctx, o[0], o[1], e2[0], e2[1], 7);
+      ctx.font = "13px 'JetBrains Mono', monospace"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      ctx.fillStyle = TH.accent; ctx.fillText("î", e1[0] + 6, e1[1] + 2); ctx.fillStyle = TH.copper; ctx.fillText("ĵ", e2[0] + 6, e2[1] - 2);
+    },
+    graphs(ctx, w, h, t) {
+      const X = (x) => w / 2 + x * w / 5.4, Y = (y) => h / 2 - y * h / 6.2, f = (x) => x * x * x - 3 * x;
+      ctx.strokeStyle = rgba(TH.muted, .35); ctx.lineWidth = 1; line(ctx, 0, Y(0), w, Y(0)); line(ctx, X(0), 0, X(0), h);
+      ctx.strokeStyle = TH.accent; ctx.lineWidth = 1.6; plotFn(ctx, f, -2.25, 2.25, X, Y, .02);
+      const tx = 2.1 * Math.sin(t * .8);
+      [[-1, 2], [1, -2]].forEach(([mx, my]) => {
+        const lit = Math.abs(tx - mx) < .35;
+        ctx.setLineDash([3, 3]); ctx.strokeStyle = lit ? TH.copper : rgba(TH.muted, .35); ctx.lineWidth = 1;
+        line(ctx, X(mx), 0, X(mx), h); line(ctx, 0, Y(my), w, Y(my)); ctx.setLineDash([]);
+        ctx.strokeStyle = TH.copper; ctx.fillStyle = lit ? TH.copper : TH.surface; ctx.lineWidth = 1.5;
+        ctx.fillRect(X(mx) - 4, Y(my) - 4, 8, 8); ctx.strokeRect(X(mx) - 4, Y(my) - 4, 8, 8);
+      });
+      ctx.fillStyle = TH.accent; ctx.fillRect(X(tx) - 3, Y(f(tx)) - 3, 6, 6);
+    },
+    algebra(ctx, w, h, t) {
+      const X = (x) => w * (x + 2.6) / 5.6, Y = (y) => h * .5 - y * h / 7.5;
+      ctx.strokeStyle = rgba(TH.muted, .35); ctx.lineWidth = 1; line(ctx, 0, Y(0), w, Y(0)); line(ctx, X(0), 0, X(0), h);
+      ctx.strokeStyle = TH.accent; ctx.lineWidth = 1.6; plotFn(ctx, (x) => x * x - 2, -2.6, 3, X, Y, .02);
+      ctx.strokeStyle = TH.copper; plotFn(ctx, (x) => x, -2.6, 3, X, Y, .05);
+      const pulse = 5 + 3 * (.5 + .5 * Math.sin(t * 3));
+      [[-1, -1], [2, 2]].forEach(([a, b]) => {
+        ctx.strokeStyle = rgba(TH.accent, .6); ctx.lineWidth = 1; ctx.strokeRect(X(a) - pulse, Y(b) - pulse, pulse * 2, pulse * 2);
+        ctx.fillStyle = TH.ink; ctx.fillRect(X(a) - 3, Y(b) - 3, 6, 6);
+      });
+      ctx.fillStyle = TH.muted; ctx.font = "11px 'JetBrains Mono', monospace"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText("x = −1", X(-1) + 8, Y(-1) - 4); ctx.fillText("x = 2", X(2) - 50, Y(2) - 4);
+    },
+    differential_equations(ctx, w, h, t) {
+      const cx = w / 2, cy = h / 2, S = h / 6.4;
+      ctx.strokeStyle = rgba(TH.muted, .4); ctx.lineWidth = 1;
+      const gxMax = Math.floor((w / 2) / S / .6) * .6;
+      for (let gx = -gxMax; gx <= gxMax + 1e-9; gx += .6) for (let gy = -2.7; gy <= 2.7; gy += .6) {
+        const [u, v] = damped(gx, gy), m = Math.hypot(u, v) || 1, l = S * .22;
+        const x1 = cx + gx * S, y1 = cy - gy * S; line(ctx, x1 - u / m * l, y1 + v / m * l, x1 + u / m * l, y1 - v / m * l);
+      }
+      const pts = hero.traj[0], k = Math.min(pts.length - 1, Math.floor((t * 90) % 600));
+      ctx.strokeStyle = TH.accent; ctx.lineWidth = 1.7; ctx.beginPath();
+      for (let j = 0; j <= k; j++) { const x = cx + pts[j][0] * S, y = cy - pts[j][1] * S; if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke(); ctx.fillStyle = TH.copper; ctx.fillRect(cx + pts[k][0] * S - 3, cy - pts[k][1] * S - 3, 6, 6);
+    }
+  };
+  const REST_T = { calculus: .4, trigonometry: .8, linear_algebra: .9, graphs: .3, algebra: .2, differential_equations: 5.2 };
+  const previews = [];
+  const grid = $("subject-grid");
+  SUBJECTS.forEach((s) => {
+    const card = el("button", "card");
+    card.type = "button";
+    card.dataset.subject = s.id;
+    const top = el("div", "card-top"); top.append(el("span", "", s.n + " //"), el("span", "arrow", "↗"));
+    const cv = el("canvas", "pv"); cv.setAttribute("aria-hidden", "true");
+    card.append(top, cv, el("h3", "", s.name), el("p", "", s.desc), el("span", "go", "Open workspace →"));
+    card.addEventListener("click", () => openSubject(s.id));
+    const pv = { t: REST_T[s.id], raf: 0, last: 0, on: false,
+      draw() { if (!TH) readTheme(); const { ctx, w, h } = fitCanvas(cv); ctx.clearRect(0, 0, w, h); PREVIEW[s.id](ctx, w, h, this.t); },
+      tick(now) { if (!pv.on) return; pv.raf = requestAnimationFrame(pv.tick); pv.t += pv.last ? Math.min((now - pv.last) / 1000, .1) : 0; pv.last = now; pv.draw(); }
+    };
+    pv.tick = pv.tick.bind(pv);
+    card.addEventListener("pointerenter", (e) => { if (reduceMotion || e.pointerType === "touch" || pv.on) return; pv.on = true; pv.last = 0; pv.raf = requestAnimationFrame(pv.tick); });
+    card.addEventListener("pointerleave", () => { pv.on = false; cancelAnimationFrame(pv.raf); pv.t = REST_T[s.id]; pv.draw(); });
+    previews.push(pv);
+    grid.appendChild(card);
+  });
+
+  // Silent pre-warm: wake the (free-plan) server while the visitor reads the home page.
+  fetch("/health").then((r) => r.ok ? r.json() : Promise.reject()).then((d) => {
+    $("engine-text").textContent = "ENGINE · ONLINE · v" + (d.version || "");
+  }).catch(() => { $("engine-status").classList.add("down"); $("engine-text").textContent = "ENGINE · OFFLINE"; });
+
+  // =====================================================================
+  // Rotating θ loader (Spin / Orbit), shared by solving and scanning
+  // =====================================================================
+  const STAGES = {
+    solve: ["01 Parsing & Intent Analysis", "02 Computing via SymPy & SciPy", "03 Independent PEV Verification"],
+    scan: ["01 Optimizing Image", "02 Gemini Vision Extraction", "03 Formatting LaTeX"]
+  };
+  const loaders = new Set();
+  let loaderRaf = 0;
+  function loaderStyle() { return store.get("mathematica_loader_style") === "orbit" ? "orbit" : "spin"; }
+  function arcPath(r, deg) {
+    const a = Math.min(deg, 359.9) * Math.PI / 180, x = 32 + r * Math.sin(a), y = 32 - r * Math.cos(a);
+    return "M 32 " + (32 - r) + " A " + r + " " + r + " 0 " + (deg > 180 ? 1 : 0) + " 1 " + x.toFixed(2) + " " + y.toFixed(2);
+  }
+  function makeLoader(kind, title, compact) {
+    const root = el("div", "loading theta-loader" + (compact ? " compact" : ""));
+    root.dataset.style = loaderStyle();
+    root.setAttribute("role", "status");
+    const dial = el("div", "tl-dial"), svg = svgEl("svg", { viewBox: "0 0 64 64", "aria-hidden": "true" });
+    const ticks = svgEl("g", { class: "ticks" });
+    for (let i = 0; i < 36; i++) {
+      const a = i * 10 * Math.PI / 180, major = i % 9 === 0, r1 = major ? 23 : 25.5, r2 = 28;
+      ticks.appendChild(svgEl("line", { x1: 32 + r1 * Math.sin(a), y1: 32 - r1 * Math.cos(a), x2: 32 + r2 * Math.sin(a), y2: 32 - r2 * Math.cos(a), class: major ? "major" : "" }));
+    }
+    const wedge = svgEl("path", { class: "wedge" }), arc = svgEl("path", { class: "arc" }), dot = svgEl("rect", { class: "dot", width: 4, height: 4 });
+    const glyph = svgEl("text", { class: "glyph", x: 32, y: 33, "text-anchor": "middle", "dominant-baseline": "central" }); glyph.textContent = "θ";
+    svg.append(svgEl("rect", { x: .5, y: .5, width: 63, height: 63, fill: "none", stroke: "none" }), svgEl("circle", { class: "ring", cx: 32, cy: 32, r: 19 }), ticks, wedge, arc, glyph, dot);
+    dial.appendChild(svg);
+    const body = el("div", "tl-body"), head = el("div", "tl-head");
+    const deg = el("span", "tl-deg", "θ = 000°"), tog = el("span", "tl-toggle");
+    ["Spin", "Orbit"].forEach((name) => {
+      const b = el("button", "", name); b.type = "button"; b.dataset.style = name.toLowerCase();
+      b.setAttribute("aria-pressed", String(root.dataset.style === b.dataset.style));
+      b.addEventListener("click", (e) => { e.stopPropagation(); store.set("mathematica_loader_style", b.dataset.style); loaders.forEach((L) => applyStyle(L)); });
+      tog.appendChild(b);
+    });
+    const titleNode = el("span", "tl-title", title);
+    head.append(titleNode, deg, tog);
+    const ol = el("ol", "tl-stages");
+    STAGES[kind].forEach((s) => ol.appendChild(el("li", "", s)));
+    body.append(head, ol); root.append(dial, body);
+    const L = { root, arc, wedge, dot, glyph, deg, tog, stages: [...ol.children], titleNode, t0: performance.now(), timers: [] };
+    applyStyle(L);
+    setStage(L, 0);
+    return L;
+  }
+  function applyStyle(L) {
+    L.root.dataset.style = loaderStyle();
+    L.tog.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.style === L.root.dataset.style)));
+    renderLoader(L, performance.now());
+  }
+  function setStage(L, i) { L.stages.forEach((li, j) => { li.classList.toggle("done", j < i); li.classList.toggle("active", j === i); }); L.stage = i; }
+  function renderLoader(L, now) {
+    const a = reduceMotion ? 120 : ((now - L.t0) / 1000 * 140) % 360;
+    L.deg.textContent = "θ = " + String(Math.floor(a)).padStart(3, "0") + "°";
+    L.arc.setAttribute("d", arcPath(19, Math.max(a, 1)));
+    const orbit = L.root.dataset.style === "orbit";
+    L.wedge.setAttribute("d", orbit ? arcPath(13, Math.max(a, 1)) + " L 32 32 Z" : "");
+    const rad = a * Math.PI / 180, r = orbit ? 24 : 19;
+    L.dot.setAttribute("x", (32 + r * Math.sin(rad) - 2).toFixed(2)); L.dot.setAttribute("y", (32 - r * Math.cos(rad) - 2).toFixed(2));
+    L.glyph.setAttribute("transform", orbit ? "" : "rotate(" + a.toFixed(1) + " 32 32)");
+  }
+  function loaderLoop(now) {
+    loaders.forEach((L) => { if (!L.root.isConnected && !L.keep) { loaders.delete(L); return; } renderLoader(L, now); });
+    loaderRaf = loaders.size && !reduceMotion ? requestAnimationFrame(loaderLoop) : 0;
+  }
+  function startLoader(L) { loaders.add(L); if (!loaderRaf && !reduceMotion) loaderRaf = requestAnimationFrame(loaderLoop); }
+  function stopLoader(L) { if (!L) return; L.timers.forEach(clearTimeout); loaders.delete(L); L.keep = false; }
 
   // =====================================================================
   // Routing between the two pages
   // =====================================================================
-  const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false, serverVision: "none" };
+  const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false, serverVision: "none", inspected: null };
   fetch("/api/ocr/status").then((r) => r.json()).then((d) => {
     state.serverVision = d && d.vision_enabled ? d.provider : "none";
     const n = document.getElementById("key-server");
     if (n && state.serverVision !== "none") { n.hidden = false; n.textContent = "This server already has a " + (state.serverVision === "gemini" ? "Gemini" : "Claude") + " Vision key, so images are scanned exactly even without your own key."; }
+    updateKeyDot();
   }).catch(() => {});
 
   function route() {
@@ -571,6 +1157,7 @@
     document.title = "MATHEMATICA AI";
     closeKeyPop();
     heroStart();
+    previews.forEach((p) => p.draw());
   }
   function openSubject(id) { location.hash = "#/" + id; }
   document.querySelectorAll("[data-home]").forEach((b) => b.addEventListener("click", () => { location.hash = "#/"; }));
@@ -581,11 +1168,12 @@
   // =====================================================================
   const tabs = $("subject-tabs"), select = $("subject-select");
   SUBJECTS.forEach((s) => {
-    const t = el("button", "tab", s.name);
-    t.type = "button"; t.dataset.subject = s.id;
+    const t = el("button", "tab");
+    t.append(el("span", "full", s.name), el("span", "short", s.tab));
+    t.type = "button"; t.dataset.subject = s.id; t.title = s.name;
     t.addEventListener("click", () => openSubject(s.id));
     tabs.appendChild(t);
-    const o = el("option", "", s.name); o.value = s.id; select.appendChild(o);
+    const o = el("option", "", s.n + " · " + s.name); o.value = s.id; select.appendChild(o);
   });
   select.addEventListener("change", () => openSubject(select.value));
   SYMBOLS.forEach(([label, text, back, title]) => {
@@ -605,7 +1193,7 @@
     const changed = state.subject !== id;
     state.subject = id;
     document.title = s.name + " · MATHEMATICA AI";
-    $("subject-badge-icon").innerHTML = ICONS[id];
+    $("subject-num").textContent = s.n + " //";
     $("subject-badge-label").textContent = s.name;
     tabs.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.subject === id));
     select.value = id;
@@ -621,14 +1209,21 @@
     inner.innerHTML = "";
     inner.appendChild(welcomeCard(byId[state.subject]));
     chat().forEach((m) => inner.appendChild(m.node));
+    const last = chat().filter((m) => m.data).pop() || null;
+    renderInspector(last);
     chat().forEach((m) => { if (m.afterMount) m.afterMount(); });
+    updateMeta();
     scrollToEnd();
+  }
+  function updateMeta() {
+    const n = chat().filter((m) => m.data).length;
+    $("work-meta").textContent = n ? n + " result" + (n === 1 ? "" : "s") + " · derivation & chat" : "Derivation & chat";
   }
 
   function welcomeCard(s) {
     const box = el("div", "welcome");
-    box.append(el("h2", "", s.name + " workspace"),
-               el("p", "", "Type a problem in plain words or math notation, paste a screenshot (Ctrl + V), upload an image or scan with your camera. Every answer is computed symbolically and checked."));
+    box.append(el("div", "kicker", s.n + " // " + s.desc), el("h2", "", s.name + " workspace"),
+               el("p", "", "Type a problem in plain words or math notation, paste a screenshot (Ctrl + V), upload an image or scan with your camera. Every answer is computed symbolically and independently checked."));
     const list = el("div", "examples");
     s.examples.forEach(([q, kind]) => {
       const b = el("button", "example");
@@ -688,20 +1283,27 @@
     }
     userNode.appendChild(el("div", "txt", text));
     const replyNode = el("div", "reply");
-    const loading = el("div", "loading");
-    loading.append(el("span", "bar"), el("span", "", "Solving symbolically…"));
-    replyNode.appendChild(loading);
+    const L = makeLoader("solve", "Solving symbolically");
+    L.timers.push(setTimeout(() => setStage(L, 1), 380), setTimeout(() => setStage(L, 2), 1300));
+    replyNode.appendChild(L.root);
+    startLoader(L);
     const entryUser = { node: userNode }, entryReply = { node: replyNode };
     chat().push(entryUser, entryReply);
     $("stream-inner").append(userNode, replyNode);
     scrollToEnd();
     if (preset === undefined) { input.value = ""; autoGrow(); }
     clearImage();
+    const t0 = performance.now();
     const data = await api("/api/chat", { message: text, subject: subject });
+    data._ms = performance.now() - t0;
+    data._query = text;
+    stopLoader(L);
     replyNode.innerHTML = "";
     renderReply(replyNode, data, entryReply);
     if (state.subject === subject) {
+      renderInspector(entryReply);
       if (entryReply.afterMount) entryReply.afterMount();
+      updateMeta();
       const stream = $("stream");
       stream.scrollTop = Math.max(0, userNode.offsetTop - stream.offsetTop - 12);
     }
@@ -720,11 +1322,18 @@
     });
     return t;
   }
+  function kindText(d) { return String(d.kind_label || d.kind || "Result").replace(/_/g, " "); }
+  function secs(ms) { return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + "s"; }
 
   function renderReply(node, d, entry) {
+    entry.data = d;
     const head = el("div", "reply-head");
-    const who = el("span", "who"); who.append(el("span", "mark", "∑"), el("span", "", "MATHEMATICA AI"));
-    head.append(who, el("span", "tag", d.ok ? (d.kind_label || "Result") : "Could not solve"));
+    const who = el("span", "who"); who.innerHTML = "MATHEMATICA <em>AI</em>";
+    const right = el("span", "right");
+    const insp = el("button", "inspect-btn", "Inspect ↗"); insp.type = "button"; insp.title = "Show this result in the inspector";
+    insp.addEventListener("click", () => { renderInspector(entry); if (entry.afterMount) entry.afterMount(); });
+    right.append(el("span", "tag", d.ok ? kindText(d) : "Could not solve"), insp);
+    head.append(who, right);
     node.appendChild(head);
     if (!d.ok) {
       const sec = el("div", "sec"), box = el("div", "err-box");
@@ -742,13 +1351,15 @@
     if (d.interpretation) s1.appendChild(el("div", "interp-text", d.interpretation));
     s1.appendChild(mathNode(d.interpreted_latex));
     node.appendChild(s1);
-    // 2. Verified answer
+    // 2. Verified answer with monospace metadata strip
     const ver = d.verification || { verified: false, details: "No independent check is available for this answer." };
     const s2 = el("div", "sec"), ans = el("div", ver.verified ? "answer" : "answer unverified");
-    const lab = el("div", "sec-label vbadge");
+    const strip = el("div", "meta-strip");
+    const lab = el("span", "vbadge");
     lab.setAttribute("data-verified", ver.verified ? "true" : "false");
-    lab.appendChild(document.createTextNode(ver.verified ? "✓ Independently verified" : "⚠ Unverified / numerical fallback"));
-    ans.append(lab, mathNode(d.answer_latex));
+    lab.textContent = ver.verified ? "✓ Independently verified" : "⚠ Unverified / numerical fallback";
+    strip.append(lab, el("span", "m", "SymPy + " + (ver.method || "PEV")), el("span", "m", secs(d._ms || 0)));
+    ans.append(strip, mathNode(d.answer_latex));
     if (d.general_latex) { const g = el("div", "general"); g.append(document.createTextNode("General solution: ")); g.appendChild(mathNode(d.general_latex, false)); ans.appendChild(g); }
     if (d.numeric_value) ans.appendChild(el("div", "numeric", "≈ " + d.numeric_value));
     const proof = el("div", "proof");
@@ -760,7 +1371,7 @@
     const addSteps = () => { if (d.steps && d.steps.length) {
       const s3 = el("div", "sec"), det = el("details", "steps");
       det.open = true;
-      const sum = el("summary"); sum.append(el("span", "", "Step-by-step derivation · " + d.steps.length + " steps"), el("span", "chev"));
+      const sum = el("summary"); sum.append(el("span", "", "Step-by-step derivation · " + String(d.steps.length).padStart(2, "0") + " steps"), el("span", "chev"));
       const ol = el("ol", "step-list");
       d.steps.forEach((st, i) => {
         const li = el("li", i === d.steps.length - 1 ? "final" : "");
@@ -770,23 +1381,32 @@
         body.appendChild(title);
         if (st.explanation) body.appendChild(el("div", "step-text", st.explanation));
         if (st.latex) body.appendChild(mathNode(st.latex));
-        li.append(el("span", "step-n", String(i + 1)), body);
+        li.append(el("span", "step-n", String(i + 1).padStart(2, "0")), body);
         ol.appendChild(li);
       });
       det.append(sum, ol); s3.appendChild(det); node.appendChild(s3);
     } };
-    // 4. Graph (shown before the steps when the plot is the answer)
+    // 4. Graph: lives in the inspector on wide screens, inline in the card on narrow ones
     const addGraph = () => { if (d.plot_data && d.plot_data.traces && d.plot_data.traces.length) {
-      const s4 = el("div", "sec");
-      s4.appendChild(el("div", "sec-label", "Interactive graph"));
+      const slot = el("div", "sec graph-slot");
+      const btn = el("button", "graph-slot-btn"); btn.type = "button";
+      btn.append(el("span", "", "◫ Interactive graph"), el("span", "", "Show in inspector →"));
+      btn.addEventListener("click", () => { renderInspector(entry); if (entry.afterMount) entry.afterMount(); });
+      const gs = el("div", "graph-sec");
+      gs.appendChild(el("div", "sec-label", "Interactive graph"));
       const div = el("div", "plot"), leg = el("div", "plot-legend");
-      s4.append(div, leg, el("div", "plot-hint", "Drag to pan · scroll to zoom · double-click to reset"));
-      node.appendChild(s4);
-      entry.plotDiv = div;
-      entry.afterMount = () => drawPlot(div, leg, d.plot_data);
+      gs.append(div, leg, el("div", "plot-hint", "Drag to pan · scroll to zoom · double-click to reset"));
+      slot.append(btn, gs);
+      node.appendChild(slot);
+      Object.assign(entry, { plotDiv: div, graphSec: gs, slot, slotBtn: btn, legend: leg });
+      entry.afterMount = () => {
+        placeGraphs();
+        if (!entry.plotted) { entry.plotted = true; drawPlot(div, leg, d.plot_data); }
+        else if (window.Plotly && div.data) Plotly.Plots.resize(div);
+      };
     } };
     if (d.kind === "graph") { addGraph(); addSteps(); } else { addSteps(); addGraph(); }
-    // 5. Alternate forms & properties
+    // 5. Alternate forms & properties (collapsible drawer)
     const forms = d.alternate_forms || [], props = d.properties || [];
     if (forms.length || props.length) {
       const s5 = el("div", "sec"), det = el("details", "more");
@@ -798,38 +1418,157 @@
     }
   }
 
-  // ---------- Plotly graphs inside messages ----------
+  // ---------- inspector (right column) ----------
+  function placeGraphs() {
+    const wide = wideMQ.matches, host = document.getElementById("insp-graph");
+    Object.values(state.chats).flat().forEach((e) => {
+      if (!e.graphSec) return;
+      const active = wide && e === state.inspected && host;
+      if (active) { if (e.graphSec.parentNode !== host) host.appendChild(e.graphSec); }
+      else if (e.graphSec.parentNode !== e.slot) e.slot.appendChild(e.graphSec);
+      e.graphSec.hidden = wide && !active;
+      e.slot.hidden = !!active;
+      e.slotBtn.hidden = !(wide && !active);
+      e.slotBtn.querySelector("span:last-child").textContent = "Show in inspector →";
+      if (e.plotted && window.Plotly && e.plotDiv.data && !e.graphSec.hidden) Plotly.Plots.resize(e.plotDiv);
+    });
+    document.querySelectorAll(".reply.inspected").forEach((n) => n.classList.remove("inspected"));
+    if (state.inspected && wide) state.inspected.node.classList.add("inspected");
+  }
+  wideMQ.addEventListener("change", placeGraphs);
+
+  function panel(title, right) {
+    const p = el("div", "panel"), h = el("div", "panel-h"), b = el("div", "panel-b");
+    h.append(el("span", "", title)); if (right) h.append(el("span", "", right));
+    p.append(h, b); return [p, b];
+  }
+  function kvm(rows) {
+    const dl = el("dl", "kvm");
+    rows.forEach(([k, v, mono]) => { if (v === undefined || v === null || v === "") return; dl.append(el("dt", "", k), el("dd", mono ? "mono" : "", String(v))); });
+    return dl;
+  }
+  function drawInspAxes() {
+    const c = document.getElementById("insp-axes"); if (!c) return;
+    const { ctx, w, h } = fitCanvas(c); ctx.clearRect(0, 0, w, h);
+    const s = byId[state.subject]; const f = PREVIEW[s ? s.id : "graphs"]; f(ctx, w, h, REST_T[s ? s.id : "graphs"]);
+  }
+  function renderInspector(entry) {
+    state.inspected = entry && entry.data ? entry : null;
+    const body = $("insp-body");
+    body.innerHTML = "";
+    const s = byId[state.subject];
+    const e = state.inspected;
+    if (!e) {
+      $("insp-coords").textContent = "MODULE " + s.n + " · READY";
+      const [p1, b1] = panel("Module " + s.n + " // " + s.name);
+      const cv = el("canvas", "insp-axes"); cv.id = "insp-axes"; b1.append(cv, el("p", "", s.desc));
+      const [p2, b2] = panel("How answers are checked");
+      const ul = el("ul", "tip-list");
+      [["Exact first", "SymPy computes a symbolic answer with truthful steps."],
+       ["Independent re-check", "verifier.py re-checks it a different way: PEV random points on both signs of x, SciPy/mpmath quadrature, NumPy linear algebra or substitution."],
+       ["Honest badges", "Only answers that pass get the green ✓ badge; anything else is marked ⚠ unverified."]].forEach(([k, v]) => {
+        const li = el("li"); li.append(el("b", "", k + ". "), document.createTextNode(v)); ul.appendChild(li);
+      });
+      b2.appendChild(ul);
+      const [p3, b3] = panel("Quick tips");
+      const t = el("ul", "tip-list");
+      [s.tips, "Graphs from any answer open here, styled to your studio palette.", "Ctrl + V pastes a screenshot; drop an image anywhere to scan it."].forEach((x) => t.appendChild(el("li", "", x)));
+      b3.appendChild(t);
+      body.append(p1, p2, p3);
+      requestAnimationFrame(drawInspAxes);
+      placeGraphs();
+      return;
+    }
+    const d = e.data;
+    $("insp-coords").textContent = (d.ok ? kindText(d) : "Error").toUpperCase() + " · " + secs(d._ms || 0);
+    const g = el("div", "insp-graph"); g.id = "insp-graph";
+    body.appendChild(g);
+    if (!d.ok) {
+      const st = el("div", "insp-status err"); st.append(el("span", "big", "Could not solve"));
+      const [p, b] = panel("Parser message");
+      b.append(el("p", "", d.error || "Something went wrong."));
+      if (d.example) { const pr = el("p"); pr.append(document.createTextNode("Try: "), el("code", "mono", d.example)); b.appendChild(pr); }
+      body.append(st, p);
+      placeGraphs();
+      return;
+    }
+    const ver = d.verification || { verified: false, details: "No independent check is available for this answer." };
+    const st = el("div", "insp-status" + (ver.verified ? "" : " warn"));
+    const sw = el("div"); sw.append(el("div", "small", ver.verified ? "PEV · independent check" : "Numerical fallback"), el("div", "big", ver.verified ? "✓ Verified" : "⚠ Unverified"));
+    st.appendChild(sw);
+    const [pv, bv] = panel("Verification", ver.verified ? "PASS" : "CHECK");
+    bv.append(kvm([["Method", ver.method, true], ["Max error", ver.max_error === undefined || ver.max_error === null ? "" : Number(ver.max_error).toExponential(2), true],
+                   ["Solve time", secs(d._ms || 0), true]]));
+    bv.appendChild(el("p", "", ver.details || ""));
+    const [pm, bm] = panel("Result metadata");
+    bm.append(kvm([["Kind", kindText(d), false], ["Query", d._query, true], ["Steps", d.steps ? String(d.steps.length).padStart(2, "0") : "", true],
+                   ["Numeric", d.numeric_value, true], ["Translated", d.translated ? d.translated.command : "", true]]));
+    if (d.interpreted_latex) bm.appendChild(mathNode(d.interpreted_latex));
+    body.append(st);
+    if (d.answer_latex && !(d.plot_data && d.plot_data.traces && d.plot_data.traces.length)) {
+      const [pa, ba] = panel("Answer"); ba.appendChild(mathNode(d.answer_latex)); body.appendChild(pa);
+    }
+    body.append(pv, pm);
+    const props = (d.properties || []).slice(0, 10);
+    if (props.length) { const [pp, bp] = panel("Properties"); bp.appendChild(kvTable(props)); body.appendChild(pp); }
+    placeGraphs();
+  }
+
+  // ---------- Plotly graphs, themed by the active studio palette ----------
   function plotLayout(xr, yr, rev) {
     return {
-      margin: { l: 48, r: 12, t: 10, b: 36 }, paper_bgcolor: "#FFFFFF", plot_bgcolor: "#FFFFFF",
-      font: { family: "Inter, system-ui, sans-serif", color: "#0F172A", size: 11 },
+      margin: { l: 48, r: 12, t: 10, b: 36 }, paper_bgcolor: TH.surface, plot_bgcolor: TH.surface,
+      font: { family: "'JetBrains Mono', ui-monospace, monospace", color: TH.ink, size: 11 },
       dragmode: "pan", showlegend: false, hovermode: "closest", uirevision: rev,
-      xaxis: { range: xr, autorange: false, zeroline: true, zerolinecolor: "#0F172A", zerolinewidth: 1.2, gridcolor: "#E2E8F0", linecolor: "#CBD5E1", mirror: true },
-      yaxis: { range: yr, autorange: false, zeroline: true, zerolinecolor: "#0F172A", zerolinewidth: 1.2, gridcolor: "#E2E8F0", linecolor: "#CBD5E1", mirror: true }
+      hoverlabel: { bgcolor: TH.surface, bordercolor: TH.accent, font: { family: "'JetBrains Mono', monospace", color: TH.ink } },
+      xaxis: { range: xr, autorange: false, zeroline: true, zerolinecolor: TH.ink, zerolinewidth: 1.1, gridcolor: rgba(TH.border, .9), linecolor: TH.border, mirror: true },
+      yaxis: { range: yr, autorange: false, zeroline: true, zerolinecolor: TH.ink, zerolinewidth: 1.1, gridcolor: rgba(TH.border, .9), linecolor: TH.border, mirror: true }
     };
   }
   function plotTraces(pd, data) {
-    const out = [];
+    const out = [], C = seriesColors();
     if (data.shade && data.shade.x && data.shade.x.length) {
       out.push({ x: data.shade.x, y: data.shade.y, type: "scatter", mode: "lines", fill: "tozeroy", line: { width: 0 },
-                 fillcolor: "rgba(4,120,87,0.20)", hoverinfo: "skip" });
+                 fillcolor: rgba(TH.accent, .14), hoverinfo: "skip", meta: "shade" });
     }
     data.traces.forEach((t, i) => {
-      out.push({ x: t.x, y: t.y, type: "scatter", mode: "lines", name: pd.labels[i] || t.name || t.label, connectgaps: false,
-                 line: { color: COLORS[i % COLORS.length], width: 2.4 }, hovertemplate: "x = %{x:.4f}<br>y = %{y:.4f}<extra></extra>" });
+      out.push({ x: t.x, y: t.y, type: "scatter", mode: "lines", name: pd.labels[i] || t.name || t.label, connectgaps: false, meta: "c" + i,
+                 line: { color: C[i % C.length], width: 2.2 }, hovertemplate: "x = %{x:.4f}<br>y = %{y:.4f}<extra></extra>" });
     });
     const marks = data.markers || [];
     if (marks.length) {
-      out.push({ x: marks.map((m) => m.x), y: marks.map((m) => m.y), text: marks.map((m) => m.label), type: "scatter", mode: "markers",
-                 marker: { color: "#FFFFFF", size: 9, line: { color: "#0F172A", width: 2 } }, hovertemplate: "%{text}<extra></extra>" });
+      out.push({ x: marks.map((m) => m.x), y: marks.map((m) => m.y), text: marks.map((m) => m.label), type: "scatter", mode: "markers", meta: "marks",
+                 marker: { symbol: "square", color: TH.surface, size: 9, line: { color: TH.copper, width: 2 } }, hovertemplate: "%{text}<extra></extra>" });
     }
     return out;
+  }
+  function legendFill(legend, pd) {
+    legend.innerHTML = "";
+    const C = seriesColors();
+    pd.labels.forEach((name, i) => { const s = el("span", "", name); s.style.color = C[i % C.length]; legend.appendChild(s); });
+  }
+  function retheme() {
+    if (!window.Plotly) return;
+    Object.values(state.chats).flat().forEach((e) => {
+      const div = e.plotDiv;
+      if (!e.plotted || !div || !div.data) return;
+      const C = seriesColors(), base = plotLayout(null, null, null);
+      Plotly.relayout(div, { paper_bgcolor: base.paper_bgcolor, plot_bgcolor: base.plot_bgcolor, "font.color": TH.ink,
+        "hoverlabel.bgcolor": TH.surface, "hoverlabel.bordercolor": TH.accent, "hoverlabel.font.color": TH.ink,
+        "xaxis.gridcolor": base.xaxis.gridcolor, "yaxis.gridcolor": base.yaxis.gridcolor, "xaxis.linecolor": TH.border, "yaxis.linecolor": TH.border,
+        "xaxis.zerolinecolor": TH.ink, "yaxis.zerolinecolor": TH.ink });
+      div.data.forEach((tr, i) => {
+        if (tr.meta === "shade") Plotly.restyle(div, { fillcolor: rgba(TH.accent, .14) }, [i]);
+        else if (tr.meta === "marks") Plotly.restyle(div, { "marker.color": TH.surface, "marker.line.color": TH.copper }, [i]);
+        else if (typeof tr.meta === "string" && tr.meta[0] === "c") Plotly.restyle(div, { "line.color": C[+tr.meta.slice(1) % C.length] }, [i]);
+      });
+      if (e.legend && e.data && e.data.plot_data) legendFill(e.legend, e.data.plot_data);
+    });
   }
   function drawPlot(div, legend, pd) {
     if (!window.Plotly && document.readyState !== "complete") { whenLoaded(() => drawPlot(div, legend, pd)); return; }
     if (!window.Plotly) { div.textContent = "The graph library did not load (check your internet connection)."; div.style.height = "auto"; div.style.padding = "12px"; return; }
-    legend.innerHTML = "";
-    pd.labels.forEach((name, i) => { const s = el("span", "", name); s.style.color = COLORS[i % COLORS.length]; legend.appendChild(s); });
+    legendFill(legend, pd);
     const ctl = { busy: false, timer: null, req: 0, yr: pd.y_range, home: [pd.xmin, pd.xmax], rev: "r" + Math.random() };
     const config = { responsive: true, scrollZoom: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d", "autoScale2d", "toImage"] };
     Plotly.newPlot(div, plotTraces(pd, pd), plotLayout(ctl.home, pd.y_range, ctl.rev), config).then(() => {
@@ -843,6 +1582,10 @@
         if (!xr) return;
         clearTimeout(ctl.timer);
         ctl.timer = setTimeout(() => resample(xr.map(Number), ctl.yr, false), 250);
+      });
+      div.on("plotly_hover", (ev) => {
+        const p = ev && ev.points && ev.points[0];
+        if (p && typeof p.x === "number" && typeof p.y === "number") $("insp-coords").textContent = "x = " + p.x.toFixed(4) + "   y = " + p.y.toFixed(4);
       });
     });
     async function resample(xr, yr, reset) {
@@ -859,12 +1602,54 @@
     }
   }
 
+  // Paste button: read an image from the clipboard where the browser allows it, otherwise explain Ctrl + V.
+  $("paste-btn").addEventListener("click", async () => {
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.read) throw new Error("no clipboard API");
+      const items = await navigator.clipboard.read();
+      for (const it of items) {
+        const type = it.types.find((t) => t.startsWith("image/"));
+        if (type) { const blob = await it.getType(type); handleFile(new File([blob], "clipboard.png", { type })); return; }
+      }
+      throw new Error("no image on the clipboard");
+    } catch (e) {
+      $("img-strip").hidden = false; $("img-thumb").removeAttribute("src");
+      setImageStatus("Copy a screenshot, then press Ctrl + V here (or drop the image anywhere) to scan it.", "");
+    }
+  });
+
   // =====================================================================
-  // Images: paste, upload, drag-drop, camera -> OCR
+  // Images: paste, upload, drag-drop, camera -> OCR (pipeline unchanged; θ loader shows the stages)
   // =====================================================================
+  let scanL = null;
+  function visionName(key) {
+    let provider;
+    if (key) { provider = store.get("mathematica_vision_provider") || "auto"; if (provider !== "gemini" && provider !== "anthropic") provider = key.startsWith("AIza") ? "gemini" : "anthropic"; }
+    else provider = state.serverVision;
+    return provider === "gemini" ? "Gemini Vision" : "Claude Vision";
+  }
+  function showScanLoader(engine) {
+    hideScanLoader();
+    scanL = makeLoader("scan", "Scanning image", true);
+    scanL.stages[1].textContent = "02 " + engine + " Extraction";
+    $("scan-loader-slot").appendChild(scanL.root);
+    startLoader(scanL);
+    return scanL;
+  }
+  function finishScanLoader(L) {
+    if (!L || L !== scanL) return;
+    setStage(L, 3);
+    L.timers.push(setTimeout(() => { if (scanL === L) hideScanLoader(); }, 650));
+  }
+  function hideScanLoader() { if (scanL) { stopLoader(scanL); scanL.root.remove(); scanL = null; } }
+  function updateKeyDot() {
+    const on = !!store.get("mathematica_vision_key") || state.serverVision !== "none";
+    $("key-dot").classList.toggle("on", on);
+    $("key-btn").title = on ? "Vision API key: ready (" + (store.get("mathematica_vision_key") ? "your key" : "server key") + ")" : "Vision API key (optional)";
+  }
   function setImageStatus(msg, kind) { const s = $("img-status"); s.textContent = msg; s.className = "s" + (kind ? " " + kind : ""); }
   function clearImage() {
-    state.image = null; ocr.run++; state.ocrBusy = false; $("ocr-warn").hidden = true;
+    state.image = null; ocr.run++; state.ocrBusy = false; $("ocr-warn").hidden = true; hideScanLoader();
     $("img-strip").hidden = true; $("img-thumb").removeAttribute("src"); setImageStatus("", "");
   }
   $("img-remove").addEventListener("click", () => { clearImage(); input.focus(); });
@@ -943,6 +1728,8 @@
     const key = store.get("mathematica_vision_key");
     let text = "", engine = "", note = "", visionErr = "", retryable = false;
     const hasVision = !!key || state.serverVision !== "none";
+    const SL = showScanLoader(hasVision ? visionName(key) : "Built-in OCR");
+    setStage(SL, 1);
     try {
       if (hasVision) {
         try {
@@ -955,12 +1742,14 @@
         }
       }
       if (!text) {
+        SL.stages[1].textContent = "02 Built-in OCR Extraction";
         if (my === ocr.run) setImageStatus(note + "Reading with built-in OCR (the first scan downloads the OCR model)…", "");
         text = normalizeOcr(await tesseractRead(small));
         engine = "built-in OCR";
       }
       if (my !== ocr.run) return;
       if (!text) { setImageStatus(note + "No math was found in the image. Try a closer, sharper crop.", "err"); return; }
+      setStage(SL, 2);
       input.value = text; autoGrow(); input.focus();
       input.setSelectionRange(text.length, text.length);
       if (engine === "built-in OCR") {
@@ -980,7 +1769,7 @@
     } catch (e) {
       if (my === ocr.run) setImageStatus("Scan failed: " + (e && e.message ? e.message : e), "err");
     } finally {
-      if (my === ocr.run) state.ocrBusy = false;
+      if (my === ocr.run) { state.ocrBusy = false; finishScanLoader(SL); }
     }
   }
   async function visionOcr(dataUrl, key) {
@@ -1012,9 +1801,12 @@
     const btn = $("ocr-retry");
     btn.disabled = true; btn.textContent = "Retrying…";
     setImageStatus("Retrying the vision scan…", "");
+    const SL = showScanLoader(visionName(store.get("mathematica_vision_key")));
+    setStage(SL, 1);
     try {
       const r = await visionOcr(state.image, store.get("mathematica_vision_key"));
       if (my !== ocr.run) return;
+      setStage(SL, 2);
       input.value = r.text; autoGrow(); input.focus();
       $("ocr-warn").hidden = true;
       setImageStatus("Extracted with " + (r.engine === "gemini" ? "Gemini vision" : "Claude vision") + ". Check it in the box below, then press Solve.", "ok");
@@ -1024,7 +1816,7 @@
       $("ocr-warn-err").hidden = false;
       setImageStatus("The vision scan failed again. The built-in OCR text is still in the box below.", "");
     } finally {
-      if (my === ocr.run) state.ocrBusy = false;
+      if (my === ocr.run) { state.ocrBusy = false; finishScanLoader(SL); }
       btn.disabled = false; btn.textContent = "Retry Vision Scan";
     }
   }
@@ -1126,6 +1918,7 @@
       s.textContent = (message ? message + " " : "") + "No key saved. Images are read with built-in OCR.";
       s.className = "key-state";
     }
+    updateKeyDot();
   }
   function closeKeyPop() { $("key-pop").hidden = true; $("key-btn").setAttribute("aria-expanded", "false"); }
   $("ocr-warn-key").addEventListener("click", (e) => { e.stopPropagation(); $("key-btn").click(); });
@@ -1152,7 +1945,12 @@
   });
 
   // Start on whichever page the URL names.
+  readTheme();
+  $("palette").value = document.documentElement.getAttribute("data-palette") || "alabaster";
+  updateKeyDot();
   route();
+  if (!$("view-home").hidden) previews.forEach((p) => p.draw());
+  whenLoaded(() => { readTheme(); if (!$("view-home").hidden) { heroDraw(); previews.forEach((p) => p.draw()); } });
 })();
 </script>
 </body>

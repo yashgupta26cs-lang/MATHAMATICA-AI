@@ -4765,7 +4765,7 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
-APP_VERSION = "4.0.1-smart-verified"
+APP_VERSION = "4.2-architectural-ui"
 
 
 @app.get("/health")
@@ -4793,8 +4793,8 @@ def api_chat(req: ChatRequest, request: Request):
 
 
 @app.post("/api/solve")
-def api_solve(req: ChatRequest):
-    return api_chat(req)
+def api_solve(req: ChatRequest, request: Request):
+    return api_chat(req, request)
 
 
 @app.post("/api/graph")

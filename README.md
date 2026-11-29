@@ -6,6 +6,18 @@ exact answer with its decimal value, truthful step-by-step working and an intera
 
 Built with **FastAPI**, **SymPy**, **mpmath**, **NumPy** and **SciPy**. The frontend is a single HTML file using KaTeX, Plotly.js and Tesseract.js.
 
+### Interface
+
+* Swiss architectural design: 0px geometry everywhere, Instrument Serif headings, Plus Jakarta Sans body, JetBrains Mono for telemetry and math tags.
+* Three light studio palettes (Alabaster & Cobalt, Swiss Blueprint, Archival Ivory), chosen in the top bar and remembered in
+  localStorage. They restyle the whole UI, the hero canvas, the module previews and every Plotly graph.
+* The home page has a generative hero with four crossfading modes (3D surface z = sin(r)/r, polar rose r = cos(3θ),
+  Riemann integral with a moving tangent, damped phase flow), cursor (x, y) telemetry, and a 3×2 module grid with
+  hover-animated previews. Animation pauses off-screen, in the workspace and under `prefers-reduced-motion`.
+* The workspace is a 58 / 42 split: the derivation and chat stream on the left, and on the right an inspector with the
+  palette-styled Plotly graph or the verification details and metadata. On narrow screens it is a single column.
+* A rotating θ loader (Spin or Orbit, remembered) shows the stages while solving and while scanning an image.
+
 ## Subjects
 
 | Workspace | Examples |
@@ -108,7 +120,7 @@ The free plan sleeps after 15 minutes without traffic, so the first request afte
 ## Tests
 
 ```bash
-python test_app.py            # 47 test groups over real HTTP
+python test_app.py            # 48 test groups over real HTTP
 python benchmark_test.py      # 100 hard questions (16–17 per subject) + 50 randomized stress cases
 python benchmark_test.py https://mathematica-ai.onrender.com   # same against the live site
 python benchmark_test.py --no-fuzz                              # benchmark only
@@ -129,7 +141,7 @@ benchmark is at least 98% and the stress test is 100%.
 | POST | `/api/graph` | `{"functions": "sin(x); x^2", "xmin": -10, "xmax": 10}` | sampled curves, roots, intercepts |
 | POST | `/api/ocr` | multipart `image` + optional headers `X-Gemini-Key` or `X-Anthropic-Key` | extracted problem as LaTeX; on failure a short `error`, `retryable` and a `details` log |
 | GET | `/api/ocr/status` | | `{"vision_enabled": true/false, "provider": "gemini" / "anthropic" / "none"}` |
-| GET | `/health` | | `{"status": "ok", "version": "4.0.1-smart-verified"}` |
+| GET | `/health` | | `{"status": "ok", "version": "4.2-architectural-ui"}` |
 
 Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `differential_equations`.
 
