@@ -62,7 +62,9 @@ The API returns this as `verification: {verified, method, details, max_error}`.
     The key stays on the server and is never sent to the browser.
   * **Just for you:** paste a key under **Vision API Key**. It stays in your browser's localStorage and is sent to the
     server only while scanning (`POST /api/ocr`), which forwards it to the provider and never stores it.
-* Gemini uses `gemini-2.5-flash` with `gemini-2.0-flash` as a fallback.
+* Gemini uses `gemini-2.5-flash` by default (or the model you set). If Google retires that model (HTTP 404), the server lists
+  the models your key can use, picks the newest Flash model that supports `generateContent`, remembers it and retries.
+  If every model fails, the error names each model tried and the exact reason.
 
 ## Run locally
 
@@ -103,7 +105,7 @@ and prints a per-subject accuracy and verification report.
 | POST | `/api/graph` | `{"functions": "sin(x); x^2", "xmin": -10, "xmax": 10}` | sampled curves, roots, intercepts |
 | POST | `/api/ocr` | multipart `image` + optional headers `X-Gemini-Key` or `X-Anthropic-Key` | extracted problem as LaTeX |
 | GET | `/api/ocr/status` | | `{"vision_enabled": true/false, "provider": "gemini" / "anthropic" / "none"}` |
-| GET | `/health` | | `{"status": "ok", "version": "3.0-pev-verified"}` |
+| GET | `/health` | | `{"status": "ok", "version": "3.1-vision-autodiscover"}` |
 
 Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `differential_equations`.
 

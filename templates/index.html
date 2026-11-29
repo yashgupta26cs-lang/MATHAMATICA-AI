@@ -305,7 +305,7 @@
         <input id="key-input" type="password" placeholder="sk-ant-… or AIza…" autocomplete="off" spellcheck="false">
       </label>
       <label class="field">Gemini model
-        <input id="gemini-model" type="text" placeholder="gemini-2.5-flash" autocomplete="off" spellcheck="false">
+        <input id="gemini-model" type="text" value="gemini-2.5-flash" placeholder="gemini-2.5-flash" autocomplete="off" spellcheck="false">
       </label>
       <div class="row">
         <button class="btn primary" type="button" id="key-save">Save key</button>
@@ -320,7 +320,7 @@
 
   <div class="composer">
     <div class="composer-inner">
-      <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b>Please check the scanned text before solving.</b> Built-in OCR often misreads integrals, fractions and powers, so it was placed in the box for you to review and edit. Adding a free Gemini Vision key unlocks exact equation scanning for integrals and fractions.</div><button type="button" id="ocr-warn-key">Add Vision key</button></div>
+      <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b>Please check the scanned text before solving.</b> <span id="ocr-warn-err" hidden></span> Built-in OCR often misreads integrals, fractions and powers, so it was placed in the box for you to review and edit.<span id="ocr-warn-tip"> Adding a free Gemini Vision key unlocks exact equation scanning for integrals and fractions.</span></div><button type="button" id="ocr-warn-key">Add Vision key</button></div>
       <div class="img-strip" id="img-strip" hidden>
         <img id="img-thumb" alt="Attached image">
         <div class="s" id="img-status">Scanning image…</div>
@@ -926,14 +926,16 @@
     setImageStatus("Scanning image…", "");
     $("ocr-warn").hidden = true;
     const key = store.get("mathematica_vision_key");
-    let text = "", engine = "", note = "";
+    let text = "", engine = "", note = "", visionErr = "";
+    const hasVision = !!key || state.serverVision !== "none";
     try {
-      if (key || state.serverVision !== "none") {
+      if (hasVision) {
         try {
           const r = await visionOcr(dataUrl, key);
           text = r.text; engine = r.engine === "gemini" ? "Gemini vision" : "Claude vision";
         } catch (e) {
-          note = (e && e.message ? e.message : String(e)) + " Using built-in OCR instead. ";
+          visionErr = e && e.message ? e.message : String(e);
+          note = visionErr + " Using built-in OCR instead. ";
         }
       }
       if (!text) {
@@ -946,8 +948,15 @@
       input.value = text; autoGrow(); input.focus();
       input.setSelectionRange(text.length, text.length);
       if (engine === "built-in OCR") {
+        // With a Vision key already set, show the real Vision error instead of the "add a key" tip.
+        $("ocr-warn-tip").hidden = hasVision;
+        $("ocr-warn-err").hidden = !visionErr;
+        $("ocr-warn-err").textContent = visionErr ? "Vision OCR failed: " + visionErr : "";
+        $("ocr-warn-key").textContent = hasVision ? "Vision key settings" : "Add Vision key";
         $("ocr-warn").hidden = false;
-        setImageStatus(note + "Tip: Built-in OCR struggles with fractions & integrals. Add a free Gemini key in 'Vision API Key' or edit the extracted equation below before solving.", "");
+        setImageStatus(hasVision
+          ? note + "Check the extracted equation below and edit it before solving."
+          : note + "Tip: Built-in OCR struggles with fractions & integrals. Add a free Gemini key in 'Vision API Key' or edit the extracted equation below before solving.", "");
       } else {
         setImageStatus(note + "Extracted with " + engine + ". Check it in the box below, then press Solve.", "ok");
       }
@@ -963,7 +972,7 @@
     form.append("image", blob, "scan.jpg");
     let res;
     try {
-      const headers = { "X-Gemini-Model": store.get("mathematica_gemini_model") || "gemini-2.5-flash" };
+      const headers = { "X-Gemini-Model": geminiModel() };
       if (key) {
         let provider = store.get("mathematica_vision_provider") || "auto";
         if (provider !== "gemini" && provider !== "anthropic") provider = key.startsWith("AIza") ? "gemini" : "anthropic";
@@ -1048,19 +1057,27 @@
   });
 
   // ---------- vision key popover ----------
-  function refreshKeyState() {
+  const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+  function normalizeGeminiModel(m) {
+    m = (m || "").trim().replace(/^models\//i, "");
+    if (!m || /(^|-)(1\.\d|2\.0)(-|$)/.test(m)) return DEFAULT_GEMINI_MODEL; // retired models fall back to the default
+    return m;
+  }
+  function geminiModel() { return normalizeGeminiModel(store.get("mathematica_gemini_model")); }
+  function refreshKeyState(message) {
     const key = store.get("mathematica_vision_key");
     $("key-provider").value = store.get("mathematica_vision_provider") || "auto";
-    $("gemini-model").value = store.get("mathematica_gemini_model") || "";
+    $("gemini-model").value = geminiModel();
     $("key-input").value = "";
+    $("key-input").placeholder = key ? "Saved key …" + key.slice(-4) + " (leave empty to keep it)" : "sk-ant-… or AIza…";
     const s = $("key-state");
     if (key) {
       const p = store.get("mathematica_vision_provider") || "auto";
-      const who = p === "gemini" || (p === "auto" && key.startsWith("AIza")) ? "Gemini" : "Claude";
-      s.textContent = "Key saved (…" + key.slice(-4) + "). Images are read with " + who + " vision.";
+      const who = p === "gemini" || (p === "auto" && key.startsWith("AIza")) ? "Gemini (" + geminiModel() + ")" : "Claude";
+      s.textContent = (message ? message + " " : "") + "Key saved (…" + key.slice(-4) + "). Images are read with " + who + " vision.";
       s.className = "key-state on";
     } else {
-      s.textContent = "No key saved. Images are read with built-in OCR.";
+      s.textContent = (message ? message + " " : "") + "No key saved. Images are read with built-in OCR.";
       s.className = "key-state";
     }
   }
@@ -1075,12 +1092,13 @@
   $("key-close").addEventListener("click", closeKeyPop);
   $("key-save").addEventListener("click", () => {
     const k = $("key-input").value.trim();
+    const had = store.get("mathematica_vision_key");
+    if (!k && !had) { refreshKeyState(); $("key-state").textContent = "Paste a key first (or leave it empty to keep using built-in OCR)."; return; }
     store.set("mathematica_vision_provider", $("key-provider").value);
-    const model = $("gemini-model").value.trim();
-    if (model) store.set("mathematica_gemini_model", model); else store.del("mathematica_gemini_model");
+    const model = normalizeGeminiModel($("gemini-model").value);
+    if (model === DEFAULT_GEMINI_MODEL) store.del("mathematica_gemini_model"); else store.set("mathematica_gemini_model", model);
     if (k) store.set("mathematica_vision_key", k);
-    refreshKeyState();
-    if (!k && !store.get("mathematica_vision_key")) { $("key-state").textContent = "Paste a key first (or leave it empty to keep using built-in OCR)."; }
+    refreshKeyState(k ? "Saved." : "Settings saved, kept your existing key.");
   });
   $("key-remove").addEventListener("click", () => { store.del("mathematica_vision_key"); refreshKeyState(); });
   document.addEventListener("mousedown", (e) => {

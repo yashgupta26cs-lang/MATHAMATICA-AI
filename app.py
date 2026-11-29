@@ -16,17 +16,19 @@ Deploy on Render:
 """
 
 import base64
+import hashlib
 import json
 import math
 import os
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 import warnings
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import fields, is_dataclass
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 import mpmath
 import numpy as np
@@ -3744,18 +3746,26 @@ OCR_PROMPT = (
     "Transcribe ONLY the exact mathematical expression or question in this image into clean LaTeX. "
     "Return ONLY the math/question text, with zero explanation and no markdown code fences."
 )
-GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_MODEL = "claude-opus-5-5"
 ANTHROPIC_VERSION = "2026-10-21"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 OCR_MAX_BYTES = 8 * 1024 * 1024
 OCR_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 
 
-def _post_json(url: str, payload: dict, headers: dict, timeout: float = 60.0) -> dict:
-    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), method="POST",
-                                 headers={"content-type": "application/json", **headers})
+class VisionAPIError(MathInputError):
+    """A vision provider error that keeps the HTTP status, so callers can react to a 404 (retired model)."""
+
+    def __init__(self, message: str, code: Optional[int] = None, detail: str = ""):
+        super().__init__(message)
+        self.code = code
+        self.detail = detail or message
+
+
+def _http_json(req: urllib.request.Request, timeout: float) -> dict:
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -3764,14 +3774,24 @@ def _post_json(url: str, payload: dict, headers: dict, timeout: float = 60.0) ->
             detail = json.loads(exc.read().decode("utf-8"))
             msg = (detail.get("error") or {}).get("message") or str(detail)[:200]
         except Exception:
-            msg = exc.reason
-        if exc.code in (401, 403):
-            raise MathInputError("The vision API rejected the key. Check it in Vision API Key settings.")
+            msg = str(exc.reason)
+        if exc.code in (401, 403) or "API key not valid" in msg or "API_KEY_INVALID" in msg:
+            raise VisionAPIError("The vision API rejected the key. Check it in Vision API Key settings.", exc.code, msg)
         if exc.code == 429:
-            raise MathInputError("The vision API is rate-limiting this key. Wait a moment, or remove the key to use built-in OCR.")
-        raise MathInputError(f"The vision API returned an error ({exc.code}): {msg}")
+            raise VisionAPIError("The vision API is rate-limiting this key. Wait a moment, or remove the key to use built-in OCR.", 429, msg)
+        raise VisionAPIError(f"The vision API returned an error ({exc.code}): {msg}", exc.code, f"{exc.code}: {msg}")
     except (urllib.error.URLError, TimeoutError, OSError):
-        raise MathInputError("Couldn't reach the vision API. Check your internet connection, or remove the key to use built-in OCR.")
+        raise VisionAPIError("Couldn't reach the vision API. Check your internet connection, or remove the key to use built-in OCR.")
+
+
+def _post_json(url: str, payload: dict, headers: dict, timeout: float = 60.0) -> dict:
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), method="POST",
+                                 headers={"content-type": "application/json", **headers})
+    return _http_json(req, timeout)
+
+
+def _get_json(url: str, headers: dict, timeout: float = 20.0) -> dict:
+    return _http_json(urllib.request.Request(url, method="GET", headers=headers), timeout)
 
 
 def claude_vision(image_b64: str, media_type: str, key: str) -> str:
@@ -3788,27 +3808,111 @@ def claude_vision(image_b64: str, media_type: str, key: str) -> str:
     return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
 
 
+# Model that worked after auto-discovery, keyed by a hash of the API key and the requested model.
+# Lives only in memory, so a restart simply discovers again; the key itself is never stored.
+_GEMINI_MODEL_CACHE: Dict[Tuple[str, str], str] = {}
+_GEMINI_EXCLUDE = ("embedding", "tts", "audio", "image", "live", "aqa", "robotics", "computer-use")
+
+
+def normalize_gemini_model(model: str) -> str:
+    """'models/gemini-2.5-flash' -> 'gemini-2.5-flash'; retired or invalid names fall back to the default."""
+    name = (model or "").strip()
+    if name.lower().startswith("models/"):
+        name = name[7:]
+    if not re.fullmatch(r"[A-Za-z0-9.\-]{1,60}", name) or re.search(r"(^|-)(1\.\d|2\.0)(-|$)", name):
+        return GEMINI_DEFAULT_MODEL
+    return name
+
+
+def _gemini_rank(name: str) -> Optional[tuple]:
+    """Sort key for a usable Flash model (higher is better), or None to ignore it."""
+    low = name.lower()
+    if not low.startswith("gemini-") or "flash" not in low or any(w in low for w in _GEMINI_EXCLUDE):
+        return None
+    m = re.match(r"gemini-(\d+(?:\.\d+)?)-", low)
+    if m:
+        version = float(m.group(1))
+        if version < 2.5:
+            return None
+    elif low.startswith("gemini-flash"):
+        version = 0.0  # e.g. gemini-flash-latest: usable, but ranked after explicit versions
+    else:
+        return None
+    stable = not any(w in low for w in ("preview", "exp"))
+    lite = "lite" in low
+    return (stable, not lite, version, low.endswith("-flash"), -len(low))
+
+
+def discover_gemini_models(key: str) -> List[str]:
+    """Flash models this key can call with generateContent, best first (newest stable non-lite)."""
+    names: List[str] = []
+    token = ""
+    for _ in range(5):
+        url = GEMINI_MODELS_URL + "?pageSize=1000" + (f"&pageToken={urllib.parse.quote(token)}" if token else "")
+        data = _get_json(url, {"x-goog-api-key": key})
+        for m in data.get("models") or []:
+            if "generateContent" in (m.get("supportedGenerationMethods") or []):
+                names.append(str(m.get("name", "")).split("/", 1)[-1])
+        token = data.get("nextPageToken") or ""
+        if not token:
+            break
+    ranked = [(r, n) for n in dict.fromkeys(names) if (r := _gemini_rank(n)) is not None]
+    return [n for _, n in sorted(ranked, reverse=True)]
+
+
+def _gemini_call(name: str, image_b64: str, media_type: str, key: str) -> str:
+    data = _post_json(GEMINI_URL.format(model=name), {
+        "contents": [{"parts": [{"inline_data": {"mime_type": media_type, "data": image_b64}}, {"text": OCR_PROMPT}]}],
+    }, {"x-goog-api-key": key})
+    cands = data.get("candidates") or []
+    text = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", [])) if cands else ""
+    if not text.strip():
+        raise VisionAPIError("Gemini returned no text for this image.", None, "returned no text")
+    return text
+
+
 def gemini_vision(image_b64: str, media_type: str, key: str, model: str = "") -> str:
-    """Gemini Vision with gemini-2.5-flash first and gemini-2.0-flash as the fallback model."""
-    models = [model] if re.fullmatch(r"[A-Za-z0-9.\-]{1,60}", model or "") else []
-    models += [m for m in GEMINI_MODELS if m not in models]
-    last_error = None
-    for name in models:
+    """Gemini Vision: try the requested model, and on a 404 (retired model) discover an active Flash model and retry."""
+    requested = normalize_gemini_model(model)
+    cache_key = (hashlib.sha256(key.encode("utf-8")).hexdigest()[:16], requested)
+    attempts: List[Tuple[str, str]] = []
+    tried = set()
+
+    def attempt(name: str) -> Optional[str]:
+        tried.add(name)
         try:
-            data = _post_json(GEMINI_URL.format(model=name), {
-                "contents": [{"parts": [{"inline_data": {"mime_type": media_type, "data": image_b64}}, {"text": OCR_PROMPT}]}],
-            }, {"x-goog-api-key": key})
-        except MathInputError as exc:
+            text = _gemini_call(name, image_b64, media_type, key)
+        except VisionAPIError as exc:
             if "rejected the key" in str(exc):
                 raise
-            last_error = exc
+            attempts.append((name, exc.detail))
+            return None
+        if name != requested:
+            _GEMINI_MODEL_CACHE[cache_key] = name
+        return text
+
+    cached = _GEMINI_MODEL_CACHE.get(cache_key)
+    for name in ([cached] if cached else []) + [requested]:
+        if name in tried:
             continue
-        cands = data.get("candidates") or []
-        text = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", [])) if cands else ""
-        if text.strip():
+        text = attempt(name)
+        if text is not None:
             return text
-        last_error = MathInputError("Gemini returned no text for this image.")
-    raise last_error or MathInputError("Gemini returned no text for this image.")
+    _GEMINI_MODEL_CACHE.pop(cache_key, None)
+    try:
+        discovered = discover_gemini_models(key)
+    except VisionAPIError as exc:
+        if "rejected the key" in str(exc):
+            raise
+        discovered = []
+        attempts.append(("model list", exc.detail))
+    for name in [n for n in discovered if n not in tried][:4]:
+        text = attempt(name)
+        if text is not None:
+            return text
+    if not discovered and not any(a[0] == "model list" for a in attempts):
+        attempts.append(("model list", "no active Flash model with generateContent was found for this key"))
+    raise VisionAPIError("Gemini Vision failed. " + "; ".join(f"{n}: {d}" for n, d in attempts))
 
 
 def clean_ocr_reply(text: str) -> str:
@@ -3904,7 +4008,7 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
-APP_VERSION = "3.0-pev-verified"
+APP_VERSION = "3.1-vision-autodiscover"
 
 
 @app.get("/health")
