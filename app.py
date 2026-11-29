@@ -22,18 +22,22 @@ import os
 import re
 import urllib.error
 import urllib.request
+import warnings
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import Callable, List, Optional
 
 import mpmath
+import numpy as np
 import sympy as sp
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
-from sympy.integrals.manualintegrate import integral_steps, Rule as IntegralRule
+
+import verifier as V
+from sympy.integrals.manualintegrate import integral_steps, manualintegrate, Rule as IntegralRule
 from sympy.parsing.sympy_parser import (
     convert_xor,
     implicit_multiplication_application,
@@ -591,46 +595,61 @@ def antiderivative_with_steps(expr: sp.Expr, x: sp.Symbol, steps: Steps) -> sp.E
     return F
 
 
+def _integration_strategies(expr: sp.Expr, x: sp.Symbol):
+    yield "risch=False", lambda: sp.integrate(expr, x, risch=False)
+    yield "manualintegrate", lambda: manualintegrate(expr, x)
+    yield "apart", lambda: sp.integrate(sp.apart(expr, x), x)
+    yield "trigsimp", lambda: sp.integrate(sp.trigsimp(expr), x)
+    yield "powsimp", lambda: sp.integrate(sp.powsimp(expr, force=True), x)
+    yield "expand", lambda: sp.integrate(sp.expand(expr), x)
+    yield "simplify", lambda: sp.integrate(sp.simplify(expr), x)
+
+
 def solve_indefinite(expr: sp.Expr, x: sp.Symbol) -> dict:
     steps = Steps()
     head = rf"\int {tex(expr)}\,d{tex(x)}"
     steps.add("Interpret the input", f"Find the antiderivative of {pt(expr)} with respect to {x}.", head)
-    F = antiderivative_with_steps(expr, x, steps)
-    check = sp.simplify(sp.diff(F, x) - expr)
-    if check == 0:
+    F, first_error = None, None
+    try:
+        F = antiderivative_with_steps(expr, x, steps)
+    except MathInputError as exc:
+        first_error = exc
+    ver = checked(V.verify_antiderivative, F, expr, x) if F is not None else None
+    wrong = ver is not None and not ver["verified"] and ver.get("max_error") is not None
+    if F is None or wrong:
+        for name, attempt in _integration_strategies(expr, x):
+            G = aux(attempt, timeout=6.0)
+            if G is None or not isinstance(G, sp.Expr) or G.has(sp.Integral):
+                continue
+            G = aux(sp.simplify, G, default=G)
+            v2 = checked(V.verify_antiderivative, G, expr, x)
+            if v2["verified"]:
+                why = "could not be found directly" if F is None else "failed the independent check"
+                steps.add("Retry with another strategy", f"The first antiderivative {why}, so it was recomputed with SymPy ({name}) and verified.",
+                          f"F({tex(x)}) = {tex(G)}")
+                F, ver, wrong = G, v2, False
+                break
+        else:
+            if F is None:
+                raise first_error or MathInputError("This integral has no closed-form answer in elementary functions.")
+            raise MathInputError("I found an antiderivative but it failed the independent check, so I won't show a possibly wrong answer. "
+                                 "Try rewriting the integrand (for example expand it or split the fraction).")
+    if ver and ver["verified"]:
         steps.add("Check by differentiating", "Differentiating the answer gives back the original integrand.",
                   f"{d_latex(F, x)} = {tex(expr)}")
     steps.add("Add the constant of integration", "Every antiderivative is only defined up to a constant C.",
               f"{head} = {tex(F)} + C")
-    return result("Indefinite integral", head, steps, f"{pt(F)} + C", f"{head} = {tex(F)} + C")
+    return result("Indefinite integral", head, steps, f"{pt(F)} + C", f"{head} = {tex(F)} + C", _F=F, verification=ver)
 
 
 def _is_odd(expr: sp.Expr, x: sp.Symbol) -> bool:
     return aux(lambda: sp.simplify(expr.subs(x, -x) + expr) == 0, timeout=4.0, default=False)
 
 
-def _quad(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr):
-    """30-digit numerical integral with mpmath, or None if it cannot be computed."""
-    def run():
-        f = sp.lambdify(x, expr, "mpmath")
-        lo = mpmath.mpf(float(a)) if a.is_finite else (-mpmath.inf if a == -sp.oo else mpmath.inf)
-        hi = mpmath.mpf(float(b)) if b.is_finite else (mpmath.inf if b == sp.oo else -mpmath.inf)
-        with mpmath.workdps(30):
-            if a.is_finite:
-                lo = mpmath.mpf(str(sp.N(a, 40)))
-            if b.is_finite:
-                hi = mpmath.mpf(str(sp.N(b, 40)))
-            val = mpmath.quad(f, [lo, hi])
-            if isinstance(val, mpmath.mpc) and abs(val.imag) < mpmath.mpf(10) ** -25:
-                val = val.real
-            return sp.Float(val, 30) if isinstance(val, mpmath.mpf) and mpmath.isfinite(val) else None
-    return aux(run, timeout=8.0)
-
-
 def _exact_from_numeric(val: sp.Float):
     """Recognise a closed form (rational, pi, e, log 2) for a 30-digit number, or None."""
     def run():
-        for consts in ([sp.pi, sp.E, sp.log(2)], [sp.pi * sp.log(2)], [sp.pi ** 2], [sp.sqrt(sp.pi)], [sp.sqrt(2)], [sp.sqrt(3)], [sp.log(3)]):
+        for consts in ([sp.pi, sp.E, sp.log(2)], [sp.sqrt(2)], [sp.sqrt(3)], [sp.pi * sp.log(2)], [sp.pi ** 2], [sp.sqrt(sp.pi)], [sp.log(3)]):
             try:
                 cand = sp.nsimplify(val, consts, tolerance=1e-10)
             except Exception:
@@ -655,8 +674,7 @@ def solve_definite(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr) -> dict:
     if value is not None and (value is sp.nan or value.has(sp.nan)):
         raise MathInputError(f"This integral diverges: {pt(expr)} blows up inside [{pt(a)}, {pt(b)}], so the area is not finite.")
     closed = value is not None and not value.has(sp.Integral)
-    method = "direct"
-    if not closed and a.is_finite and b.is_finite:
+    if a.is_finite and b.is_finite and not (closed and value.is_infinite):
         from sympy.calculus.util import continuous_domain
         dom = aux(lambda: continuous_domain(expr, x, sp.Interval(a, b)), timeout=4.0)
         if dom is not None and (sp.Interval.open(a, b) - dom) != sp.S.EmptySet:
@@ -665,6 +683,16 @@ def solve_definite(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr) -> dict:
             if not removable:
                 raise MathInputError(f"This integral is improper: {pt(expr)} is undefined at {pt(bad)} inside the interval. "
                                      "Split it at that point and check each part.")
+
+    # Independent numerical value (SciPy quad + 30-digit mpmath quad), computed once.
+    numeric = aux(V.numeric_integral, expr, x, a, b, timeout=12.0, default=(None, None, None))
+    method, ver = "direct", None
+    if closed and not value.is_infinite:
+        ver = V.verify_definite(value, expr, x, a, b, numeric)
+        if not ver["verified"] and ver.get("max_error") is not None:
+            steps.add("Independent check failed", f"SymPy's value {pt(value)} disagrees with SciPy quad, so it is discarded and recomputed another way.",
+                      rf"{tex(value)} \ne {numeric[0] if numeric[0] is not None else sp.N(numeric[2], 15)}")
+            closed = False
 
     if closed:
         F = None
@@ -686,20 +714,22 @@ def solve_definite(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr) -> dict:
                 steps.add("Handle the discontinuity", "The antiderivative is not continuous on the whole interval, so the value is computed with limits.",
                           f"{head} = {tex(value)}")
         elif F is not None:
-            steps.add("Improper integral", "A bound is infinite, so take the limit of F at that bound.",
-                      f"{head} = {tex(value)}")
+            steps.add("Improper integral", "A bound is infinite, so take the limit of F at that bound.", f"{head} = {tex(value)}")
         else:
             steps.add("Evaluate the integral", "SymPy evaluates the definite integral directly.", f"{head} = {tex(value)}")
     else:
-        steps.add("No elementary antiderivative", f"SymPy cannot find an antiderivative of {pt(expr)} in closed form, "
-                  "so use the properties of definite integrals instead.", head)
+        if value is None or value.has(sp.Integral):
+            steps.add("No elementary antiderivative", f"SymPy cannot find an antiderivative of {pt(expr)} in closed form, "
+                      "so use the properties of definite integrals instead.", head)
         value = None
         # 2. Odd function on a symmetric interval.
         if a.is_finite and b.is_finite and sp.simplify(a + b) == 0 and _is_odd(expr, x):
-            steps.add("Odd-function symmetry", f"f(−{x}) = −f({x}) and the interval [{pt(a)}, {pt(b)}] is symmetric about 0, "
-                      "so the areas on each side cancel.",
-                      rf"f(-{tex(x)}) = -f({tex(x)}) \Rightarrow \int_{{-{tex(b)}}}^{{{tex(b)}}} f({tex(x)})\,d{tex(x)} = 0")
-            value, method = sp.Integer(0), "odd"
+            cand_ver = V.verify_definite(sp.Integer(0), expr, x, a, b, numeric)
+            if cand_ver["verified"] or cand_ver.get("max_error") is None:
+                steps.add("Odd-function symmetry", f"f(−{x}) = −f({x}) and the interval [{pt(a)}, {pt(b)}] is symmetric about 0, "
+                          "so the areas on each side cancel.",
+                          rf"f(-{tex(x)}) = -f({tex(x)}) \Rightarrow \int_{{-{tex(b)}}}^{{{tex(b)}}} f({tex(x)})\,d{tex(x)} = 0")
+                value, method, ver = sp.Integer(0), "odd", cand_ver
         # 3. King's property: I = ∫ f(a+b-x) dx, so 2I = ∫ [f(x) + f(a+b-x)] dx.
         if value is None and a.is_finite and b.is_finite:
             reflected = expr.subs(x, a + b - x)
@@ -709,49 +739,56 @@ def solve_definite(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, b: sp.Expr) -> dict:
                 if half is not None:
                     half = aux(sp.simplify, half, default=half)
                 if half is not None and not half.has(sp.Integral) and half.is_finite:
-                    steps.add("King's Property", "Replacing x by a + b − x does not change a definite integral. "
-                              "Adding the two forms of I often cancels the hard part.",
-                              rf"I = \int_{{a}}^{{b}} f(x)\,dx = \int_{{a}}^{{b}} f(a+b-x)\,dx \;\Rightarrow\; "
-                              rf"2I = \int_{{a}}^{{b}} \left[f(x) + f(a+b-x)\right]dx")
-                    steps.add("Reflect the integrand", f"Here a + b = {pt(sp.simplify(a + b))}, so f(a + b − {x}) = {pt(reflected)}.",
-                              rf"f({tex(sp.simplify(a + b - x))}) = {tex(reflected)}")
-                    steps.add("Add f(x) and f(a + b − x)", "The two terms combine into a function we can integrate.",
-                              rf"{tex(expr)} + {tex(reflected)} = {tex(summed)}")
-                    steps.add("Integrate and halve", "Integrate the simpler sum, then divide by 2.",
-                              rf"I = \frac{{1}}{{2}}\int_{{{tex(a)}}}^{{{tex(b)}}} {tex(summed)}\,d{tex(x)} = {tex(half)}")
-                    value, method = half, "king"
+                    cand_ver = V.verify_definite(half, expr, x, a, b, numeric)
+                    if cand_ver["verified"]:
+                        steps.add("King's Property", "Replacing x by a + b − x does not change a definite integral. "
+                                  "Adding the two forms of I often cancels the hard part.",
+                                  rf"I = \int_{{a}}^{{b}} f(x)\,dx = \int_{{a}}^{{b}} f(a+b-x)\,dx \;\Rightarrow\; "
+                                  rf"2I = \int_{{a}}^{{b}} \left[f(x) + f(a+b-x)\right]dx")
+                        steps.add("Reflect the integrand", f"Here a + b = {pt(sp.simplify(a + b))}, so f(a + b − {x}) = {pt(reflected)}.",
+                                  rf"f({tex(sp.simplify(a + b - x))}) = {tex(reflected)}")
+                        steps.add("Add f(x) and f(a + b − x)", "The two terms combine into a function we can integrate.",
+                                  rf"{tex(expr)} + {tex(reflected)} = {tex(summed)}")
+                        steps.add("Integrate and halve", "Integrate the simpler sum, then divide by 2.",
+                                  rf"I = \frac{{1}}{{2}}\int_{{{tex(a)}}}^{{{tex(b)}}} {tex(summed)}\,d{tex(x)} = {tex(half)}")
+                        value, method, ver = half, "king", cand_ver
         # 4. High-precision numerical integration.
         if value is None:
-            num = _quad(expr, x, a, b)
-            if num is None:
+            sq, serr, mq = numeric
+            if sq is None and mq is None:
                 raise MathInputError("This definite integral could not be evaluated. It may diverge, for example when "
                                      "the function is undefined inside the interval.")
-            exact = _exact_from_numeric(num)
-            steps.add("Numerical integration", "Compute the integral numerically with 30-digit adaptive quadrature (mpmath).",
-                      rf"{head} \approx {sp.N(num, 20)}")
-            if exact is not None:
+            best = sp.Float(mq, 30) if mq is not None else sp.Float(sq, 17)
+            steps.add("Numerical integration", "Compute the integral numerically with SciPy quad and 30-digit adaptive quadrature (mpmath).",
+                      rf"{head} \approx {sp.N(best, 20)}")
+            exact = _exact_from_numeric(best)
+            if exact is not None and V.verify_definite(exact, expr, x, a, b, numeric)["verified"]:
                 steps.add("Recognise the exact value", f"The number matches {pt(exact)} to more than 20 digits.",
-                          rf"{sp.N(num, 20)} = {tex(exact)}")
+                          rf"{sp.N(best, 20)} = {tex(exact)}")
                 value, method = exact, "numeric_exact"
+                ver = V.verify_definite(exact, expr, x, a, b, numeric)
             else:
-                value, method = sp.Float(num, 15), "numeric"
+                value, method = sp.Float(best, 15), "numeric"
+                if sq is not None and mq is not None:
+                    diff = abs(sq - float(mq))
+                    ok = diff <= max(1e-10 * max(1.0, abs(sq)), 10 * (serr or 0))
+                    ver = V.result(ok, "SciPy quad + mpmath quad",
+                                   f"Numerical result: SciPy quad = {sq:.15g} (error estimate {V.fmt_err(serr)}) and 30-digit mpmath quad agree (diff {V.fmt_err(diff)}); no exact closed form was matched." if ok else
+                                   f"SciPy quad ({sq:.15g}) and mpmath quad disagree by {V.fmt_err(diff)}, so the numerical value is uncertain.", diff)
+                else:
+                    ver = V.result(False, "numerical fallback", "Only one numerical method could evaluate this integral, so it is not independently confirmed.")
 
-    if value in (sp.oo, -sp.oo, sp.zoo):
+    if value is not None and value in (sp.oo, -sp.oo, sp.zoo):
         steps.add("Conclusion", "The integral diverges (its value is infinite).", f"{head} = {tex(value)}")
-    elif method != "numeric":
-        check = _quad(expr, x, a, b)
-        if check is not None and value.is_number:
-            diff = aux(lambda: abs(float(sp.N(value - check, 30))), default=None)
-            if diff is not None and diff < 1e-9 * max(1.0, abs(float(check))):
-                steps.add("Verify numerically", "A 30-digit numerical integral agrees with the exact answer.",
-                          rf"{tex(value)} \approx {sp.N(check, 15)}")
+        ver = V.result(numeric[0] is None and numeric[2] is None, "SciPy quad", "SciPy quad cannot integrate it to a finite value, consistent with divergence."
+                       if numeric[0] is None and numeric[2] is None else "A numerical integral returned a finite value, which contradicts divergence.")
     if method == "numeric":
         steps.add("Final result", f"≈ {sp.N(value, 15)} (no simpler exact form was found)", rf"{head} \approx {sp.N(value, 15)}")
         return result("Definite integral", head, steps, f"≈ {sp.N(value, 15)}", rf"{head} \approx {sp.N(value, 15)}",
-                      value=str(value), _value=value, _method=method)
+                      value=str(value), _value=value, _method=method, verification=ver)
     steps.add("Final result", f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}")
     return result("Definite integral", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}",
-                  value=str(value), _value=value, _method=method)
+                  value=str(value), _value=value, _method=method, verification=ver)
 
 
 # ---------------------------------------------------------------------------
@@ -836,16 +873,18 @@ def solve_limit(expr: sp.Expr, x: sp.Symbol, point: sp.Expr, direction: str) -> 
             steps.add("Conclusion", "The one-sided limits are different, so the two-sided limit does not exist.",
                       rf"{head}\ \text{{does not exist}}")
             return result("Limit", head, steps, "The limit does not exist (left and right limits differ).",
-                          rf"{head}\ \text{{does not exist}}")
+                          rf"{head}\ \text{{does not exist}}", verification=checked(V.verify_limit, None, expr, x, point, "+-"))
         value = right
     else:
         value = sp.limit(expr, x, point, direction)
     if isinstance(value, sp.AccumBounds):
         steps.add("Conclusion", f"The function keeps oscillating between {pt(value.min)} and {pt(value.max)}, so there is no single limit.")
-        return result("Limit", head, steps, "The limit does not exist (the function oscillates).", rf"{head}\ \text{{does not exist}}")
+        return result("Limit", head, steps, "The limit does not exist (the function oscillates).", rf"{head}\ \text{{does not exist}}",
+                      verification=V.result(False, "Numerical sequences", "The function oscillates, so no numerical sequence can settle; the result comes from SymPy's bounded-oscillation analysis only."))
     value = sp.simplify(value)
+    ver = checked(V.verify_limit, value, expr, x, point, direction)
     steps.add("Final result", f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}")
-    return result("Limit", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}", value=str(value))
+    return result("Limit", head, steps, f"{pt(value)}{approx_text(value)}", f"{head} = {tex(value)}", value=str(value), verification=ver)
 
 
 # ---------------------------------------------------------------------------
@@ -891,7 +930,8 @@ def trig_simplify(expr: sp.Expr) -> dict:
         current = expr
         steps.add("Already simple", "The original expression is already in its simplest form.")
     steps.add("Final simplified result", pt(current), f"{tex(expr)} = {tex(current)}")
-    return result("Simplify", tex(expr), steps, pt(current), f"{tex(expr)} = {tex(current)}")
+    return result("Simplify", tex(expr), steps, pt(current), f"{tex(expr)} = {tex(current)}",
+                  verification=pev_check(expr, current, "the simplified form and the original"))
 
 
 def trig_expand(expr: sp.Expr) -> dict:
@@ -924,7 +964,8 @@ def trig_expand(expr: sp.Expr) -> dict:
         steps.add("Multiply out", "Expand the products algebraically.", f"{tex(expanded)} = {tex(multiplied)}")
         expanded = multiplied
     steps.add("Final expanded result", pt(expanded), f"{tex(expr)} = {tex(expanded)}")
-    return result("Expand", tex(expr), steps, pt(expanded), f"{tex(expr)} = {tex(expanded)}")
+    return result("Expand", tex(expr), steps, pt(expanded), f"{tex(expr)} = {tex(expanded)}",
+                  verification=pev_check(expr, expanded, "the expanded form and the original"))
 
 
 def numeric_roots_in(f_expr: sp.Expr, x: sp.Symbol, lo: float, hi: float, samples: int = 400) -> List[float]:
@@ -955,16 +996,25 @@ def trig_solve(eq: sp.Eq, x: sp.Symbol) -> dict:
             return result("Solve trig equation", head, steps, f"True for all real {x}", rf"{tex(x)} \in \mathbb{{R}}")
         raise MathInputError(f"The equation does not contain {x}. Check the variable.")
 
-    general = sp.solveset(expr, x, sp.S.Reals)
-    principal = sp.solveset(expr, x, sp.Interval.Ropen(0, 2 * sp.pi))
-    if isinstance(general, sp.ConditionSet) or isinstance(principal, sp.ConditionSet):
-        roots = numeric_roots_in(expr, x, 0.0, 2 * math.pi)
+    general = aux(lambda: sp.solveset(expr, x, sp.S.Reals), timeout=8.0)
+    principal = aux(lambda: sp.solveset(expr, x, sp.Interval.Ropen(0, 2 * sp.pi)), timeout=8.0)
+    if general is None or principal is None or isinstance(general, sp.ConditionSet) or isinstance(principal, sp.ConditionSet):
+        period = aux(lambda: sp.periodicity(expr, x), default=None)
+        lo, hi, where = (0.0, float(sp.N(period)), "one period [0, " + pt(period) + ")") if period is not None and period.is_number \
+            else (-50.0, 50.0, "[−50, 50]")
+        roots = aux(V.numeric_real_roots, expr, x, lo, hi, timeout=10.0, default=[]) or []
         if not roots:
-            raise MathInputError("SymPy could not solve this equation and no numeric solutions were found in [0, 2π).")
-        nums = ", ".join(f"{r:.6g}" for r in roots)
-        steps.add("Solve numerically", "There is no neat exact formula, so solve numerically in [0, 2π).",
-                  rf"{tex(x)} \approx " + ",\\ ".join(f"{r:.6g}" for r in roots))
-        return result("Solve trig equation", head, steps, f"{x} ≈ {nums} (in [0, 2π))", rf"{tex(x)} \approx " + ",\\ ".join(f"{r:.6g}" for r in roots))
+            raise MathInputError(f"SymPy could not solve this equation and no real solutions were found numerically in {where}.")
+        nums = ", ".join(f"{r:.10g}" for r in roots)
+        steps.add("Numerical fallback (SciPy brentq)", f"There is no exact formula, so real roots in {where} are bracketed by sign changes "
+                  "and refined with scipy.optimize.brentq.", rf"{tex(x)} \approx " + ",\\ ".join(f"{r:.10g}" for r in roots))
+        kept, rejected, worst = V.filter_roots(eq.lhs, eq.rhs, x, [sp.Float(r, 17) for r in roots])
+        steps.add("Check", f"|LHS − RHS| < 1e-8 at every root (max {V.fmt_err(worst)}).",
+                  ",\\ ".join(rf"\left|{tex(expr.subs(x, sp.Float(r, 8)))}\right| \approx 0" for r in roots[:3]))
+        ver = V.result(bool(kept) and not rejected, "SciPy brentq + substitution",
+                       f"Verified numerically: scipy.optimize.brentq root(s) satisfy |LHS − RHS| < 1e-8 (max {V.fmt_err(worst)})", worst)
+        return result("Solve trig equation", head, steps, f"{x} ≈ {nums}" + (" in " + where if period is not None else ""),
+                      rf"{tex(x)} \approx " + ",\\ ".join(f"{r:.10g}" for r in roots), solutions=[str(r) for r in roots], verification=ver)
     if general == sp.S.EmptySet:
         steps.add("No real solution", "The equation has no real solutions (for example, sin and cos are always between −1 and 1).",
                   r"\varnothing")
@@ -983,9 +1033,23 @@ def trig_solve(eq: sp.Eq, x: sp.Symbol) -> dict:
                           rf"{tex(eq.lhs.subs(x, s))} = {tex(eq.rhs.subs(x, s))}")
                 if steps.full:
                     break
+        kept, rejected, worst = V.filter_roots(eq.lhs, eq.rhs, x, sols)
+        n_extra = sp.Symbol("n", integer=True)
+        gen_ok = True
+        if isinstance(general, sp.Union) or isinstance(general, sp.ImageSet):
+            for part in (general.args if isinstance(general, sp.Union) else [general]):
+                if isinstance(part, sp.ImageSet):
+                    lam = part.lamda
+                    for k in (-2, 3):
+                        member = lam(k)
+                        ok_k, _, _ = V.check_root(eq.lhs, eq.rhs, x, member)
+                        gen_ok = gen_ok and ok_k
+        ver = V.result(not rejected and gen_ok, "Substitution",
+                       f"Verified: each solution in [0, 2π) and sample members of the general solution (n = −2, 3) satisfy LHS − RHS = 0 (max residual {V.fmt_err(worst)})"
+                       if not rejected and gen_ok else "A listed solution failed substitution into the equation.", worst)
         return result("Solve trig equation", head, steps, f"{x} = {sol_txt} in [0, 2π)",
                       rf"{tex(x)} = {sol_tex}\quad \text{{in }} [0, 2\pi)",
-                      general_latex=rf"{tex(x)} \in {tex(general)}", solutions=[str(s) for s in sols])
+                      general_latex=rf"{tex(x)} \in {tex(general)}", solutions=[str(s) for s in sols], verification=ver)
     steps.add("Final result", "", rf"{tex(x)} \in {tex(general)}")
     return result("Solve trig equation", head, steps, pt(general), rf"{tex(x)} \in {tex(general)}")
 
@@ -1005,6 +1069,38 @@ def verify_solutions(eq: sp.Eq, x: sp.Symbol, sols, steps: Steps) -> None:
                       rf"{tex(eq.lhs.subs(x, shown))} = {tex(lhs_val)}\ \checkmark")
 
 
+def _excluded_values(eq: sp.Eq, x: sp.Symbol) -> list:
+    out = []
+    for side in (eq.lhs, eq.rhs):
+        for d in {sp.fraction(sp.together(t))[1] for t in sp.Add.make_args(side)}:
+            if d.has(x):
+                out += [r for r in (aux(lambda: sp.solve(d, x), default=[]) or []) if r not in out]
+    return out
+
+
+def identity_result(eq: sp.Eq, x: sp.Symbol, head: str, steps: Steps) -> dict:
+    excluded = _excluded_values(eq, x)
+    if excluded:
+        ex = ", ".join(pt(e) for e in excluded)
+        steps.add("Identity (with excluded values)", f"Both sides are equal wherever they are defined, so every {x} works except {x} = {ex}, "
+                  "which makes a denominator zero.", rf"{tex(x)} \in \mathbb{{R}} \setminus \{{{', '.join(tex(e) for e in excluded)}\}}")
+        ans_t, ans_l = f"All {x} except {x} = {ex}", rf"{tex(x)} \in \mathbb{{R}} \setminus \{{{', '.join(tex(e) for e in excluded)}\}}"
+    else:
+        steps.add("Identity", "Both sides are always equal, so every value is a solution.")
+        ans_t, ans_l = f"All values of {x}", rf"{tex(x)} \in \mathbb{{C}}"
+    return result("Solve equation", head, steps, ans_t, ans_l, verification=pev_check(eq.lhs, eq.rhs, "the left and right sides"))
+
+
+def no_solution_check(eq: sp.Eq, constant: sp.Expr) -> dict:
+    """'No solution' is confirmed when LHS − RHS equals a non-zero constant at random points."""
+    if constant.free_symbols or constant == 0:
+        return V.result(False, "PEV", "Could not confirm that the equation has no solution.")
+    v = pev_check(eq.lhs - eq.rhs, constant, "LHS − RHS and the non-zero constant " + pt(constant))
+    if v["verified"]:
+        v["details"] += ", so LHS − RHS is never 0"
+    return v
+
+
 def algebra_solve(eq: sp.Eq, var: Optional[str]) -> dict:
     steps = Steps()
     expr = eq.lhs - eq.rhs
@@ -1013,11 +1109,10 @@ def algebra_solve(eq: sp.Eq, var: Optional[str]) -> dict:
     steps.add("Interpret the input", f"Solve {pt(eq.lhs)} = {pt(eq.rhs)} for {x}.", head)
     if x not in expr.free_symbols:
         if sp.simplify(expr) == 0:
-            steps.add("Identity", "Both sides are always equal, so every value is a solution.")
-            return result("Solve equation", head, steps, f"All values of {x}", rf"{tex(x)} \in \mathbb{{C}}")
+            return identity_result(eq, x, head, steps)
         if not expr.free_symbols:
             steps.add("Contradiction", f"Moving everything to one side leaves {pt(expr)} = 0, which is never true.", f"{tex(expr)} = 0")
-            return result("Solve equation", head, steps, "No solution", r"\text{No solution}")
+            return result("Solve equation", head, steps, "No solution", r"\text{No solution}", verification=no_solution_check(eq, expr))
         raise MathInputError(f"The equation does not contain the variable {x}.")
 
     num, den = sp.fraction(sp.together(expr))
@@ -1036,10 +1131,10 @@ def algebra_solve(eq: sp.Eq, var: Optional[str]) -> dict:
         degree = poly.degree()
         if degree <= 0:
             if standard == 0:
-                steps.add("Identity", "The equation simplifies to 0 = 0, so every value works.")
-                return result("Solve equation", head, steps, f"All values of {x}", rf"{tex(x)} \in \mathbb{{C}}")
-            steps.add("Contradiction", f"The equation simplifies to {pt(standard)} = 0, which is never true.")
-            return result("Solve equation", head, steps, "No solution", r"\text{No solution}")
+                return identity_result(eq, x, head, steps)
+            steps.add("Contradiction", f"The equation simplifies to {pt(standard)} = 0, which is never true" +
+                      (f" (and {x} = {', '.join(pt(e) for e in excluded)} is not allowed because it makes a denominator zero)." if excluded else "."))
+            return result("Solve equation", head, steps, "No solution", r"\text{No solution}", verification=no_solution_check(eq, standard))
         if degree == 1:
             a, b = poly.all_coeffs()
             steps.add("Identify a linear equation", f"It has the form a·{x} + b = 0 with a = {pt(a)}, b = {pt(b)}.",
@@ -1105,27 +1200,75 @@ def algebra_solve(eq: sp.Eq, var: Optional[str]) -> dict:
                       ",\\quad ".join(f"{tex(x)} = {tex(s)}" for s in sols))
     else:
         steps.add("Solve", "This is not a polynomial equation, so SymPy's general solver is used.")
-        if expr.has(sp.Abs):
-            xr = sp.Symbol(x.name, real=True)
-            steps.add("Split the absolute value", "|u| = c means u = c or u = −c, so solve over the real numbers.")
-            sols = [s_.subs(xr, x) for s_ in sp.solve(sp.Eq(eq.lhs.subs(x, xr), eq.rhs.subs(x, xr)), xr)]
-        else:
-            sols = list(sp.solve(sp.Eq(eq.lhs, eq.rhs), x))
+        sols, candidates = [], []
+        try:
+            if expr.has(sp.Abs):
+                xr = sp.Symbol(x.name, real=True)
+                steps.add("Split the absolute value", "|u| = c means u = c or u = −c, so solve over the real numbers.")
+                sols = [s_.subs(xr, x) for s_ in sp.solve(sp.Eq(eq.lhs.subs(x, xr), eq.rhs.subs(x, xr)), xr)]
+            else:
+                sols = list(aux(lambda: sp.solve(sp.Eq(eq.lhs, eq.rhs), x), timeout=8.0, default=[]) or [])
+                # Unchecked candidates (e.g. from squaring both sides) are tested independently below.
+                candidates = list(aux(lambda: sp.solve(sp.Eq(eq.lhs, eq.rhs), x, check=False), timeout=8.0, default=[]) or [])
+                # Radical equations: square away the roots to get every candidate, then let the checker reject extras.
+                from sympy.solvers.solvers import unrad
+                ur = aux(lambda: unrad(sp.together(expr), x), timeout=6.0)
+                if ur and not ur[1]:
+                    poly_cands = aux(lambda: sp.solve(ur[0], x), timeout=6.0, default=[]) or []
+                    if poly_cands:
+                        steps.add("Remove the radicals", "Isolate the root and square both sides. Squaring can add extra roots, so every candidate is checked afterwards.",
+                                  f"{tex(sp.expand(ur[0]))} = 0")
+                        candidates += [c for c in poly_cands if c not in candidates]
+        except (NotImplementedError, ValueError, TypeError):
+            sols = []
+        extra = [c for c in candidates if all(aux(lambda: sp.simplify(c - s_) != 0, default=True) for s_ in sols)]
+        rejected_extra = []
+        if extra:
+            kept_extra, rejected_extra, _ = V.filter_roots(eq.lhs, eq.rhs, x, extra)
+            if eq.lhs.has(sp.Pow) or eq.rhs.has(sp.Pow):
+                steps.add("Candidate roots", "Removing roots/logs (for example squaring both sides) can create extra candidates, so every candidate is checked.",
+                          ",\\quad ".join(f"{tex(x)} = {tex(c)}" for c in list(sols) + extra))
+            for r, why in rejected_extra:
+                steps.add(f"Reject extraneous root {x} = {pt(r)}", f"Substituting {x} = {pt(r)} into the original equation gives {why}, so it is not a solution.",
+                          rf"{tex(eq.lhs.subs(x, r))} \ne {tex(eq.rhs.subs(x, r))}")
+            sols += kept_extra
         if not sols:
-            raise MathInputError("No solution could be found for this equation.")
+            roots = aux(V.numeric_real_roots, expr, x, -50.0, 50.0, timeout=10.0, default=[]) or []
+            if not roots:
+                raise MathInputError("No solution could be found for this equation, symbolically or numerically in [−50, 50].")
+            steps.add("Numerical fallback (SciPy brentq)", "SymPy has no exact formula, so real roots are bracketed by sign changes on [−50, 50] "
+                      "and refined with scipy.optimize.brentq.", rf"{tex(x)} \approx " + ",\\ ".join(f"{r:.10g}" for r in roots))
+            sols = [sp.Float(r, 15) for r in roots]
     if excluded:
         kept = [s for s in sols if all(sp.simplify(s - e) != 0 for e in excluded)]
         if len(kept) != len(sols):
             steps.add("Reject excluded values", f"{x} cannot make the denominator zero ({', '.join(pt(e) for e in excluded)}).")
         sols = kept
+    # Independent check: substitute every root into LHS − RHS (symbolically and at 40-digit precision).
+    sols, rejected, worst = V.filter_roots(eq.lhs, eq.rhs, x, sols)
+    pre_rejected = locals().get("rejected_extra") or []
+    for r, why in rejected:
+        steps.add(f"Reject extraneous root {x} = {pt(r)}", f"Substituting it back gives {why}.")
     verify_solutions(eq, x, sols, steps)
     if not sols:
         steps.add("Final result", "No solution.")
-        return result("Solve equation", head, steps, "No solution", r"\text{No solution}")
-    ans_txt = ", ".join(f"{x} = {pt(s)}" for s in sols)
-    ans_tex = ",\\quad ".join(f"{tex(x)} = {tex(s)}" for s in sols)
+        return result("Solve equation", head, steps, "No solution", r"\text{No solution}",
+                      verification=V.result(bool(rejected), "Substitution", "Every candidate failed substitution into the original equation." if rejected
+                                            else "No candidate roots were found to check."))
+    symbolic = [s for s in sols if s.free_symbols]
+    numeric_only = any(s.has(sp.Float) for s in sols)
+    rej_txt = ("; rejected extraneous " + ", ".join(f"{x} = {pt(r)}" for r, _ in pre_rejected + rejected)) if (rejected or pre_rejected) else ""
+    if symbolic:
+        ver = V.result(False, "Substitution", "Some roots contain parameters, so they could not be checked numerically.")
+    elif numeric_only:
+        how = "found by scipy.optimize.brentq" if "brentq" in str(steps.items) else "(numerical roots)"
+        ver = V.result(True, "Numerical substitution", f"Verified numerically: |LHS − RHS| < 1e-8 at every root {how} (max {V.fmt_err(worst)}){rej_txt}", worst)
+    else:
+        ver = V.result(True, "Substitution", f"Verified: every root substituted into LHS − RHS gives 0 (max residual {V.fmt_err(worst)}){rej_txt}", worst)
+    ans_txt = ", ".join(f"{x} = {pt(s)}" if not s.has(sp.Float) else f"{x} ≈ {pt(sp.N(s, 10))}" for s in sols)
+    ans_tex = ",\\quad ".join(f"{tex(x)} = {tex(s)}" if not s.has(sp.Float) else rf"{tex(x)} \approx {tex(sp.N(s, 10))}" for s in sols)
     steps.add("Final result", ans_txt, ans_tex)
-    return result("Solve equation", head, steps, ans_txt, ans_tex, solutions=[str(s) for s in sols])
+    return result("Solve equation", head, steps, ans_txt, ans_tex, solutions=[str(s) for s in sols], verification=ver)
 
 
 def algebra_factor(expr: sp.Expr) -> dict:
@@ -1147,7 +1290,8 @@ def algebra_factor(expr: sp.Expr) -> dict:
     if check == 0:
         steps.add("Check by expanding", "Multiplying the factors gives back the original expression.", f"{tex(factored)} = {tex(expanded)}")
     steps.add("Final factored form", pt(factored), f"{tex(expr)} = {tex(factored)}")
-    return result("Factor", tex(expr), steps, pt(factored), f"{tex(expr)} = {tex(factored)}")
+    return result("Factor", tex(expr), steps, pt(factored), f"{tex(expr)} = {tex(factored)}",
+                  verification=pev_check(expr, factored, "the factored form and the original"))
 
 
 def algebra_system(text: str) -> dict:
@@ -1201,7 +1345,8 @@ def algebra_system(text: str) -> dict:
             sols_tex.append(r"\left(" + t + r"\right)")
             steps.add(f"Solution {i}", sols_txt[-1], t)
         steps.add("Final result", "; ".join(sols_txt), r",\quad ".join(sols_tex))
-        return result("System of equations", head, steps, "; ".join(sols_txt), r",\quad ".join(sols_tex))
+        return result("System of equations", head, steps, "; ".join(sols_txt), r",\quad ".join(sols_tex),
+                      verification=checked(V.verify_system_solution, exprs, found))
     for s, v in pairs:
         if v == s:
             steps.add(f"Value of {s}", f"{s} is a free variable: it can be any number.", rf"{tex(s)} \in \mathbb{{R}}")
@@ -1215,7 +1360,11 @@ def algebra_system(text: str) -> dict:
     ans_txt = ", ".join(f"{s} = {pt(v)}" for s, v in pairs)
     ans_tex = ",\\quad ".join(f"{tex(s)} = {tex(v)}" for s, v in pairs)
     steps.add("Final result", ans_txt, ans_tex)
-    return result("System of equations", head, steps, ans_txt, ans_tex)
+    if all(not v.free_symbols for _, v in pairs) and len(pairs) == len(symbols):
+        ver = checked(V.verify_linear_system, A, B, sp.Matrix([v for _, v in pairs]))
+    else:
+        ver = V.result(False, "Substitution", "The system has infinitely many solutions (free parameters), so there is no single point to check numerically.")
+    return result("System of equations", head, steps, ans_txt, ans_tex, verification=ver)
 
 
 # ---------------------------------------------------------------------------
@@ -1716,7 +1865,7 @@ def detect_latex_structure(s: str) -> dict:
 
 def detect_text_structure(s: str) -> dict:
     s = s.strip()
-    m = re.match(r"^d(?:\^(\d+))?\s*/\s*d([a-z])(?:\^\d+)?\s*(.+)$", s, flags=re.IGNORECASE)
+    m = re.match(r"^d(?:\^(\d+))?\s*/\s*d(theta|phi|alpha|beta|[a-z])(?:\^\d+)?\s*(.+)$", s, flags=re.IGNORECASE)
     if m:
         return {"kind": "derivative", "body": m.group(3), "var": m.group(2), "order": int(m.group(1) or 1)}
     m = re.match(r"^(?:integrate|integral|int|∫)\s*(.+)$", s, flags=re.IGNORECASE)
@@ -1726,7 +1875,7 @@ def detect_text_structure(s: str) -> dict:
         if fm:
             lower, upper, body = fm.group(1), fm.group(2), body[:fm.start()]
         var = "x"
-        dm = re.search(r"\s*\bd([a-z])\s*$", body)
+        dm = re.search(r"\s*\bd(theta|phi|alpha|beta|[a-z])\s*$", body)
         if dm:
             var, body = dm.group(1), body[:dm.start()]
         if lower is not None:
@@ -1778,6 +1927,22 @@ def aux(func: Callable, *args, timeout: float = 4.0, default=None):
         return future.result(timeout=timeout)
     except Exception:
         return default
+
+
+def checked(func: Callable, *args, timeout: float = 10.0) -> dict:
+    """Run an independent verification with its own time limit; a timeout or crash counts as unverified."""
+    v = aux(func, *args, timeout=timeout)
+    if isinstance(v, dict) and "verified" in v:
+        return v
+    return V.result(False, "timeout", "The independent check did not finish in time, so this answer is not marked as verified.")
+
+
+def pev_check(original: sp.Expr, answer: sp.Expr, what: str = "the answer and the original expression") -> dict:
+    v = checked(V.pev_equal, original, answer, None, V.N_POINTS, V.TOL, 20260, True, what)
+    if v["verified"]:
+        n = v["details"].split(" at ")[1].split(" random")[0] if " at " in v["details"] else str(V.N_POINTS)
+        v["details"] = f"Verified via {v['method']}: {what} agree at {n} random points (max error {V.fmt_err(v['max_error'])})"
+    return v
 
 
 def form(label: str, expr) -> dict:
@@ -1979,12 +2144,13 @@ def solve_problem(raw: str, fmt: str, mode: str, variable: Optional[str]) -> dic
             rx = sp.Symbol(x.name, real=True)
             res = sp.diff(expr.subs(x, rx), rx, int(structure.get("order", 1))).subs(rx, x)
             res = aux(sp.simplify, res) or res
+            out["verification"] = checked(V.verify_derivative, res, expr, x, int(structure.get("order", 1)))
             forms = alternate_forms(res, x)
             label = f"Derivative of {pt(expr)} with respect to {x}" + (f" (order {structure.get('order')})" if structure.get("order", 1) > 1 else "")
             graph = graph_spec([expr, res], [f"f({x}) = {pt(expr)}", f"f'({x}) = {pt(res)}"], x)
         elif kind == "integral":
             out = solve_indefinite(expr, x)
-            res = aux(lambda: sp.integrate(expr, x), timeout=6.0)
+            res = out.pop("_F", None)
             forms = alternate_forms(res, x) if res is not None else []
             label = f"Indefinite integral of {pt(expr)} with respect to {x}"
             graph = graph_spec([expr, res], [f"f({x}) = {pt(expr)}", f"F({x}) = {pt(res)}"], x)
@@ -2142,7 +2308,44 @@ def evaluate_numeric(text: str) -> dict:
     if value != num and num.is_number:
         steps.add("Decimal approximation", f"{pt(value)} ≈ {num}", rf"{tex(value)} \approx {tex(num)}")
     steps.add("Final result", pt(value), f"{shown_tex} = {tex(value)}")
-    return result("Evaluate", shown_tex, steps, pt(value) + approx_text(value), f"{shown_tex} = {tex(value)}", value=str(value))
+    return result("Evaluate", shown_tex, steps, pt(value) + approx_text(value), f"{shown_tex} = {tex(value)}", value=str(value),
+                  verification=checked(V.verify_value, shown_expr, value))
+
+
+def verify_graph_data(exprs: List[sp.Expr], x: sp.Symbol, data: dict) -> dict:
+    """Re-evaluate sampled points with 30-digit mpmath and check every reported root."""
+    import random as _random
+    rng, worst, count, roots_checked = _random.Random(99), 0.0, 0, 0
+    for e, tr in zip(exprs, data["traces"]):
+        fm = sp.lambdify(x, e, modules=["mpmath"])
+        idx = [i for i, yv in enumerate(tr["y"]) if yv is not None and math.isfinite(yv) and abs(yv) < 1e6]
+        for i in rng.sample(idx, min(15, len(idx))):
+            try:
+                with mpmath.workdps(30):
+                    ref = mpmath.mpmathify(fm(mpmath.mpf(tr["x"][i])))
+            except Exception:
+                continue
+            if isinstance(ref, mpmath.mpc):
+                if abs(ref.imag) > 1e-12:
+                    continue
+                ref = ref.real
+            worst = max(worst, float(abs(ref - tr["y"][i]) / max(1, abs(ref))))
+            count += 1
+        for r in tr.get("roots") or []:
+            try:
+                with mpmath.workdps(30):
+                    val = abs(mpmath.mpmathify(fm(mpmath.mpf(r))))
+            except Exception:
+                return V.result(False, "Graph sampling", f"A reported root x = {r:.6g} is not in the domain of the function.")
+            if val > 1e-6:
+                return V.result(False, "Graph sampling", f"A reported root x = {r:.6g} does not satisfy f(x) = 0 (|f| = {float(val):.1e}).")
+            roots_checked += 1
+    if count < 5:
+        return V.result(False, "Graph sampling", "Too few plotted points could be re-evaluated.")
+    ok = worst < 1e-6
+    return V.result(ok, "Graph sampling", f"Verified: {count} plotted points re-evaluated with 30-digit mpmath (max error {V.fmt_err(worst)})"
+                    + (f" and {roots_checked} root(s) satisfy f(x) = 0" if roots_checked else "") if ok else
+                    f"Plotted points differ from a 30-digit re-evaluation (max error {V.fmt_err(worst)}).", worst)
 
 
 def solve_graph_mode(parts: List[str], input_latex: Optional[str]) -> dict:
@@ -2156,7 +2359,8 @@ def solve_graph_mode(parts: List[str], input_latex: Optional[str]) -> dict:
     for s in data["steps"]:
         steps.add(s["title"], s["text"], s["latex"])
     answer_latex = r",\quad ".join(f"y = {tex(e)}" for e in exprs)
-    out = result("Graph", answer_latex, steps, "; ".join(f"y = {pt(e)}" for e in exprs), answer_latex)
+    out = result("Graph", answer_latex, steps, "; ".join(f"y = {pt(e)}" for e in exprs), answer_latex,
+                 verification=checked(verify_graph_data, exprs, x, data))
     graph = graph_spec(exprs, [f"y = {pt(e)}" for e in exprs], x)
     props = key_properties(exprs[0], x) if len(exprs) == 1 else [
         {"label": f"Function {i}", "latex": f"y = {tex(e)}", "text": pt(e)} for i, e in enumerate(exprs, 1)]
@@ -2184,6 +2388,7 @@ def build_card_response(kind: str, out: dict, input_latex: Optional[str], label:
         "properties": props,
         "value": out.get("value"),
         "solutions": out.get("solutions"),
+        "verification": out.get("verification"),
     }
 
 # ---------------------------------------------------------------------------
@@ -2262,6 +2467,9 @@ def normalize_text(text: str) -> str:
     for pat in FILLER_PATTERNS:
         text = re.sub(pat, "", text, flags=re.IGNORECASE)
     text = re.sub(r"\bln\b", "log", text)
+    # sin^-1(x) / sin^(-1)(x) / sin⁻¹(x) mean the inverse function, not 1/sin(x).
+    text = re.sub(r"\b(sinh|cosh|tanh|sin|cos|tan|sec|csc|cot)\s*\^\s*\(?\s*-\s*1\s*\)?", lambda m: "a" + m.group(1), text)
+    text = rewrite_log_bases(text)
     text = rewrite_function_powers(text)
     return text.strip()
 
@@ -2359,7 +2567,7 @@ def parse_matrix(literal: str) -> sp.Matrix:
 MATRIX_KEYWORDS = [
     ("eigenvector", "eigenvectors"), ("eigen vector", "eigenvectors"), ("eigenvalue", "eigenvalues"),
     ("eigen value", "eigenvalues"), ("characteristic polynomial", "charpoly"), ("determinant", "det"),
-    ("det", "det"), ("inverse", "inverse"), ("invert", "inverse"), ("transpose", "transpose"),
+    ("det", "det"), ("inverse", "inverse"), ("invert", "inverse"), ("inv", "inverse"), ("transpose", "transpose"),
     ("reduced row echelon", "rref"), ("row echelon", "rref"), ("row reduce", "rref"), ("rref", "rref"),
     ("rank", "rank"), ("trace", "trace"), ("null space", "nullspace"), ("nullspace", "nullspace"),
     ("kernel", "nullspace"),
@@ -2404,8 +2612,9 @@ def solve_matrix_problem(text: str) -> dict:
 
 
 def la_result(title: str, label: str, head: str, steps: Steps, answer_text: str, answer_latex: str,
-              forms: List[dict] = None, props: List[dict] = None, numeric: Optional[str] = None) -> dict:
-    out = result(title, head, steps, answer_text, answer_latex)
+              forms: List[dict] = None, props: List[dict] = None, numeric: Optional[str] = None,
+              verification: Optional[dict] = None) -> dict:
+    out = result(title, head, steps, answer_text, answer_latex, verification=verification)
     card = build_card_response("linear_algebra", out, None, label, forms or [], None, props or [])
     card["numeric_value"] = numeric
     return card
@@ -2457,7 +2666,8 @@ def matrix_det(A: sp.Matrix) -> dict:
     note = "det ≠ 0, so the matrix is invertible." if det != 0 else "det = 0, so the matrix is singular (not invertible)."
     steps.add("Final result", note, f"{head} = {tex(det)}")
     return la_result("Determinant", f"Determinant of a {matrix_shape_text(A)} matrix", head, steps, pt(det),
-                     f"{head} = {tex(det)}", props=matrix_props(A), numeric=num_value(det) if not det.is_Integer else None)
+                     f"{head} = {tex(det)}", props=matrix_props(A), numeric=num_value(det) if not det.is_Integer else None,
+                     verification=V.verify_det(A, det))
 
 
 def matrix_inverse(A: sp.Matrix) -> dict:
@@ -2469,7 +2679,7 @@ def matrix_inverse(A: sp.Matrix) -> dict:
     if det == 0:
         steps.add("Conclusion", "det(A) = 0, so A is singular and has no inverse.")
         return la_result("Inverse", "Inverse of a matrix", head, steps, "The matrix is singular (no inverse).",
-                         r"\det A = 0 \Rightarrow A^{-1}\ \text{does not exist}", props=matrix_props(A))
+                         r"\det A = 0 \Rightarrow A^{-1}\ \text{does not exist}", props=matrix_props(A), verification=V.verify_det(A, det))
     inv = sp.simplify(A.inv())
     if A.rows == 2:
         a, b, c, d = A[0, 0], A[0, 1], A[1, 0], A[1, 1]
@@ -2486,7 +2696,8 @@ def matrix_inverse(A: sp.Matrix) -> dict:
     if check == sp.eye(A.rows):
         steps.add("Check", "Multiplying A by its inverse gives the identity matrix.", rf"A\,A^{{-1}} = {tex(check)}\ \checkmark")
     steps.add("Final result", "", f"{head} = {tex(inv)}")
-    return la_result("Inverse", "Inverse of a matrix", head, steps, pt(inv.tolist()), f"{head} = {tex(inv)}", props=matrix_props(A))
+    return la_result("Inverse", "Inverse of a matrix", head, steps, pt(inv.tolist()), f"{head} = {tex(inv)}", props=matrix_props(A),
+                     verification=V.verify_inverse(A, inv))
 
 
 def matrix_transpose(A: sp.Matrix) -> dict:
@@ -2495,7 +2706,37 @@ def matrix_transpose(A: sp.Matrix) -> dict:
     steps.add("Interpret the input", f"Transpose the {matrix_shape_text(A)} matrix.", head)
     steps.add("Swap rows and columns", "Row i of A becomes column i of Aᵀ, so entry (i, j) moves to (j, i).", r"(A^T)_{ij} = A_{ji}")
     steps.add("Final result", f"The result is {matrix_shape_text(A.T)}.", f"{head} = {tex(A.T)}")
-    return la_result("Transpose", "Transpose of a matrix", head, steps, pt(A.T.tolist()), f"{head} = {tex(A.T)}", props=matrix_props(A))
+    an = V._np(A)
+    return la_result("Transpose", "Transpose of a matrix", head, steps, pt(A.T.tolist()), f"{head} = {tex(A.T)}", props=matrix_props(A),
+                     verification=V.verify_matrix_equal(A.T, an.T, "numpy .T gives the same matrix") if an is not None else None)
+
+
+def verify_rref(A: sp.Matrix, R: sp.Matrix, pivots) -> dict:
+    """R must be in reduced row echelon form and have the same row space as A (NumPy rank test)."""
+    an, rn = V._np(A), V._np(R)
+    if an is None or rn is None:
+        return V.result(False, "NumPy", "The matrix has symbolic entries, so NumPy cannot cross-check it.")
+    form_ok = all(R[i, p] == 1 and all(R[k, p] == 0 for k in range(R.rows) if k != i) for i, p in enumerate(pivots))
+    ra, rr, rs = (int(np.linalg.matrix_rank(m)) for m in (an, rn, np.vstack([an, rn])))
+    ok = form_ok and ra == rr == rs
+    return V.result(ok, "NumPy row-space test", f"Verified: pivots are 1 with zeros above and below, and NumPy ranks agree (rank A = rank R = rank [A; R] = {ra}), so the row spaces match"
+                    if ok else "The RREF failed the row-space check.")
+
+
+def verify_matrix_expression(expr_text: str, mats: List[sp.Matrix], value: sp.Matrix) -> dict:
+    """Recompute the matrix expression with NumPy arrays."""
+    arrays = {f"M{i}": V._np(m) for i, m in enumerate(mats)}
+    if any(v is None for v in arrays.values()):
+        return V.result(False, "NumPy", "The matrices have symbolic entries, so NumPy cannot cross-check them.")
+    code = re.sub(r"transpose\(", "_T(", expr_text)
+    env = {"_T": lambda m: m.T, **{k: np.asmatrix(v) for k, v in arrays.items()}}
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            got = eval(compile(code, "<matrix>", "eval"), {"__builtins__": {}}, env)
+    except Exception:
+        return V.result(False, "NumPy", "NumPy could not recompute this matrix expression.")
+    return V.verify_matrix_equal(value, np.asarray(got), "NumPy recomputes the same matrix")
 
 
 def matrix_rref(A: sp.Matrix) -> dict:
@@ -2508,7 +2749,8 @@ def matrix_rref(A: sp.Matrix) -> dict:
     steps.add("Pivot columns", f"Pivots are in column(s) {', '.join(str(p + 1) for p in pivots) or 'none'}, so rank = {len(pivots)}.",
               rf"\text{{rank}} = {len(pivots)}")
     steps.add("Final result", "", f"{head} = {tex(R)}")
-    return la_result("RREF", "Reduced row echelon form", head, steps, pt(R.tolist()), f"{head} = {tex(R)}", props=matrix_props(A))
+    return la_result("RREF", "Reduced row echelon form", head, steps, pt(R.tolist()), f"{head} = {tex(R)}", props=matrix_props(A),
+                     verification=verify_rref(A, R, pivots))
 
 
 def matrix_rank(A: sp.Matrix) -> dict:
@@ -2518,7 +2760,11 @@ def matrix_rank(A: sp.Matrix) -> dict:
     R, pivots = A.rref()
     steps.add("Row reduce", "Reduce to row echelon form.", rf"{tex(A)} \sim {tex(R)}")
     steps.add("Count the pivots", f"There are {len(pivots)} pivot(s).", rf"{head} = {len(pivots)}")
-    return la_result("Rank", "Rank of a matrix", head, steps, str(len(pivots)), f"{head} = {len(pivots)}", props=matrix_props(A))
+    an = V._np(A)
+    nr = int(np.linalg.matrix_rank(an)) if an is not None else None
+    ver = V.result(nr == len(pivots), "numpy.linalg.matrix_rank", f"Cross-checked with numpy.linalg.matrix_rank = {nr}" if nr == len(pivots)
+                   else f"numpy.linalg.matrix_rank = {nr} disagrees.") if nr is not None else None
+    return la_result("Rank", "Rank of a matrix", head, steps, str(len(pivots)), f"{head} = {len(pivots)}", props=matrix_props(A), verification=ver)
 
 
 def matrix_trace(A: sp.Matrix) -> dict:
@@ -2528,7 +2774,12 @@ def matrix_trace(A: sp.Matrix) -> dict:
     diag = [A[i, i] for i in range(A.rows)]
     tr = sp.simplify(A.trace())
     steps.add("Add the diagonal", "", " + ".join(f"({tex(d)})" for d in diag) + f" = {tex(tr)}")
-    return la_result("Trace", "Trace of a matrix", head, steps, pt(tr), f"{head} = {tex(tr)}", props=matrix_props(A))
+    an = V._np(A)
+    ver = None
+    if an is not None:
+        d = abs(complex(np.trace(an)) - complex(sp.N(tr, 20)))
+        ver = V.result(d < 1e-9, "numpy.trace", f"Cross-checked with numpy.trace = {np.trace(an).real:.12g} (diff {V.fmt_err(d)})", d)
+    return la_result("Trace", "Trace of a matrix", head, steps, pt(tr), f"{head} = {tex(tr)}", props=matrix_props(A), verification=ver)
 
 
 def _eigen_steps(A: sp.Matrix, steps: Steps):
@@ -2562,7 +2813,8 @@ def matrix_eigenvalues(A: sp.Matrix) -> dict:
     numeric = ", ".join(n for n in nums if n) if any(not v.is_Integer for v, _ in ordered) else None
     steps.add("Final result", ans_txt, ans_tex)
     forms = [{"label": "Characteristic polynomial", "latex": f"p(\\lambda) = {tex(poly)}", "text": pt(poly)}]
-    return la_result("Eigenvalues", "Eigenvalues of a matrix", head, steps, ans_txt, ans_tex, forms, matrix_props(A), numeric)
+    return la_result("Eigenvalues", "Eigenvalues of a matrix", head, steps, ans_txt, ans_tex, forms, matrix_props(A), numeric,
+                     verification=V.verify_eigenvalues(A, ordered))
 
 
 def matrix_eigenvectors(A: sp.Matrix) -> dict:
@@ -2570,10 +2822,11 @@ def matrix_eigenvectors(A: sp.Matrix) -> dict:
     head = rf"\text{{eigenvectors of }} {tex(A)}"
     steps.add("Interpret the input", f"Find the eigenvalues and eigenvectors of the {matrix_shape_text(A)} matrix.", tex(A))
     ordered, lam, poly = _eigen_steps(A, steps)
-    parts_tex, parts_txt = [], []
+    parts_tex, parts_txt, pairs = [], [], []
     for v, m in ordered:
         B = A - v * sp.eye(A.rows)
         basis = [sp.simplify(b) for b in B.nullspace()]
+        pairs += [(v, b) for b in basis]
         steps.add(f"Null space of A − ({pt(v)})I", "Solve (A − λI)v = 0; the non-zero solutions are the eigenvectors.",
                   rf"{tex(sp.simplify(B))}\,\mathbf{{v}} = \mathbf{{0}} \Rightarrow \mathbf{{v}} \in \operatorname{{span}}\left\{{{', '.join(tex(b) for b in basis)}\right\}}")
         for b in basis:
@@ -2584,7 +2837,11 @@ def matrix_eigenvectors(A: sp.Matrix) -> dict:
     ans_tex = r"\quad ".join(parts_tex)
     steps.add("Final result", "; ".join(parts_txt), ans_tex)
     forms = [{"label": "Characteristic polynomial", "latex": f"p(\\lambda) = {tex(poly)}", "text": pt(poly)}]
-    return la_result("Eigenvectors", "Eigenvalues and eigenvectors", head, steps, "; ".join(parts_txt), ans_tex, forms, matrix_props(A))
+    ev = V.verify_eigenvalues(A, ordered)
+    vv = V.verify_eigenvectors(A, pairs)
+    ver = V.result(ev["verified"] and vv["verified"], "numpy.linalg.eig + A·v = λ·v", f"{vv['details']}; {ev['details']}", vv.get("max_error"))
+    return la_result("Eigenvectors", "Eigenvalues and eigenvectors", head, steps, "; ".join(parts_txt), ans_tex, forms, matrix_props(A),
+                     verification=ver)
 
 
 def matrix_nullspace(A: sp.Matrix) -> dict:
@@ -2596,10 +2853,14 @@ def matrix_nullspace(A: sp.Matrix) -> dict:
     basis = A.nullspace()
     if not basis:
         steps.add("Final result", "Only the zero vector: the columns are independent.", r"\operatorname{null}A = \{\mathbf{0}\}")
-        return la_result("Null space", "Null space of a matrix", head, steps, "{0}", r"\operatorname{null}A = \{\mathbf{0}\}", props=matrix_props(A))
+        an = V._np(A)
+        ok = an is not None and int(np.linalg.matrix_rank(an)) == A.cols
+        return la_result("Null space", "Null space of a matrix", head, steps, "{0}", r"\operatorname{null}A = \{\mathbf{0}\}", props=matrix_props(A),
+                         verification=V.result(ok, "numpy.linalg.matrix_rank", "Verified: NumPy finds full column rank, so only the zero vector maps to 0." if ok else "NumPy rank check failed."))
     ans = r"\operatorname{span}\left\{" + ", ".join(tex(b) for b in basis) + r"\right\}"
     steps.add("Final result", f"Dimension {len(basis)}.", f"{head} = {ans}")
-    return la_result("Null space", "Null space of a matrix", head, steps, pt([list(b) for b in basis]), f"{head} = {ans}", props=matrix_props(A))
+    return la_result("Null space", "Null space of a matrix", head, steps, pt([list(b) for b in basis]), f"{head} = {ans}", props=matrix_props(A),
+                     verification=V.verify_eigenvectors(A, [(sp.Integer(0), b) for b in basis]) | {"method": "A·v = 0"} if basis else None)
 
 
 def matrix_summary(A: sp.Matrix) -> dict:
@@ -2613,7 +2874,8 @@ def matrix_summary(A: sp.Matrix) -> dict:
         det = sp.simplify(A.det())
         steps.add("Determinant", "", rf"\det A = {tex(det)}")
         answer_tex, answer_txt = rf"\det A = {tex(det)},\quad \operatorname{{rank}} = {len(pivots)}", f"det = {pt(det)}, rank {len(pivots)}"
-    return la_result("Matrix", f"{matrix_shape_text(A)} matrix", head, steps, answer_txt, answer_tex, props=matrix_props(A))
+    ver = V.verify_det(A, A.det()) if A.rows == A.cols else None
+    return la_result("Matrix", f"{matrix_shape_text(A)} matrix", head, steps, answer_txt, answer_tex, props=matrix_props(A), verification=ver)
 
 
 def matrix_expression(rest: str, mats: List[sp.Matrix]) -> dict:
@@ -2652,7 +2914,7 @@ def matrix_expression(rest: str, mats: List[sp.Matrix]) -> dict:
                               rf"c_{{{i + 1}{j + 1}}} = {entry} = {tex(sp.simplify((A * B)[i, j]))}")
     steps.add("Final result", "", rf"{shown} = {tex(value)}")
     return la_result("Matrix arithmetic", "Matrix expression", shown, steps, pt(value.tolist()), rf"{shown} = {tex(value)}",
-                     props=matrix_props(value))
+                     props=matrix_props(value), verification=verify_matrix_expression(expr_text, mats, value))
 
 
 # ---------------------------------------------------------------------------
@@ -2686,7 +2948,8 @@ def solve_series(expr: sp.Expr, x: sp.Symbol, a: sp.Expr, n: int) -> dict:
     if sp.simplify(sp.expand(trunc - poly)) != 0:
         steps.add("Note", "SymPy's series expansion differs from the term-by-term table; the series below is SymPy's exact expansion.")
     steps.add("Final result", "", rf"{tex(expr)} = {tex(series)}")
-    out = result(f"{kind} series", head, steps, pt(series), rf"{tex(expr)} = {tex(series)}")
+    out = result(f"{kind} series", head, steps, pt(series), rf"{tex(expr)} = {tex(series)}",
+                 verification=checked(V.verify_series, expr, trunc, x, a, n))
     gx = sp.Symbol("x")
     graph = graph_spec([expr, trunc], [f"f(x) = {pt(expr)}", f"Order {n - 1} polynomial"], x,
                        [float(a)] if a.is_finite else None) if expr.free_symbols == {x} else None
@@ -2744,6 +3007,10 @@ def verify_identity(lhs: sp.Expr, rhs: sp.Expr) -> dict:
             steps.add("Conclusion", "One counterexample is enough: this is not an identity.", rf"{tex(lhs)} \ne {tex(rhs)}")
             out = result("Identity", head, steps, "Not an identity (see the counterexample).", rf"{tex(lhs)} \not\equiv {tex(rhs)}")
             verdict = False
+    if verdict is False:
+        out["verification"] = V.result(True, "Counterexample", f"Verified: at {', '.join(f'{s} = {counter}' for s in syms)} the two sides differ numerically ({lv} vs {rv}), so it is not an identity.")
+    else:
+        out["verification"] = pev_check(lhs, rhs, "the left and right sides")
     x = syms[0] if len(syms) == 1 else None
     graph = graph_spec([lhs, rhs], [f"Left: {pt(lhs)}", f"Right: {pt(rhs)}"], x) if x is not None else None
     card = build_card_response("identity", out, None, f"Verify {pt(lhs)} = {pt(rhs)}", [form("Left side simplified", ls), form("Right side simplified", rs)],
@@ -2774,7 +3041,8 @@ def solve_partial_fractions(expr: sp.Expr, x: sp.Symbol) -> dict:
     if sp.simplify(sp.together(parts) - expr) == 0:
         steps.add("Check", "Recombining the fractions gives back the original expression.", rf"{tex(parts)} = {head}\ \checkmark")
     steps.add("Final result", "", f"{head} = {tex(parts)}")
-    out = result("Partial fractions", head, steps, pt(parts), f"{head} = {tex(parts)}")
+    out = result("Partial fractions", head, steps, pt(parts), f"{head} = {tex(parts)}",
+                 verification=pev_check(expr, parts, "the partial fractions and the original fraction"))
     return build_card_response("partial_fractions", out, None, f"Partial fractions of {pt(expr)}", alternate_forms(expr, x),
                                graph_spec([expr], [f"y = {pt(expr)}"], x), key_properties(expr, x))
 
@@ -2957,6 +3225,21 @@ def solve_ode(text: str) -> dict:
     steps.add("Final result", "", f"{tex(solution.lhs)} = {tex(solution.rhs)}")
     out = result("Differential equation", head + (r",\quad " + ics_tex if ics else ""), steps, f"y({x}) = {pt(solution.rhs)}", f"{tex(solution.lhs)} = {tex(solution.rhs)}")
     sol = solution.rhs
+    ode_expr = (eq.lhs - eq.rhs) if isinstance(eq, sp.Eq) else eq
+    out["verification"] = checked(V.verify_ode, ode_expr, sol, f, x, timeout=12.0)
+    if out["verification"]["verified"] and ics:
+        bad = []
+        for k, v in ics.items():
+            got = k.subs(f, sol).doit() if isinstance(k, sp.Subs) or k.has(sp.Derivative) else sol.subs(x, k.args[0])
+            try:
+                if abs(complex(sp.N(got - v, 30))) > 1e-9:
+                    bad.append(k)
+            except (TypeError, ValueError):
+                bad.append(k)
+        if bad:
+            out["verification"] = V.result(False, "Initial conditions", "The solution satisfies the ODE but not every initial condition.")
+        else:
+            out["verification"]["details"] += "; all initial conditions hold"
     consts = sorted(sol.free_symbols - {x}, key=lambda s: s.name)
     graph = None
     if all(re.fullmatch(r"C\d+", c.name) for c in consts) and len(consts) <= 2:
@@ -3036,6 +3319,43 @@ def _limit_point(raw: str):
     if m and m.group(1).strip() not in ("", "-", "+") and not re.fullmatch(r"[+-]?(?:oo|inf|infinity)", raw.strip()):
         raw, direction = m.group(1), m.group(2)
     return raw.strip(), direction
+
+
+VAR_NAMES = r"(?:theta|phi|alpha|beta|[a-z])"
+
+
+def guess_variable(body: str, given: str = "") -> str:
+    """The variable to differentiate / integrate with respect to: x if present, otherwise the expression's own variable."""
+    if given:
+        return given
+    try:
+        e = parse_math(normalize_text(body), "expression")
+    except MathInputError:
+        return "x"
+    names = sorted(s.name for s in e.free_symbols)
+    if not names or "x" in names:
+        return "x"
+    for pref in ("t", "theta", "u", "v", "z", "s", "y", "n", "r"):
+        if pref in names:
+            return pref
+    return names[0]
+
+
+def rewrite_log_bases(text: str) -> str:
+    """log10(x) -> log(x, 10), log_2(x) / log_(2)(x) -> log(x, 2)."""
+    pattern = re.compile(r"\blog(?:\s*_\s*\(?\s*(\d+(?:\.\d+)?|e)\s*\)?|(10|2))\s*\(")
+    for _ in range(10):
+        m = pattern.search(text)
+        if not m:
+            break
+        base = m.group(1) or m.group(2)
+        start = m.end() - 1
+        end = _matching_paren(text, start)
+        if end < 0:
+            break
+        arg = text[start + 1:end]
+        text = text[:m.start()] + (f"log({arg})" if base == "e" else f"log({arg}, {base})") + text[end + 1:]
+    return text
 
 
 # --- Pasted-question clean-up (textbooks, Google, ChatGPT, OCR) -------------------------
@@ -3149,6 +3469,37 @@ def chat_solve(message: str, subject: str) -> dict:
     if "[" in text:
         return solve_matrix_problem(text)
 
+    # "dy/dx if y = ...", "f'(x) where f(x) = ...", "y = ..., find dy/dx", "f(x) = ..., find f''(x)".
+    ask = (r"(?:d\s*(?:\^\s*(\d))?\s*y\s*/\s*d\s*(" + VAR_NAMES + r")(?:\s*\^\s*\d)?|y\s*('{1,3})|f\s*('{1,3})\s*\(\s*(" + VAR_NAMES +
+           r")\s*\)|(?:the\s+)?(second\s+|2nd\s+)?derivative)")
+    fdef = r"(?:y|f\s*\(\s*" + VAR_NAMES + r"\s*\))\s*=\s*"
+    m = re.match(r"^(?:find\s+|compute\s+|calculate\s+|determine\s+|what\s+is\s+)?" + ask +
+                 r"\s*(?:,\s*)?(?:if|when|where|for|given(?:\s+that)?|of)\s+" + fdef + r"(.+)$", text, flags=re.IGNORECASE)
+    body_g = 7
+    if not m:
+        m = re.match(r"^" + fdef + r"(.+?)\s*[,;.]\s*(?:then\s+|and\s+)?(?:find|compute|calculate|determine|what\s+is|get)?\s*" + ask + r"\s*\??$",
+                     text, flags=re.IGNORECASE)
+        body_g = 1
+    if m:
+        groups = m.groups()
+        if body_g == 1:
+            body, rest = groups[0], groups[1:]
+        else:
+            body, rest = groups[6], groups
+        dnum, dvar, yp, fp, fvar, second = rest[0], rest[1], rest[2], rest[3], rest[4], rest[5]
+        order = int(dnum) if dnum else len(yp or fp or "'") if (yp or fp) else (2 if second else 1)
+        var = dvar or fvar or guess_variable(body)
+        return solve_problem(f"d^{order}/d{var}^{order} {body}" if order > 1 else f"d/d{var} {body}", "text", "auto", None)
+
+    # Roots / zeros of a function.
+    m = re.match(r"^(?:the\s+)?(?:real\s+)?(?:roots?|zeros?|zeroes|x-intercepts?)\s+(?:of\s+)?(?:the\s+)?(?:equation\s+|function\s+|polynomial\s+)?(.+)$",
+                 text, flags=re.IGNORECASE)
+    if m:
+        body = re.sub(r"^(?:y|f\s*\(\s*[a-z]\s*\))\s*=\s*", "", m.group(1).strip())
+        if "=" not in body:
+            body += " = 0"
+        return solve_problem(body, "text", "solve", None)
+
     # Differential equations.
     if looks_like_ode(text) or (subject == "differential_equations" and re.search(r"\by\b", text) and "=" in text and re.search(r"\b(ode|differential)\b", low)):
         return solve_ode(text)
@@ -3182,8 +3533,9 @@ def chat_solve(message: str, subject: str) -> dict:
         order = ORDINALS[word] if word in ORDINALS else int(re.match(r"\d+", word).group(0))
         if m.group(3):
             order = 2 if m.group(3).lower() == "twice" else 3
-        body, var = strip_wrt(m.group(2))
+        body, var = strip_wrt(m.group(2), "")
         body = re.sub(r"^(?:y|f\s*\(\s*[a-z]\s*\))\s*=\s*", "", body)
+        var = guess_variable(body, var)
         return solve_problem(f"d^{order}/d{var}^{order} {body}" if order > 1 else f"d/d{var} {body}", "text", "auto", None)
 
     # Integrals in words.
@@ -3195,10 +3547,11 @@ def chat_solve(message: str, subject: str) -> dict:
         fm = re.search(r"\s+(?:from|between)\s+(.+?)\s+(?:to|and)\s+(.+?)\s*$", body, flags=re.IGNORECASE)
         if fm:
             lower, upper, body = fm.group(1), fm.group(2), body[:fm.start()]
-        body, var = strip_wrt(body)
-        dm = re.search(r"\s*\*?\s*\bd([a-z])\s*$", body)
+        body, var = strip_wrt(body, "")
+        dm = re.search(r"\s*\*?\s*\bd(" + VAR_NAMES + r")\s*$", body)
         if dm:
             var, body = dm.group(1), body[:dm.start()]
+        var = guess_variable(body, var)
         if fm is None:
             fm = re.search(r"\s+(?:from|between)\s+(.+?)\s+(?:to|and)\s+(.+?)\s*$", body, flags=re.IGNORECASE)
             if fm:
@@ -3241,7 +3594,8 @@ def chat_solve(message: str, subject: str) -> dict:
     m = re.match(r"^(?:plot|graph|sketch|draw)\s*(?:of\s+|the\s+)?(.+)$", text, flags=re.IGNORECASE)
     if m or (subject == "graphs" and "=" not in re.sub(r"^\s*(?:y|f\s*\(\s*x\s*\))\s*=", "", text)):
         body = m.group(1) if m else text
-        parts = [re.sub(r"^\s*and\s+", "", p) for p in split_commas_top(body)]
+        parts = [q for p in split_commas_top(body) for q in re.split(r"\s+and\s+", p)]
+        parts = [re.sub(r"^\s*(?:and\s+)?(?:y|f\s*\(\s*x\s*\))\s*=\s*", "", p) for p in parts]
         parts = [p for p in parts if p]
         return solve_graph_mode(parts, None)
 
@@ -3366,6 +3720,7 @@ def to_chat_response(card: dict, subject: str) -> dict:
         "alternate_forms": card.get("alternate_forms") or [],
         "properties": props,
         "plot_data": build_plot_data(graph),
+        "verification": card.get("verification") or V.result(False, "none", "No independent check is available for this kind of answer."),
         "error": None,
     }
 
@@ -3544,7 +3899,7 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
-APP_VERSION = "2.1-accurate-latex"
+APP_VERSION = "3.0-pev-verified"
 
 
 @app.get("/health")

@@ -314,7 +314,7 @@ class TestPages(unittest.TestCase):
     def test_health(self):
         status, _, body = get("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"status": "ok", "version": "2.1-accurate-latex"})
+        self.assertEqual(json.loads(body), {"status": "ok", "version": "3.0-pev-verified"})
 
     def test_ocr_without_key_uses_browser(self):
         boundary = "----mathematica"

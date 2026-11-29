@@ -4,7 +4,7 @@ A symbolic math engine with a clean chat interface. Type a problem in plain word
 paste a screenshot, upload a photo or scan with your camera. You get the interpreted problem, a verified
 exact answer with its decimal value, truthful step-by-step working and an interactive graph.
 
-Built with **FastAPI**, **SymPy** and **mpmath**. The frontend is a single HTML file using KaTeX, Plotly.js and Tesseract.js.
+Built with **FastAPI**, **SymPy**, **mpmath**, **NumPy** and **SciPy**. The frontend is a single HTML file using KaTeX, Plotly.js and Tesseract.js.
 
 ## Subjects
 
@@ -32,8 +32,24 @@ Definite integrals without an elementary antiderivative are solved with odd-func
 Limits show L'Hôpital's rule for 0/0 and ∞/∞ and report when the left and right limits differ.
 Garbled scans such as `L114 20` are rejected with a request to check the text instead of being "solved".
 
-Every answer is checked before it is returned: equation roots are substituted back, ODE solutions are
-verified with `checkodesol`, inverses are multiplied back to the identity, and eigenvalues are checked against the trace and determinant.
+## Independent verification
+
+Every answer is re-checked by `verifier.py` with a method that does not reuse the solver's own reasoning.
+The answer box shows a green **✓ Independently verified** badge with a one-line proof only when that check passes.
+Otherwise it shows an amber **⚠ Unverified / numerical fallback** badge and says why.
+
+| Answer type | Independent check |
+|---|---|
+| Equations | Each root substituted back at 30 digits; extraneous roots (e.g. `x = 1` in `sqrt(x+3) = x-3`) rejected; `scipy.optimize.brentq` fallback for transcendental equations such as `cos(x) = x` |
+| Indefinite integrals | PEV: F′(x) compared with f(x) at 15 random points; alternate strategies (manual integration, partial fractions, trig rewrites) if the first antiderivative fails |
+| Definite integrals | `scipy.integrate.quad` and 30-digit mpmath quadrature; odd symmetry and King's Property fallbacks; exact-form recognition of numeric results |
+| Derivatives | Central finite differences at 12 points (50-digit arithmetic) |
+| Limits | Numerical sequences from both sides (a ± 10⁻⁴ … 10⁻¹²); detects one-sided disagreement (DNE) |
+| Linear algebra | NumPy det, inverse, eigen-decomposition, rank and `Ax = b` residuals |
+| ODEs | Solution substituted into the equation with C1 = 1.3, C2 = −0.7 at random points, plus initial conditions |
+| Simplification, factoring, identities | PEV: Probabilistic Equivalence Verification at 15 domain-safe random points, tolerance 1e-7 |
+
+The API returns this as `verification: {verified, method, details, max_error}`.
 
 ## Image input
 
@@ -71,20 +87,23 @@ The free plan sleeps after 15 minutes without traffic, so the first request afte
 ## Tests
 
 ```bash
-python test_app.py
+python test_app.py            # 33 test groups over real HTTP
+python benchmark_test.py      # 36-question accuracy benchmark, 6 per subject
+python benchmark_test.py https://mathematica-ai.onrender.com   # same benchmark against the live site
 ```
 
-The test suite starts the app on a free port and checks problems from all six subjects over real HTTP.
+The benchmark counts a question as passed only when the answer is correct **and** independently verified,
+and prints a per-subject accuracy and verification report.
 
 ## API
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/api/chat` | `{"message": "...", "subject": "calculus"}` | `interpreted_latex`, `answer_latex`, `numeric_value`, `steps`, `alternate_forms`, `plot_data`, `error` |
+| POST | `/api/chat` | `{"message": "...", "subject": "calculus"}` | `interpreted_latex`, `answer_latex`, `numeric_value`, `steps`, `alternate_forms`, `plot_data`, `verification`, `error` |
 | POST | `/api/graph` | `{"functions": "sin(x); x^2", "xmin": -10, "xmax": 10}` | sampled curves, roots, intercepts |
 | POST | `/api/ocr` | multipart `image` + optional headers `X-Gemini-Key` or `X-Anthropic-Key` | extracted problem as LaTeX |
 | GET | `/api/ocr/status` | | `{"vision_enabled": true/false, "provider": "gemini" / "anthropic" / "none"}` |
-| GET | `/health` | | `{"status": "ok", "version": "2.1-accurate-latex"}` |
+| GET | `/health` | | `{"status": "ok", "version": "3.0-pev-verified"}` |
 
 Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `differential_equations`.
 
@@ -92,8 +111,10 @@ Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `di
 
 ```
 app.py               FastAPI app and the SymPy solver
+verifier.py          Independent verification (PEV, SciPy, NumPy, mpmath)
 templates/index.html Home page and chat workspaces
-test_app.py          Automated verification
+test_app.py          Automated tests
+benchmark_test.py    36-question accuracy and verification benchmark
 requirements.txt     Unpinned dependencies (Python 3.14 compatible)
 render.yaml          Render Blueprint (free web service, Singapore)
 ```

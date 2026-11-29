@@ -3,4 +3,6 @@ uvicorn
 pydantic
 sympy
 mpmath
+numpy
+scipy
 python-multipart

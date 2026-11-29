@@ -138,6 +138,14 @@
   .answer .sec-label { color: var(--ok); display: flex; align-items: center; gap: 6px; }
   .answer .math { color: #064E3B; font-size: 1.1em; }
   .answer .general { margin-top: 6px; font-size: 13px; color: #065F46; }
+  .answer.unverified { background: #FFFBEB; border-color: #FCD34D; border-left-color: #B45309; }
+  .answer.unverified .sec-label { color: #92400E; }
+  .answer.unverified .math { color: #78350F; }
+  .answer.unverified .numeric, .answer.unverified .general { color: #92400E; }
+  .vbadge { display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--sans, inherit); letter-spacing: .08em; text-transform: uppercase; }
+  .proof { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #A7F3D0; font-size: 12.5px; line-height: 1.45; color: #065F46; }
+  .proof b { font-weight: 600; }
+  .answer.unverified .proof { border-top-color: #FCD34D; color: #92400E; }
   .numeric { margin-top: 8px; font: 13px var(--mono); color: #065F46; word-break: break-all; }
   details.steps > summary, details.more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between;
                                                     font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
@@ -252,7 +260,7 @@
   <section class="hero">
     <canvas id="hero-canvas" aria-hidden="true"></canvas>
     <div class="hero-inner">
-      <span class="eyebrow">Symbolic · Verified · Step-by-step</span>
+      <span class="eyebrow">Symbolic · Independently verified · Step-by-step</span>
       <h1>MATHEMATICA AI</h1>
       <p>Exact step-by-step solutions, interactive graphs and screenshot or camera scanning for six areas of mathematics.</p>
     </div>
@@ -722,13 +730,18 @@
     s1.appendChild(mathNode(d.interpreted_latex));
     node.appendChild(s1);
     // 2. Verified answer
-    const s2 = el("div", "sec"), ans = el("div", "answer");
-    const lab = el("div", "sec-label");
-    lab.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg>';
-    lab.appendChild(document.createTextNode("Verified answer"));
+    const ver = d.verification || { verified: false, details: "No independent check is available for this answer." };
+    const s2 = el("div", "sec"), ans = el("div", ver.verified ? "answer" : "answer unverified");
+    const lab = el("div", "sec-label vbadge");
+    lab.setAttribute("data-verified", ver.verified ? "true" : "false");
+    lab.appendChild(document.createTextNode(ver.verified ? "✓ Independently verified" : "⚠ Unverified / numerical fallback"));
     ans.append(lab, mathNode(d.answer_latex));
     if (d.general_latex) { const g = el("div", "general"); g.append(document.createTextNode("General solution: ")); g.appendChild(mathNode(d.general_latex, false)); ans.appendChild(g); }
     if (d.numeric_value) ans.appendChild(el("div", "numeric", "≈ " + d.numeric_value));
+    const proof = el("div", "proof");
+    proof.appendChild(el("b", "", ver.verified ? "Proof check: " : "Why unverified: "));
+    proof.appendChild(document.createTextNode(ver.details || ""));
+    ans.appendChild(proof);
     s2.appendChild(ans); node.appendChild(s2);
     // 3. Steps
     const addSteps = () => { if (d.steps && d.steps.length) {
@@ -934,7 +947,7 @@
       input.setSelectionRange(text.length, text.length);
       if (engine === "built-in OCR") {
         $("ocr-warn").hidden = false;
-        setImageStatus(note + "Read with built-in OCR. Review and edit the text below, then press Solve.", "");
+        setImageStatus(note + "Tip: Built-in OCR struggles with fractions & integrals. Add a free Gemini key in 'Vision API Key' or edit the extracted equation below before solving.", "");
       } else {
         setImageStatus(note + "Extracted with " + engine + ". Check it in the box below, then press Solve.", "ok");
       }
