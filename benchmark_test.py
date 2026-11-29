@@ -366,15 +366,23 @@ SUBJECT = {"Calculus": "calculus", "Trigonometry": "trigonometry", "Linear Algeb
            "Graphs & Curves": "graphs", "Algebra & Equations": "algebra", "Differential Equations": "differential_equations"}
 
 
-def post(base: str, body: dict):
-    req = urllib.request.Request(base + "/api/chat", data=json.dumps(body).encode("utf-8"),
-                                 headers={"Content-Type": "application/json; charset=utf-8"})
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            return r.status, json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        with e:
-            return e.code, json.loads(e.read())
+def post(base: str, body: dict, attempts: int = 2):
+    """POST /api/chat. A dropped connection or timeout (a sleeping or restarting free-plan host) is retried once
+    after 20 s; HTTP error statuses are answers and are never retried."""
+    for attempt in range(attempts):
+        req = urllib.request.Request(base + "/api/chat", data=json.dumps(body).encode("utf-8"),
+                                     headers={"Content-Type": "application/json; charset=utf-8"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, json.loads(e.read())
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+            if attempt == attempts - 1:
+                return 599, {"ok": False, "error": f"network error: {exc}"}
+            print(f"        (network error: {exc}; retrying in 20 s)")
+            time.sleep(20)
 
 
 def start_local() -> str:

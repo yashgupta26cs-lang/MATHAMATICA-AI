@@ -2021,11 +2021,28 @@ def has_trig(expr: sp.Basic) -> bool:
 AUX_EXECUTOR = ThreadPoolExecutor(max_workers=8)
 
 
-def aux(func: Callable, *args, timeout: float = 4.0, default=None):
-    """Run a side computation with its own short time limit; failures return default."""
+AUX_STRAGGLERS: List = []      # side computations that timed out but are still burning CPU in their thread
+AUX_STRAGGLER_LIMIT = 2         # above this, optional extras (alternate forms, property cards) are skipped
+
+
+def aux_busy() -> bool:
+    """True while earlier timed-out side computations are still running (threads cannot be killed)."""
+    AUX_STRAGGLERS[:] = [f for f in AUX_STRAGGLERS if not f.done()]
+    return len(AUX_STRAGGLERS) >= AUX_STRAGGLER_LIMIT
+
+
+def aux(func: Callable, *args, timeout: float = 4.0, default=None, optional: bool = False):
+    """Run a side computation with its own short time limit; failures return default.
+    optional=True marks a nice-to-have extra that is skipped while the CPU is still busy with stragglers,
+    so a slow host (Render's 0.1 CPU) never piles up runaway SymPy work across requests."""
+    if optional and aux_busy():
+        return default
     future = AUX_EXECUTOR.submit(func, *args)
     try:
         return future.result(timeout=timeout)
+    except FutureTimeout:
+        AUX_STRAGGLERS.append(future)
+        return default
     except Exception:
         return default
 
@@ -2062,43 +2079,43 @@ def alternate_forms(expr: sp.Expr, x: Optional[sp.Symbol]) -> List[dict]:
             forms.append(form(label, value))
 
     if not expr.free_symbols:
-        add("Exact value", aux(sp.nsimplify, expr) if expr.is_Float else aux(sp.simplify, expr))
+        add("Exact value", aux(sp.nsimplify, expr, optional=True) if expr.is_Float else aux(sp.simplify, expr, optional=True))
         num = sp.N(expr, 12)
         if num.is_number and not expr.is_Integer:
             forms.append({"label": "Decimal", "latex": tex(num), "text": str(num)})
         return forms
-    add("Simplified", aux(sp.simplify, expr))
-    add("Expanded", aux(sp.expand, expr))
-    add("Factored", aux(sp.factor, expr))
+    add("Simplified", aux(sp.simplify, expr, optional=True))
+    add("Expanded", aux(sp.expand, expr, optional=True))
+    add("Factored", aux(sp.factor, expr, optional=True))
     if x is not None and expr.is_rational_function(x) and sp.fraction(sp.together(expr))[1].has(x):
-        add("Partial fractions", aux(sp.apart, expr, x))
-        add("Single fraction", aux(sp.together, expr))
+        add("Partial fractions", aux(sp.apart, expr, x, optional=True))
+        add("Single fraction", aux(sp.together, expr, optional=True))
     if has_trig(expr):
-        add("Trig identities applied", aux(sp.trigsimp, expr))
-        add("Multiple angles expanded", aux(sp.expand_trig, expr))
+        add("Trig identities applied", aux(sp.trigsimp, expr, optional=True))
+        add("Multiple angles expanded", aux(sp.expand_trig, expr, optional=True))
     return forms
 
 
 def equation_forms(eq: sp.Eq) -> List[dict]:
     expr = eq.lhs - eq.rhs
     forms = []
-    std = aux(sp.expand, expr)
+    std = aux(sp.expand, expr, optional=True)
     if std is not None:
         forms.append({"label": "Standard form", "latex": f"{tex(std)} = 0", "text": f"{pt(std)} = 0"})
-    fac = aux(sp.factor, std if std is not None else expr)
+    fac = aux(sp.factor, std if std is not None else expr, optional=True)
     if fac is not None and std is not None and fac != std:
         forms.append({"label": "Factored form", "latex": f"{tex(fac)} = 0", "text": f"{pt(fac)} = 0"})
-    simp_l, simp_r = aux(sp.simplify, eq.lhs), aux(sp.simplify, eq.rhs)
+    simp_l, simp_r = aux(sp.simplify, eq.lhs, optional=True), aux(sp.simplify, eq.rhs, optional=True)
     if simp_l is not None and simp_r is not None and (simp_l != eq.lhs or simp_r != eq.rhs):
         forms.append({"label": "Simplified", "latex": f"{tex(simp_l)} = {tex(simp_r)}", "text": f"{pt(simp_l)} = {pt(simp_r)}"})
     return forms
 
 
 def real_roots_property(f: sp.Expr, x: sp.Symbol) -> dict:
-    zero = aux(lambda: V.pev_equal(f, sp.Integer(0), [x], n=8)["verified"], timeout=2.0)
+    zero = aux(lambda: V.pev_equal(f, sp.Integer(0), [x], n=8)["verified"], timeout=2.0, optional=True)
     if zero:
         return {"label": "Real roots", "latex": rf"\text{{every real }} {tex(x)}", "text": "every real x (the expression is identically 0)"}
-    sols = aux(lambda: sp.solveset(f, x, sp.S.Reals), timeout=4.0)
+    sols = aux(lambda: sp.solveset(f, x, sp.S.Reals), timeout=4.0, optional=True)
     if isinstance(sols, sp.FiniteSet) and len(sols) <= 10:
         items = sorted(sols, key=lambda s: float(sp.N(s)))
         if not items:
@@ -2134,22 +2151,24 @@ def key_properties(f: sp.Expr, x: Optional[sp.Symbol], label: str = "f", integra
     props.append({"label": f"Function {label}({x})", "latex": f"{label}({tex(x)}) = {tex(f)}", "text": pt(f)})
     others = sorted(f.free_symbols - {x}, key=lambda s: s.name)
     if not others:
-        roots = aux(real_roots_property, f, x, timeout=6.0)
+        roots = aux(real_roots_property, f, x, timeout=6.0, optional=True)
         if roots:
             props.append(roots)
-        y0 = aux(lambda: sp.simplify(f.subs(x, 0)))
+        y0 = aux(lambda: sp.simplify(f.subs(x, 0)), optional=True)
         if y0 is not None and y0.is_finite and y0.is_real:
             props.append({"label": "y-intercept", "latex": rf"\left(0,\ {tex(y0)}\right)", "text": f"(0, {pt(y0)})"})
         else:
             props.append({"label": "y-intercept", "latex": r"\text{none (undefined at } x = 0)", "text": "none"})
-    d = aux(lambda: sp.simplify(sp.diff(f, x)))
+    d = aux(lambda: sp.simplify(sp.diff(f, x)), optional=True)
     if d is not None:
         props.append({"label": "First derivative", "latex": rf"{label}'({tex(x)}) = {tex(d)}", "text": pt(d)})
-    F = aux(lambda: sp.integrate(f, x), timeout=5.0) if integral else None
-    if F is None or F.has(sp.Integral):
+    F = aux(lambda: sp.integrate(f, x), timeout=5.0, optional=True) if integral else None
+    if F is None:
+        pass  # not asked for, or it did not finish in time: say nothing rather than guess
+    elif F.has(sp.Integral):
         props.append({"label": "Indefinite integral", "latex": r"\text{no elementary antiderivative}", "text": "no elementary antiderivative"})
     else:
-        Fs = aux(sp.simplify, F) or F
+        Fs = aux(sp.simplify, F, optional=True) or F
         props.append({"label": "Indefinite integral", "latex": rf"\int {tex(f)}\,d{tex(x)} = {tex(Fs)} + C", "text": f"{pt(Fs)} + C"})
     if others:
         props.append({"label": "Other symbols", "latex": ",\\ ".join(tex(s) for s in others),
@@ -2277,7 +2296,9 @@ def solve_problem(raw: str, fmt: str, mode: str, variable: Optional[str]) -> dic
             label = f"Limit of {pt(expr)} as {x} → {pt(point)}"
             center = [float(point)] if point.is_finite else []
             graph = graph_spec([expr], [f"f({x}) = {pt(expr)}"], x, center)
-        props = key_properties(expr, x, integral=not (kind == "definite" and not elementary))
+        # The antiderivative card only adds information for an elementary definite integral; for derivatives and
+        # limits it is unrelated, and for indefinite integrals it repeats the answer (and costs a second integrate()).
+        props = key_properties(expr, x, integral=kind == "definite" and elementary)
         return build_card_response(kind, out, input_latex, label, forms, graph, props)
 
     # --- plain bodies: systems, equations, expressions, plots ---
@@ -4744,7 +4765,7 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
-APP_VERSION = "4.0-smart-verified"
+APP_VERSION = "4.0.1-smart-verified"
 
 
 @app.get("/health")
