@@ -141,7 +141,7 @@ benchmark is at least 98% and the stress test is 100%.
 | POST | `/api/graph` | `{"functions": "sin(x); x^2", "xmin": -10, "xmax": 10}` | sampled curves, roots, intercepts |
 | POST | `/api/ocr` | multipart `image` + optional headers `X-Gemini-Key` or `X-Anthropic-Key` | extracted problem as LaTeX; on failure a short `error`, `retryable` and a `details` log |
 | GET | `/api/ocr/status` | | `{"vision_enabled": true/false, "provider": "gemini" / "anthropic" / "none"}` |
-| GET | `/health` | | `{"status": "ok", "version": "4.2-architectural-ui"}` |
+| GET | `/health` | | `{"status": "ok", "version": "4.2.1-mobile-fit"}` |
 
 Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `differential_equations`.
 

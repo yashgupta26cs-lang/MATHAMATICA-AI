@@ -4765,7 +4765,7 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
-APP_VERSION = "4.2-architectural-ui"
+APP_VERSION = "4.2.1-mobile-fit"
 
 
 @app.get("/health")
