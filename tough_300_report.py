@@ -115,7 +115,11 @@ def main():
     L.append("- **Runner** (`run_tough_300.py --isolate`): FastAPI `TestClient`, `POST /api/chat` with "
              "`{message, subject}` as in `templates/index.html`; `GEMINI_API_KEY` removed so only the local engine answers. "
              "Each module box runs in its own fresh process (a stuck SymPy thread from one question cannot slow the next box). "
-             "BEFORE is the untouched v4.2.1 code from `origin/main`, AFTER is this version; both use the same dataset and grader.")
+             "BEFORE is the untouched v4.2.1 code from `origin/main`, AFTER is this version; both use the same dataset and grader. "
+             "In the old code four stuck SymPy jobs fill its shared worker pool and every later request then waits out the "
+             "time limit, so its algebra and graphs boxes crawled; the last 16 BEFORE questions (GRAPH-47..50, ALG-39..50) "
+             "were therefore run one question per fresh process, which only helps the old code. All 16 were still rejected. "
+             "BEFORE answer texts were saved from the run logs (first 150 characters).")
     L.append("- **Grader** (no access to app internals, nothing from the key is sent to the app): `simplify(pred - exp) == 0` "
              "with a random-point numerical fallback (relative 1e-5); exact set matching for multiple roots (extra or missing "
              "roots fail); tuple matching for systems; element-wise matrices; interval endpoints and open/closed ends; curve "
