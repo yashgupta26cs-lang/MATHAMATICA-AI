@@ -124,7 +124,12 @@ python test_app.py            # 48 test groups over real HTTP
 python benchmark_test.py      # 100 hard questions (16–17 per subject) + 50 randomized stress cases
 python benchmark_test.py https://mathematica-ai.onrender.com   # same against the live site
 python benchmark_test.py --no-fuzz                              # benchmark only
+python build_tough_300.py     # extract + repair the six tough-question PDFs into tough_300_benchmark.json
+python run_tough_300.py --isolate --label after   # 300 university questions through the six module boxes
 ```
+
+`TOUGH_300_REPORT.md` has the before/after scoreboard for the 300-question PDF benchmark, the audit of the PDFs'
+answer keys and the list of questions the engine still cannot solve.
 
 The benchmark counts a question as passed only when the answer is correct **and** independently verified, and prints a
 per-module table (Passed/Total, Accuracy %, Verified %). The stress test generates 50 fresh problems with a seeded
@@ -141,7 +146,7 @@ benchmark is at least 98% and the stress test is 100%.
 | POST | `/api/graph` | `{"functions": "sin(x); x^2", "xmin": -10, "xmax": 10}` | sampled curves, roots, intercepts |
 | POST | `/api/ocr` | multipart `image` + optional headers `X-Gemini-Key` or `X-Anthropic-Key` | extracted problem as LaTeX; on failure a short `error`, `retryable` and a `details` log |
 | GET | `/api/ocr/status` | | `{"vision_enabled": true/false, "provider": "gemini" / "anthropic" / "none"}` |
-| GET | `/health` | | `{"status": "ok", "version": "4.2.1-mobile-fit"}` |
+| GET | `/health` | | `{"status": "ok", "version": "4.3.0-tough300"}` |
 
 Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `differential_equations`.
 
@@ -149,10 +154,15 @@ Subjects: `calculus`, `trigonometry`, `linear_algebra`, `graphs`, `algebra`, `di
 
 ```
 app.py               FastAPI app and the SymPy solver
+advanced.py          Reader for worded questions with inline LaTeX; routes them to the solvers_*.py modules
+solvers_*.py         Calculus, vector calculus, linear algebra, algebra/trig, graphs, differential equations
 verifier.py          Independent verification (PEV, SciPy, NumPy, mpmath)
 templates/index.html Home page and chat workspaces
 test_app.py          Automated tests
 benchmark_test.py    100-question benchmark + 50-case randomized stress test
+build_tough_300.py   PDF extraction, repair and answer-key audit (tough_300_repairs.py holds the repaired text)
+run_tough_300.py     Tough-300 runner and grader
+tough_300_pdfs/      The six source PDFs
 requirements.txt     Unpinned dependencies (Python 3.14 compatible)
 render.yaml          Render Blueprint (free web service, Singapore)
 ```

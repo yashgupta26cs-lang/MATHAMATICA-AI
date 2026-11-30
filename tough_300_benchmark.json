@@ -1,0 +1,5067 @@
+[
+ {
+  "id": "CALC-01",
+  "module": "calculus",
+  "question": "Evaluate the multi-parameter limit: $\\lim_{x\\to 0} \\frac{x(1+a\\cos x) - b\\sin x}{x^3} = 1$. Find the ordered pair $(a, b)$.",
+  "expected_answer": "a = -5/2, b = -3/2",
+  "grading": {
+   "type": "assign",
+   "values": {
+    "a": "-5/2",
+    "b": "-3/2"
+   }
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the multi-parameter limit: lim x→0 x(1 + a cos x) −b sin x x3 = 1 Find the ordered pair (a, b).",
+  "raw_answer": "a = −5 2, b = −3 2"
+ },
+ {
+  "id": "CALC-02",
+  "module": "calculus",
+  "question": "Evaluate: $\\lim_{n\\to\\infty} \\left( \\frac{1}{n+1} + \\frac{1}{n+2} + \\cdots + \\frac{1}{2n} \\right)$",
+  "expected_answer": "ln 2",
+  "grading": {
+   "type": "value",
+   "expr": "log(2)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate: lim n→∞ \u0012 1 n + 1 + 1 n + 2 + · · · + 1 2n \u0013",
+  "raw_answer": "ln 2"
+ },
+ {
+  "id": "CALC-03",
+  "module": "calculus",
+  "question": "Find the exact value of the limit: $\\lim_{x\\to 0} \\left( \\frac{\\tan x}{x} \\right)^{1/x^2}$",
+  "expected_answer": "e^(1/3)",
+  "grading": {
+   "type": "value",
+   "expr": "exp(1/3)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the exact value of the limit: lim x→0 \u0012tan x x \u00131/x2",
+  "raw_answer": "e1/3"
+ },
+ {
+  "id": "CALC-04",
+  "module": "calculus",
+  "question": "If $y = \\left(x + \\sqrt{1+x^2}\\right)^m$, find the value of $(1+x^2)y_{n+2}(0) + (2n+1)x y_{n+1}(0) + (n^2-m^2)y_n(0)$ at $x = 0$, and determine $y_4(0)$ when $m = 3$.",
+  "expected_answer": "Value = 0; y_4(0) = 45",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "0",
+    "45"
+   ]
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "If y = \u0010 x + √ 1 + x2 \u0011m, find the value of (1 + x2)yn+2(0) + (2n + 1)xyn+1(0) + (n2 −m2)yn(0) at x = 0, and determine y4(0) when m = 3.",
+  "raw_answer": "Value = 0; y4(0) = 45"
+ },
+ {
+  "id": "CALC-05",
+  "module": "calculus",
+  "question": "Let $f(x) = \\ln(1 + x + x^2 + x^3)$. Find the coefficient of $x^{10}$ in the Maclaurin series expansion of $f(x)$.",
+  "expected_answer": "-1/10",
+  "grading": {
+   "type": "value",
+   "expr": "1/10"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Let f(x) = ln(1 + x + x2 + x3). Find the coefficient of x10 in the Maclaurin series expansion of f(x).",
+  "raw_answer": "−1 10",
+  "key_audit": {
+   "status": "disputed",
+   "note": "f = ln(1-x^4) - ln(1-x); 10 is not a multiple of 4, so the coefficient is +1/10 (sympy series confirms).",
+   "corrected": "1/10"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "-1/10"
+  }
+ },
+ {
+  "id": "CALC-06",
+  "module": "calculus",
+  "question": "Determine the radius of curvature $\\rho$ of the cycloid $x = a(\\theta - \\sin\\theta)$, $y = a(1 - \\cos\\theta)$ at $\\theta = \\pi$.",
+  "expected_answer": "4a",
+  "grading": {
+   "type": "value",
+   "expr": "4*a"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Determine the radius of curvature ρ of the cycloid x = a(θ −sin θ), y = a(1 −cos θ) at θ = π.",
+  "raw_answer": "4a"
+ },
+ {
+  "id": "CALC-07",
+  "module": "calculus",
+  "question": "Find the envelope of the family of straight lines $\\frac{x}{a} + \\frac{y}{b} = 1$, where the parameters $a$ and $b$ are connected by the relation $a^2 + b^2 = c^2$ ($c$ is a constant).",
+  "expected_answer": "x^(2/3) + y^(2/3) = c^(2/3)",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "x**(2/3) + y**(2/3) = c**(2/3)"
+   ]
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the envelope of the family of straight lines x a + y b = 1, where the parameters a and b are connected by the relation a2 + b2 = c2 (c is a constant).",
+  "raw_answer": "x2/3 + y2/3 = c2/3"
+ },
+ {
+  "id": "CALC-08",
+  "module": "calculus",
+  "question": "Evaluate the limit: $\\lim_{x\\to\\infty} x^2 \\left( e^{1/x} - e^{1/(x+1)} \\right)$",
+  "expected_answer": "1",
+  "grading": {
+   "type": "value",
+   "expr": "1"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the limit: lim x→∞x2 \u0010 e1/x −e1/(x+1)\u0011",
+  "raw_answer": "1"
+ },
+ {
+  "id": "CALC-09",
+  "module": "calculus",
+  "question": "If $f(x)$ is twice differentiable on $[0, 1]$ with $f(0) = 0$, $f(1) = 1$, and $f'(0) = f'(1) = 0$, what is the minimum possible value of $\\max_{x\\in[0,1]} |f''(x)|$?",
+  "expected_answer": "4",
+  "grading": {
+   "type": "value",
+   "expr": "4"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "If f(x) is twice differentiable on [0, 1] with f(0) = 0, f(1) = 1, and f′(0) = f′(1) = 0, what is the minimum possible value of maxx∈[0,1] |f′′(x)|?",
+  "raw_answer": "4"
+ },
+ {
+  "id": "CALC-10",
+  "module": "calculus",
+  "question": "Find the asymptote of the curve $x^3 + y^3 = 3axy$ ($a > 0$).",
+  "expected_answer": "x + y + a = 0",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "x + y + a = 0"
+   ]
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the asymptote of the curve x3 + y3 = 3axy (a > 0).",
+  "raw_answer": "x + y + a = 0"
+ },
+ {
+  "id": "CALC-11",
+  "module": "calculus",
+  "question": "Evaluate: $\\lim_{x\\to 0^+} x^{\\sin x}$",
+  "expected_answer": "1",
+  "grading": {
+   "type": "value",
+   "expr": "1"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate: lim x→0+ xsin x",
+  "raw_answer": "1"
+ },
+ {
+  "id": "CALC-12",
+  "module": "calculus",
+  "question": "Find the minimum number of terms required in the Maclaurin expansion of $e^x$ to approximate $\\sqrt{e}$ with an error strictly less than $10^{-6}$ using Lagrange's remainder theorem.",
+  "expected_answer": "9 terms (up to the x^8/8! term)",
+  "grading": {
+   "type": "value",
+   "expr": "8"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the minimum number of terms required in the Maclaurin expansion of ex to approximate √e with an error strictly less than 10−6 using Lagrange’s remainder theorem.",
+  "raw_answer": "9 terms (up to the x8/8! term)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "With 8 terms (through x^7/7!) the Lagrange bound is e^(1/2)(1/2)^8/8! < 1.7e-7 < 1e-6, while 7 terms give > 2.5e-6, so 8 terms suffice.",
+   "corrected": "8 terms (up to the x^7/7! term)"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "9"
+  }
+ },
+ {
+  "id": "CALC-13",
+  "module": "calculus",
+  "question": "Evaluate the improper integral using Feynman's technique: $I = \\int_0^\\infty \\frac{\\arctan(\\pi x) - \\arctan(x)}{x}\\,dx$",
+  "expected_answer": "(pi/2) ln(pi)",
+  "grading": {
+   "type": "value",
+   "expr": "pi/2*log(pi)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the improper integral using Feynman’s technique: I = Z ∞ 0 arctan(πx) −arctan(x) x dx",
+  "raw_answer": "π 2 ln π"
+ },
+ {
+  "id": "CALC-14",
+  "module": "calculus",
+  "question": "Evaluate: $I = \\int_0^{\\pi/2} \\frac{\\sin^3 x}{\\sin^3 x + \\cos^3 x}\\,dx$",
+  "expected_answer": "pi/4",
+  "grading": {
+   "type": "value",
+   "expr": "pi/4"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate: I = Z π/2 0 sin3 x sin3 x + cos3 x dx",
+  "raw_answer": "π 4"
+ },
+ {
+  "id": "CALC-15",
+  "module": "calculus",
+  "question": "Evaluate the improper integral: $I = \\int_0^{\\pi/2} \\ln(\\sin x)\\,dx$",
+  "expected_answer": "-(pi/2) ln 2",
+  "grading": {
+   "type": "value",
+   "expr": "-pi/2*log(2)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the improper integral: I = Z π/2 0 ln(sin x) dx",
+  "raw_answer": "−π 2 ln 2"
+ },
+ {
+  "id": "CALC-16",
+  "module": "calculus",
+  "question": "Evaluate the Gaussian-type improper integral: $I = \\int_0^\\infty e^{-x^2 - \\frac{a^2}{x^2}}\\,dx$ ($a > 0$)",
+  "expected_answer": "(sqrt(pi)/2) e^(-2a)",
+  "grading": {
+   "type": "value",
+   "expr": "sqrt(pi)/2*exp(-2*a)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the Gaussian-type improper integral: I = Z ∞ 0 e−x2−a2 x2 dx (a > 0)",
+  "raw_answer": "√π 2 e−2a"
+ },
+ {
+  "id": "CALC-17",
+  "module": "calculus",
+  "question": "Compute the exact value of: $I = \\int_0^1 \\frac{\\ln(1+x)}{1+x^2}\\,dx$",
+  "expected_answer": "(pi/8) ln 2",
+  "grading": {
+   "type": "value",
+   "expr": "pi/8*log(2)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Compute the exact value of: I = Z 1 0 ln(1 + x) 1 + x2 dx",
+  "raw_answer": "π 8 ln 2"
+ },
+ {
+  "id": "CALC-18",
+  "module": "calculus",
+  "question": "Evaluate using Beta and Gamma functions: $I = \\int_0^\\infty \\frac{x^{p-1}}{1+x}\\,dx$ ($0 < p < 1$)",
+  "expected_answer": "pi/sin(p pi)",
+  "grading": {
+   "type": "value",
+   "expr": "pi/sin(p*pi)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate using Beta and Gamma functions: I = Z ∞ 0 xp−1 1 + x dx (0 < p < 1)",
+  "raw_answer": "π sin(pπ)"
+ },
+ {
+  "id": "CALC-19",
+  "module": "calculus",
+  "question": "Evaluate: $I = \\int_0^{\\pi/2} \\sqrt{\\tan\\theta}\\,d\\theta$",
+  "expected_answer": "pi/sqrt(2)",
+  "grading": {
+   "type": "value",
+   "expr": "pi/sqrt(2)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate: I = Z π/2 0 √ tan θ dθ",
+  "raw_answer": "π √ 2"
+ },
+ {
+  "id": "CALC-20",
+  "module": "calculus",
+  "question": "Find the exact value of the Frullani integral: $I = \\int_0^\\infty \\frac{e^{-ax} - e^{-bx}}{x}\\,dx$ ($a, b > 0$)",
+  "expected_answer": "ln(b/a)",
+  "grading": {
+   "type": "value",
+   "expr": "log(b/a)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the exact value of the Frullani integral: I = Z ∞ 0 e−ax −e−bx x dx (a, b > 0)",
+  "raw_answer": "ln \u0010 b a \u0011"
+ },
+ {
+  "id": "CALC-21",
+  "module": "calculus",
+  "question": "Evaluate: $I = \\int_0^\\infty \\frac{\\sin^2 x}{x^2}\\,dx$",
+  "expected_answer": "pi/2",
+  "grading": {
+   "type": "value",
+   "expr": "pi/2"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate: I = Z ∞ 0 sin2 x x2 dx",
+  "raw_answer": "π 2"
+ },
+ {
+  "id": "CALC-22",
+  "module": "calculus",
+  "question": "Evaluate the improper integral: $I = \\int_0^1 x^m (\\ln x)^n\\,dx$ ($m > -1$, $n \\in \\mathbb{Z}^+$)",
+  "expected_answer": "(-1)^n n!/(m+1)^(n+1)",
+  "grading": {
+   "type": "value",
+   "expr": "(-1)**n*factorial(n)/(m+1)**(n+1)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the improper integral: I = Z 1 0 xm(ln x)n dx (m > −1, n ∈Z+)",
+  "raw_answer": "(−1)nn! (m+1)n+1"
+ },
+ {
+  "id": "CALC-23",
+  "module": "calculus",
+  "question": "Compute: $I = \\int_{-\\infty}^\\infty \\frac{dx}{(x^2+1)(x^2+4)}$",
+  "expected_answer": "pi/6",
+  "grading": {
+   "type": "value",
+   "expr": "pi/6"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Compute: I = Z ∞ −∞ dx (x2 + 1)(x2 + 4)",
+  "raw_answer": "π 6"
+ },
+ {
+  "id": "CALC-24",
+  "module": "calculus",
+  "question": "Evaluate: $I = \\int_0^\\pi \\frac{x\\sin x}{1+\\cos^2 x}\\,dx$",
+  "expected_answer": "pi^2/4",
+  "grading": {
+   "type": "value",
+   "expr": "pi**2/4"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate: I = Z π 0 x sin x 1 + cos2 x dx",
+  "raw_answer": "π2 4"
+ },
+ {
+  "id": "CALC-25",
+  "module": "calculus",
+  "question": "Find the arc length of one arch of the cycloid $x = a(\\theta - \\sin\\theta)$, $y = a(1 - \\cos\\theta)$ for $0 \\le \\theta \\le 2\\pi$.",
+  "expected_answer": "8a",
+  "grading": {
+   "type": "value",
+   "expr": "8*a"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the arc length of one arch of the cycloid x = a(θ −sin θ), y = a(1 −cos θ) for 0 ≤θ ≤2π.",
+  "raw_answer": "8a"
+ },
+ {
+  "id": "CALC-26",
+  "module": "calculus",
+  "question": "Find the surface area generated by revolving the astroid $x^{2/3} + y^{2/3} = a^{2/3}$ about the $x$-axis.",
+  "expected_answer": "(12/5) pi a^2",
+  "grading": {
+   "type": "value",
+   "expr": "12*pi*a**2/5"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the surface area generated by revolving the astroid x2/3 + y2/3 = a2/3 about the x-axis. 2",
+  "raw_answer": "12 5 πa2"
+ },
+ {
+  "id": "CALC-27",
+  "module": "calculus",
+  "question": "If $u = \\ln(x^3 + y^3 + z^3 - 3xyz)$, find the value of $\\left( \\frac{\\partial}{\\partial x} + \\frac{\\partial}{\\partial y} + \\frac{\\partial}{\\partial z} \\right)^2 u$.",
+  "expected_answer": "-9/(x+y+z)^2",
+  "grading": {
+   "type": "value",
+   "expr": "-9/(x+y+z)**2"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "If u = ln(x3 + y3 + z3 −3xyz), find the value of \u0010 ∂ ∂x + ∂ ∂y + ∂ ∂z \u00112 u.",
+  "raw_answer": "− 9 (x+y+z)2"
+ },
+ {
+  "id": "CALC-28",
+  "module": "calculus",
+  "question": "Let $u = \\sin^{-1}\\left( \\frac{x^2+y^2}{x+y} \\right)$. Using Euler's theorem on homogeneous functions, express $x\\frac{\\partial u}{\\partial x} + y\\frac{\\partial u}{\\partial y}$ in terms of $u$.",
+  "expected_answer": "tan u",
+  "grading": {
+   "type": "value",
+   "expr": "tan(u)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Let u = sin−1 \u0010 x2+y2 x+y \u0011 . Using Euler’s theorem on homogeneous functions, express x∂u ∂x + y ∂u ∂y in terms of u.",
+  "raw_answer": "tan u"
+ },
+ {
+  "id": "CALC-29",
+  "module": "calculus",
+  "question": "Find the maximum and minimum distances from the origin to the curve of intersection of the paraboloid $z = x^2 + y^2$ and the plane $x + 2y + 2z = 5$.",
+  "expected_answer": "Min = sqrt(5)/2, Max = sqrt(10)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "3*sqrt(5)/4",
+    "sqrt(30)"
+   ]
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the maximum and minimum distances from the origin to the curve of intersection of the paraboloid z = x2 + y2 and the plane x + 2y + 2z = 5.",
+  "raw_answer": "Min = √ 5 2 , Max = √ 10",
+  "key_audit": {
+   "status": "disputed",
+   "note": "On the curve x^2 + y^2 = z, so d^2 = z + z^2 with z = (5 - x - 2y)/2; the projection is the circle (x + 1/4)^2 + (y + 1/2)^2 = 45/16, on which x + 2y ranges over [-5, 5/2]. Hence z ranges over [5/4, 5] and d over [3 sqrt(5)/4, sqrt(30)].",
+   "corrected": "Min = 3 sqrt(5)/4, Max = sqrt(30)"
+  },
+  "grading_pdf_key": {
+   "type": "set",
+   "exprs": [
+    "sqrt(5)/2",
+    "sqrt(10)"
+   ]
+  }
+ },
+ {
+  "id": "CALC-30",
+  "module": "calculus",
+  "question": "Find the maximum volume of a rectangular parallelepiped inscribed in the ellipsoid $\\frac{x^2}{a^2} + \\frac{y^2}{b^2} + \\frac{z^2}{c^2} = 1$.",
+  "expected_answer": "8abc/(3 sqrt(3))",
+  "grading": {
+   "type": "value",
+   "expr": "8*a*b*c/(3*sqrt(3))"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the maximum volume of a rectangular parallelepiped inscribed in the ellipsoid x2 a2 + y2 b2 + z2 c2 = 1.",
+  "raw_answer": "8abc 3 √ 3"
+ },
+ {
+  "id": "CALC-31",
+  "module": "calculus",
+  "question": "Evaluate by reversing the order of integration: $I = \\int_0^1 \\int_{\\sqrt{y}}^1 e^{x^3}\\,dx\\,dy$",
+  "expected_answer": "(e - 1)/3",
+  "grading": {
+   "type": "value",
+   "expr": "(E-1)/3"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate by reversing the order of integration: I = Z 1 0 Z 1 √y ex3 dx dy",
+  "raw_answer": "e−1 3"
+ },
+ {
+  "id": "CALC-32",
+  "module": "calculus",
+  "question": "Evaluate the double integral over the positive quadrant of the circle $x^2 + y^2 \\le a^2$: $I = \\iint_R \\sqrt{a^2 - x^2 - y^2}\\,dx\\,dy$",
+  "expected_answer": "pi a^3/6",
+  "grading": {
+   "type": "value",
+   "expr": "pi*a**3/6"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the double integral over the positive quadrant of the circle x2 + y2 ≤a2: I = ZZ R q a2 −x2 −y2 dx dy",
+  "raw_answer": "πa3 6"
+ },
+ {
+  "id": "CALC-33",
+  "module": "calculus",
+  "question": "Evaluate the double integral using a suitable Jacobian transformation: $I = \\iint_R \\cos\\left( \\frac{x-y}{x+y} \\right) dx\\,dy$ where $R$ is the region bounded by $x \\ge 0$, $y \\ge 0$, and $x + y \\le 1$.",
+  "expected_answer": "(1/2) sin 1",
+  "grading": {
+   "type": "value",
+   "expr": "sin(1)/2"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the double integral using a suitable Jacobian transformation: I = ZZ R cos \u0012x −y x + y \u0013 dx dy where R is the region bounded by x ≥0, y ≥0, and x + y ≤1.",
+  "raw_answer": "1 2 sin 1"
+ },
+ {
+  "id": "CALC-34",
+  "module": "calculus",
+  "question": "Compute the triple integral using Dirichlet's integral: $I = \\iiint_V x^{\\alpha-1} y^{\\beta-1} z^{\\gamma-1}\\,dx\\,dy\\,dz$ over the region $x \\ge 0$, $y \\ge 0$, $z \\ge 0$ and $x + y + z \\le 1$ ($\\alpha, \\beta, \\gamma > 0$).",
+  "expected_answer": "Gamma(alpha)Gamma(beta)Gamma(gamma)/Gamma(alpha+beta+gamma+1)",
+  "grading": {
+   "type": "value",
+   "expr": "gamma(alpha)*gamma(beta)*gamma(gamma_)/gamma(alpha+beta+gamma_+1)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Compute the triple integral using Dirichlet’s integral: I = ZZZ V xα−1yβ−1zγ−1 dx dy dz over the region x ≥0, y ≥0, z ≥0 and x + y + z ≤1 (α, β, γ > 0).",
+  "raw_answer": "Γ(α)Γ(β)Γ(γ) Γ(α+β+γ+1)"
+ },
+ {
+  "id": "CALC-35",
+  "module": "calculus",
+  "question": "Find the volume bounded by the cylinder $x^2 + y^2 = 2ax$ and the paraboloid $x^2 + y^2 = 2az$ ($z \\ge 0$).",
+  "expected_answer": "(3/4) pi a^3",
+  "grading": {
+   "type": "value",
+   "expr": "3*pi*a**3/4"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the volume bounded by the cylinder x2 +y2 = 2ax and the paraboloid x2 +y2 = 2az (z ≥0).",
+  "raw_answer": "3 4πa3"
+ },
+ {
+  "id": "CALC-36",
+  "module": "calculus",
+  "question": "Evaluate: $I = \\int_0^\\infty \\int_0^\\infty e^{-(x^2+y^2)}\\,dx\\,dy$",
+  "expected_answer": "pi/4",
+  "grading": {
+   "type": "value",
+   "expr": "pi/4"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate: I = Z ∞ 0 Z ∞ 0 e−(x2+y2) dx dy",
+  "raw_answer": "π 4"
+ },
+ {
+  "id": "CALC-37",
+  "module": "calculus",
+  "question": "Find the Jacobian $\\frac{\\partial(u,v,w)}{\\partial(x,y,z)}$ where $u = x + y + z$, $uv = y + z$, and $uvw = z$.",
+  "expected_answer": "u^2 v",
+  "grading": {
+   "type": "value",
+   "expr": "1/(u**2*v)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the Jacobian ∂(u,v,w) ∂(x,y,z) where u = x + y + z, uv = y + z, and uvw = z.",
+  "raw_answer": "u2v",
+  "key_audit": {
+   "status": "disputed",
+   "note": "u^2 v is the inverse Jacobian d(x,y,z)/d(u,v,w); the question asks for d(u,v,w)/d(x,y,z) = 1/(u^2 v).",
+   "corrected": "1/(u^2 v)"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "u**2*v"
+  }
+ },
+ {
+  "id": "CALC-38",
+  "module": "calculus",
+  "question": "Find the stationary point(s) and nature (local max, local min, or saddle) of $f(x, y) = x^3 + y^3 - 3axy$ ($a > 0$).",
+  "expected_answer": "Saddle at (0, 0); Local min at (a, a)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)saddle[^;]*\\(\\s*0\\s*,\\s*0\\s*\\)|\\(\\s*0\\s*,\\s*0\\s*\\)[^;]*saddle",
+    "(?i)min[^;]*\\(\\s*a\\s*,\\s*a\\s*\\)|\\(\\s*a\\s*,\\s*a\\s*\\)[^;]*min"
+   ]
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the stationary point(s) and nature (local max, local min, or saddle) of f(x, y) = x3+y3−3axy (a > 0).",
+  "raw_answer": "Saddle at (0, 0); Local min at (a, a)"
+ },
+ {
+  "id": "CALC-39",
+  "module": "calculus",
+  "question": "Find the directional derivative of $\\phi(x, y, z) = x^2yz + 4xz^2$ at the point $(1, -2, -1)$ in the direction of the vector $2i - j - 2k$.",
+  "expected_answer": "37/3",
+  "grading": {
+   "type": "value",
+   "expr": "37/3"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the directional derivative of ϕ(x, y, z) = x2yz + 4xz2 at the point (1, −2, −1) in the direction of the vector 2i −j −2k.",
+  "raw_answer": "37 3"
+ },
+ {
+  "id": "CALC-40",
+  "module": "calculus",
+  "question": "Find the angle between the surfaces $x^2 + y^2 + z^2 = 9$ and $z = x^2 + y^2 - 3$ at the point $(2, -1, 2)$.",
+  "expected_answer": "arccos(8/(3 sqrt(21)))",
+  "grading": {
+   "type": "value",
+   "expr": "acos(8/(3*sqrt(21)))"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the angle between the surfaces x2 + y2 + z2 = 9 and z = x2 + y2 −3 at the point (2, −1, 2).",
+  "raw_answer": "arccos \u0010 8 3 √ 21 \u0011"
+ },
+ {
+  "id": "CALC-41",
+  "module": "calculus",
+  "question": "Determine the constants $a, b, c$ so that the vector field $F = (x + 2y + az)i + (bx - 3y - z)j + (4x + cy + 2z)k$ is irrotational.",
+  "expected_answer": "a = 4, b = 2, c = -1",
+  "grading": {
+   "type": "assign",
+   "values": {
+    "a": "4",
+    "b": "2",
+    "c": "-1"
+   }
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Determine the constants a, b, c so that the vector field F = (x + 2y + az)i + (bx −3y −z)j + (4x + cy + 2z)k is irrotational. 3",
+  "raw_answer": "a = 4, b = 2, c = −1"
+ },
+ {
+  "id": "CALC-42",
+  "module": "calculus",
+  "question": "Evaluate $\\nabla^2(r^n)$, where $\\vec{r} = xi + yj + zk$ and $r = \\|\\vec{r}\\|$.",
+  "expected_answer": "n(n+1) r^(n-2)",
+  "grading": {
+   "type": "value",
+   "expr": "n*(n+1)*r**(n-2)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate ∇2(rn), where r = xi + yj + zk and r = ∥r∥.",
+  "raw_answer": "n(n + 1)rn−2"
+ },
+ {
+  "id": "CALC-43",
+  "module": "calculus",
+  "question": "Evaluate the line integral using Green's Theorem: $\\oint_C \\left[(3x^2 - 8y^2)\\,dx + (4y - 6xy)\\,dy\\right]$ where $C$ is the boundary of the region defined by $y = \\sqrt{x}$ and $y = x^2$ (counterclockwise).",
+  "expected_answer": "3/2",
+  "grading": {
+   "type": "value",
+   "expr": "3/2"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the line integral using Green’s Theorem: I C h (3x2 −8y2)dx + (4y −6xy)dy i where C is the boundary of the region defined by y = √x and y = x2 (counterclockwise).",
+  "raw_answer": "3 2"
+ },
+ {
+  "id": "CALC-44",
+  "module": "calculus",
+  "question": "Evaluate the work done by the force $F = (2x - y + z)i + (x + y - z^2)j + (3x - 2y + 4z)k$ along the circle $x^2 + y^2 = 9$, $z = 0$ traversed counterclockwise when viewed from above.",
+  "expected_answer": "18 pi",
+  "grading": {
+   "type": "value",
+   "expr": "18*pi"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the work done by the force F = (2x −y + z)i + (x + y −z2)j + (3x −2y + 4z)k along the circle x2 + y2 = 9, z = 0 traversed counterclockwise when viewed from above.",
+  "raw_answer": "18π"
+ },
+ {
+  "id": "CALC-45",
+  "module": "calculus",
+  "question": "Let $F(x, y, z) = \\frac{xi + yj + zk}{(x^2+y^2+z^2)^{3/2}}$. Evaluate the outward flux $\\iint_S F \\cdot dS$ across the closed ellipsoid $4x^2 + 9y^2 + 16z^2 = 36$.",
+  "expected_answer": "4 pi",
+  "grading": {
+   "type": "value",
+   "expr": "4*pi"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Let F(x, y, z) = xi+yj+zk (x2+y2+z2)3/2 . Evaluate the outward flux RR S F · dS across the closed ellipsoid 4x2 + 9y2 + 16z2 = 36.",
+  "raw_answer": "4π"
+ },
+ {
+  "id": "CALC-46",
+  "module": "calculus",
+  "question": "Using Gauss's Divergence Theorem, evaluate $\\iint_S (x^3\\,dy\\,dz + y^3\\,dz\\,dx + z^3\\,dx\\,dy)$, where $S$ is the surface of the sphere $x^2 + y^2 + z^2 = a^2$.",
+  "expected_answer": "(12/5) pi a^5",
+  "grading": {
+   "type": "value",
+   "expr": "12*pi*a**5/5"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Using Gauss’s Divergence Theorem, evaluate RR S(x3dy dz + y3dz dx + z3dx dy), where S is the surface of the sphere x2 + y2 + z2 = a2.",
+  "raw_answer": "12 5 πa5"
+ },
+ {
+  "id": "CALC-47",
+  "module": "calculus",
+  "question": "Using Stokes' Theorem, evaluate $\\oint_C (y^2\\,dx + z^2\\,dy + x^2\\,dz)$, where $C$ is the curve of intersection of the sphere $x^2 + y^2 + z^2 = a^2$ and the plane $x + y + z = 0$, oriented counterclockwise when viewed from above.",
+  "expected_answer": "-2 pi a^3/sqrt(3)",
+  "grading": {
+   "type": "value",
+   "expr": "0"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Using Stokes’ Theorem, evaluate H C(y2dx + z2dy + x2dz), where C is the curve of intersection of the sphere x2 + y2 + z2 = a2 and the plane x + y + z = 0, oriented counterclockwise when viewed from above.",
+  "raw_answer": "−2πa3 √ 3",
+  "key_audit": {
+   "status": "disputed",
+   "note": "curl F = (-2z, -2x, -2y) and the unit normal is (1,1,1)/sqrt(3), so curl F . n = -2(x+y+z)/sqrt(3) = 0 on the plane: the circulation is 0 (a direct line-integral parametrisation agrees).",
+   "corrected": "0"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "-2*pi*a**3/sqrt(3)"
+  }
+ },
+ {
+  "id": "CALC-48",
+  "module": "calculus",
+  "question": "Find the surface area of the portion of the paraboloid $z = x^2 + y^2$ that lies below the plane $z = 4$.",
+  "expected_answer": "(pi/6)(17 sqrt(17) - 1)",
+  "grading": {
+   "type": "value",
+   "expr": "pi/6*(17*sqrt(17)-1)"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Find the surface area of the portion of the paraboloid z = x2 + y2 that lies below the plane z = 4.",
+  "raw_answer": "π 6 \u0010 17 √ 17 −1 \u0011"
+ },
+ {
+  "id": "CALC-49",
+  "module": "calculus",
+  "question": "Evaluate $\\iint_S (\\nabla \\times F) \\cdot n\\,dS$, where $F = (x - z)i + (x^3 + yz)j - 3xy^2k$ and $S$ is the surface of the cone $z = 2 - \\sqrt{x^2 + y^2}$ above the $xy$-plane.",
+  "expected_answer": "12 pi",
+  "grading": {
+   "type": "value",
+   "expr": "12*pi"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate RR S(∇× F) · n dS, where F = (x −z)i + (x3 + yz)j −3xy2k and S is the surface of the cone z = 2 − p x2 + y2 above the xy-plane.",
+  "raw_answer": "12π"
+ },
+ {
+  "id": "CALC-50",
+  "module": "calculus",
+  "question": "If $F = \\nabla\\phi$ where $\\phi = 2xyz^2$, evaluate $\\int_C F \\cdot dr$ along the curve $x = t^2$, $y = 2t$, $z = t^3$ from $t = 0$ to $t = 1$.",
+  "expected_answer": "4",
+  "grading": {
+   "type": "value",
+   "expr": "4"
+  },
+  "source_pdf": "Engineering_Calculus_50_Tough_Questions.pdf",
+  "raw_question": "If F = ∇ϕ where ϕ = 2xyz2, evaluate R C F · dr along the curve x = t2, y = 2t, z = t3 from t = 0 to t = 1. 4",
+  "raw_answer": "4 5"
+ },
+ {
+  "id": "TRIG-01",
+  "module": "trigonometry",
+  "question": "If $\\sin\\theta + \\sin\\phi = a$ and $\\cos\\theta + \\cos\\phi = b$, find the exact value of $\\tan\\left(\\frac{\\theta - \\phi}{2}\\right)$ in terms of $a$ and $b$, assuming $a^2 + b^2 > 0$.",
+  "expected_answer": "± sqrt((4 - a^2 - b^2)/(a^2 + b^2))",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "sqrt((4-a**2-b**2)/(a**2+b**2))",
+    "-sqrt((4-a**2-b**2)/(a**2+b**2))"
+   ]
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "If sin θ + sin φ = a and cos θ + cos φ = b, find the exact value of tan( θ − φ 2 ) in terms of a and b, assuming a2 + b2 > 0.",
+  "raw_answer": "±√( 4 − a2 − b2 a2 + b2 )"
+ },
+ {
+  "id": "TRIG-02",
+  "module": "trigonometry",
+  "question": "If $A + B + C = \\pi$, determine the constant value of the expression: $E = \\cos^2 A + \\cos^2 B + \\cos^2 C + 2\\cos A\\cos B\\cos C$.",
+  "expected_answer": "1",
+  "grading": {
+   "type": "value",
+   "expr": "1"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "If A + B + C = π, determine the constant value of the expression: E = cos2A + cos2B + cos2C + 2 cos A cos B cos C.",
+  "raw_answer": "1"
+ },
+ {
+  "id": "TRIG-03",
+  "module": "trigonometry",
+  "question": "Given that $\\alpha, \\beta, \\gamma \\in (0, \\pi/2)$ satisfy $\\sin^2\\alpha + \\sin^2\\beta + \\sin^2\\gamma = 1$, determine the maximum possible value of $\\cos\\alpha\\cos\\beta\\cos\\gamma$.",
+  "expected_answer": "2 sqrt(6)/9",
+  "grading": {
+   "type": "value",
+   "expr": "2*sqrt(6)/9"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Given that α, β, γ ∈ (0, π/2) satisfy sin2α + sin2β + sin2γ = 1, determine the maximum possible value of cos α cos β cos γ.",
+  "raw_answer": "2√6 9"
+ },
+ {
+  "id": "TRIG-04",
+  "module": "trigonometry",
+  "question": "Eliminate $\\theta$ from the system of equations: $a\\cos\\theta + b\\sin\\theta = c$ and $a\\cos^2\\theta + b\\sin^2\\theta = d$ (for $a \\ne b$), expressing the result as a polynomial relation in $a$, $b$, $c$, and $d$.",
+  "expected_answer": "a^2(d - b) + b^2(a - d) = c^2(a - b) + (a - b)(a - d)(d - b)",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "a**2*(d-b) + b**2*(a-d) = c**2*(a-b) + (a-b)*(a-d)*(d-b)"
+   ]
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Eliminate θ from the system of equations: a cos θ + b sin θ = c and a cos2θ + b sin2θ = d (for a ≠ b), expressing the result as a polynomial relation in a, b, c, and d.",
+  "raw_answer": "a2(d − b) + b2(a − d) = c2(a − b) + (a − b)(a − d)(d − b)"
+ },
+ {
+  "id": "TRIG-05",
+  "module": "trigonometry",
+  "question": "Evaluate the exact algebraic values of $S = \\cos\\left(\\frac{2\\pi}{7}\\right) + \\cos\\left(\\frac{4\\pi}{7}\\right) + \\cos\\left(\\frac{6\\pi}{7}\\right)$ and $P = \\cos\\left(\\frac{2\\pi}{7}\\right)\\cos\\left(\\frac{4\\pi}{7}\\right)\\cos\\left(\\frac{6\\pi}{7}\\right)$.",
+  "expected_answer": "S = -1/2, P = 1/8",
+  "grading": {
+   "type": "assign",
+   "values": {
+    "S": "-1/2",
+    "P": "1/8"
+   }
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the exact algebraic values of S = cos( 2π 7 ) + cos( 4π 7 ) + cos( 6π 7 ) and P = cos( 2π 7 ) cos( 4π 7 ) cos( 6π 7 ).",
+  "raw_answer": "S = −1 2 , P = 1 8"
+ },
+ {
+  "id": "TRIG-06",
+  "module": "trigonometry",
+  "question": "If $\\tan(\\pi\\cos\\theta) = \\cot(\\pi\\sin\\theta)$, find all possible values of $\\cos(\\theta - \\pi/4)$.",
+  "expected_answer": "± 1/(2 sqrt(2))",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "1/(2*sqrt(2))",
+    "-1/(2*sqrt(2))"
+   ]
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "If tan(π cos θ) = cot(π sin θ), find all possible values of cos(θ − π/4).",
+  "raw_answer": "± 1 2√2"
+ },
+ {
+  "id": "TRIG-07",
+  "module": "trigonometry",
+  "question": "For $x \\in (0, \\pi/2)$, find the exact minimum value of $f(x) = 9\\sec^2 x + 4\\csc^2 x + 12\\tan x\\cot x$.",
+  "expected_answer": "37",
+  "grading": {
+   "type": "value",
+   "expr": "37"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "For x ∈ (0, π/2), find the exact minimum value of f(x) = 9 sec2x + 4 csc2x + 12 tan x cot x.",
+  "raw_answer": "37"
+ },
+ {
+  "id": "TRIG-08",
+  "module": "trigonometry",
+  "question": "If $\\frac{\\sin^4\\alpha}{a} + \\frac{\\cos^4\\alpha}{b} = \\frac{1}{a+b}$, find the value of $\\frac{\\sin^8\\alpha}{a^3} + \\frac{\\cos^8\\alpha}{b^3}$ in terms of $a$ and $b$.",
+  "expected_answer": "1/(a + b)^3",
+  "grading": {
+   "type": "value",
+   "expr": "1/(a+b)**3"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "If sin4α a + cos4α b = 1 a + b, find the value of sin8α a3 + cos8α b3 in terms of a and b.",
+  "raw_answer": "1 (a + b)3"
+ },
+ {
+  "id": "TRIG-09",
+  "module": "trigonometry",
+  "question": "Evaluate the exact value of: $\\tan 6^\\circ \\cdot \\tan 42^\\circ \\cdot \\tan 66^\\circ \\cdot \\tan 78^\\circ$.",
+  "expected_answer": "1",
+  "grading": {
+   "type": "value",
+   "expr": "1"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the exact value of: tan 6° · tan 42° · tan 66° · tan 78°.",
+  "raw_answer": "1"
+ },
+ {
+  "id": "TRIG-10",
+  "module": "trigonometry",
+  "question": "If $A, B, C$ are the angles of an acute-angled triangle, find the minimum value of $\\tan^4 A + \\tan^4 B + \\tan^4 C$.",
+  "expected_answer": "27",
+  "grading": {
+   "type": "value",
+   "expr": "27"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "If A, B, C are the angles of an acute-angled triangle, find the minimum value of tan4A + tan4B + tan4C.",
+  "raw_answer": "27"
+ },
+ {
+  "id": "TRIG-11",
+  "module": "trigonometry",
+  "question": "Simplify completely: $\\frac{\\sin 3\\theta}{\\sin\\theta} + \\frac{\\cos 3\\theta}{\\cos\\theta} - 4\\cos 2\\theta$.",
+  "expected_answer": "0",
+  "grading": {
+   "type": "value",
+   "expr": "0"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Simplify completely: sin 3θ sin θ + cos 3θ cos θ − 4 cos 2θ.",
+  "raw_answer": "0"
+ },
+ {
+  "id": "TRIG-12",
+  "module": "trigonometry",
+  "question": "If $\\sec\\theta - \\tan\\theta = p$ ($p \\ne 0$), find the value of $\\sin\\theta$ in terms of $p$.",
+  "expected_answer": "(1 - p^2)/(1 + p^2)",
+  "grading": {
+   "type": "value",
+   "expr": "(1-p**2)/(1+p**2)"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "If sec θ − tan θ = p (p ≠ 0), find the value of sin θ in terms of p.",
+  "raw_answer": "1 − p2 1 + p2"
+ },
+ {
+  "id": "TRIG-13",
+  "module": "trigonometry",
+  "question": "Evaluate the finite product: $P = \\prod_{k=1}^{89} \\cos(k^\\circ)$.",
+  "expected_answer": "sqrt(2)/2^45",
+  "grading": {
+   "type": "value",
+   "expr": "3*sqrt(10)/2**89"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the finite product: P = ∏k=1 89 cos(k°).",
+  "raw_answer": "√2 245",
+  "key_audit": {
+   "status": "disputed",
+   "note": "prod_{k=1}^{89} cos(k deg) = prod_{k=1}^{89} sin(k pi/180) = sqrt(90)/2^89 (about 1.5e-26); sqrt(2)/2^45 is about 4.0e-14. mpmath confirms sqrt(90)/2^89.",
+   "corrected": "sqrt(90)/2^89 = 3 sqrt(10)/2^89"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "sqrt(2)/2**45"
+  }
+ },
+ {
+  "id": "TRIG-14",
+  "module": "trigonometry",
+  "question": "Compute the exact value of: $\\prod_{k=1}^{n-1} \\sin\\left(\\frac{k\\pi}{n}\\right)$ for an integer $n \\ge 2$.",
+  "expected_answer": "n/2^(n-1)",
+  "grading": {
+   "type": "value",
+   "expr": "n/2**(n-1)"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Compute the exact value of: ∏k=1 n−1 sin( kπ n ) for an integer n ≥ 2.",
+  "raw_answer": "n 2n−1"
+ },
+ {
+  "id": "TRIG-15",
+  "module": "trigonometry",
+  "question": "Find the closed-form sum: $S_n = \\sum_{k=1}^{n} \\frac{1}{\\sin(2^k\\theta)}$.",
+  "expected_answer": "cot(theta) - cot(2^n theta)",
+  "grading": {
+   "type": "value",
+   "expr": "cot(theta) - cot(2**n*theta)"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the closed-form sum: Sn = ∑k=1 n 1 sin(2kθ).",
+  "raw_answer": "cot(θ) − cot(2nθ)"
+ },
+ {
+  "id": "TRIG-16",
+  "module": "trigonometry",
+  "question": "Evaluate the exact sum: $S = \\sum_{k=1}^{180} \\cos^2(k^\\circ)$.",
+  "expected_answer": "90",
+  "grading": {
+   "type": "value",
+   "expr": "90"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the exact sum: S = ∑k=1 180 cos2(k°).",
+  "raw_answer": "90"
+ },
+ {
+  "id": "TRIG-17",
+  "module": "trigonometry",
+  "question": "Compute the exact value of: $\\sum_{k=1}^{89} \\frac{1}{1 + \\tan^{\\sqrt{2}}(k^\\circ)}$.",
+  "expected_answer": "89/2",
+  "grading": {
+   "type": "value",
+   "expr": "89/2"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Compute the exact value of: ∑k=1 89 1 1 + tan√2(k°).",
+  "raw_answer": "89 2"
+ },
+ {
+  "id": "TRIG-18",
+  "module": "trigonometry",
+  "question": "Find the closed-form sum of the series: $C = \\sum_{k=0}^{n-1} \\cos(a + kd)$ for $\\sin(d/2) \\ne 0$.",
+  "expected_answer": "sin(nd/2)/sin(d/2) cos(a + (n-1)d/2)",
+  "grading": {
+   "type": "value",
+   "expr": "sin(n*d/2)/sin(d/2)*cos(a+(n-1)*d/2)"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the closed-form sum of the series: C = ∑k=0 n−1 cos(a + kd) for sin(d/2) ≠ 0.",
+  "raw_answer": "sin(nd/2) sin(d/2) cos(a + (n−1)d 2 )"
+ },
+ {
+  "id": "TRIG-19",
+  "module": "trigonometry",
+  "question": "Evaluate the finite product: $\\prod_{k=1}^{6} \\sin\\left(\\frac{k\\pi}{7}\\right)$.",
+  "expected_answer": "7/64",
+  "grading": {
+   "type": "value",
+   "expr": "7/64"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the finite product: ∏k=1 6 sin( kπ 7 ).",
+  "raw_answer": "7 64"
+ },
+ {
+  "id": "TRIG-20",
+  "module": "trigonometry",
+  "question": "Find the exact value of: $\\sum_{k=1}^{13} \\frac{1}{\\sin\\left(\\frac{\\pi}{4} + \\frac{(k-1)\\pi}{6}\\right)\\sin\\left(\\frac{\\pi}{4} + \\frac{k\\pi}{6}\\right)}$.",
+  "expected_answer": "2 sqrt(3)",
+  "grading": {
+   "type": "value",
+   "expr": "2*(sqrt(3)-1)"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the exact value of: ∑k=1 13 1 sin( π 4 + (k−1)π 6 ) sin( π 4 + kπ 6 ).",
+  "raw_answer": "2√3",
+  "key_audit": {
+   "status": "disputed",
+   "note": "Telescoping with 1/(sin u sin(u+d)) = (cot u - cot(u+d))/sin d gives 2(cot(pi/4) - cot(5pi/12)) = 2(sqrt(3) - 1); mpmath agrees (1.4641), 2 sqrt(3) = 3.4641.",
+   "corrected": "2(sqrt(3) - 1)"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "2*sqrt(3)"
+  }
+ },
+ {
+  "id": "TRIG-21",
+  "module": "trigonometry",
+  "question": "Evaluate the infinite product: $\\prod_{k=1}^{\\infty} \\cos\\left(\\frac{x}{2^k}\\right)$ for $x \\ne 0$.",
+  "expected_answer": "sin(x)/x",
+  "grading": {
+   "type": "value",
+   "expr": "sin(x)/x"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the infinite product: ∏k=1 ∞ cos( x 2k) for x ≠ 0.",
+  "raw_answer": "sin x x"
+ },
+ {
+  "id": "TRIG-22",
+  "module": "trigonometry",
+  "question": "Compute the exact simplified form of: $\\sum_{k=1}^{n} 2^{k-1}\\tan\\left(\\frac{x}{2^k}\\right) + 2^n\\cot\\left(\\frac{x}{2^n}\\right)$.",
+  "expected_answer": "cot(x/2)",
+  "grading": {
+   "type": "value",
+   "expr": "cot(x/2)"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Compute the exact simplified form of: ∑k=1 n 2k−1 tan( x 2k) + 2n cot( x 2n).",
+  "raw_answer": "cot( x 2 )"
+ },
+ {
+  "id": "TRIG-23",
+  "module": "trigonometry",
+  "question": "Evaluate: $\\sum_{k=1}^{10} \\left[\\cos\\left(\\frac{2k\\pi}{11}\\right) + i\\sin\\left(\\frac{2k\\pi}{11}\\right)\\right]$.",
+  "expected_answer": "-1",
+  "grading": {
+   "type": "value",
+   "expr": "-1"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate: ∑k=1 10 [cos( 2kπ 11 ) + i sin( 2kπ 11 )].",
+  "raw_answer": "−1"
+ },
+ {
+  "id": "TRIG-24",
+  "module": "trigonometry",
+  "question": "Find the exact value of: $\\tan^2\\left(\\frac{\\pi}{16}\\right) + \\tan^2\\left(\\frac{3\\pi}{16}\\right) + \\tan^2\\left(\\frac{5\\pi}{16}\\right) + \\tan^2\\left(\\frac{7\\pi}{16}\\right)$.",
+  "expected_answer": "28",
+  "grading": {
+   "type": "value",
+   "expr": "28"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the exact value of: tan2( π 16) + tan2( 3π 16) + tan2( 5π 16) + tan2( 7π 16).",
+  "raw_answer": "28"
+ },
+ {
+  "id": "TRIG-25",
+  "module": "trigonometry",
+  "question": "Evaluate the finite sum: $\\sum_{k=1}^{2n} (-1)^k \\sin^2\\left(\\frac{k\\pi}{2n+1}\\right)$.",
+  "expected_answer": "0",
+  "grading": {
+   "type": "value",
+   "expr": "0"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the finite sum: ∑k=1 2n (−1)k sin2( kπ 2n+1).",
+  "raw_answer": "0"
+ },
+ {
+  "id": "TRIG-26",
+  "module": "trigonometry",
+  "question": "Find the total number of distinct real solutions to the equation: $\\sin(x) = \\frac{x}{10}$.",
+  "expected_answer": "7 solutions",
+  "grading": {
+   "type": "count",
+   "n": 7
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the total number of distinct real solutions to the equation: sin(x) = x 10.",
+  "raw_answer": "7 solutions"
+ },
+ {
+  "id": "TRIG-27",
+  "module": "trigonometry",
+  "question": "Solve for all $x \\in [0, 2\\pi]$: $\\sin^4 x + \\cos^4 x = \\frac{5}{8}$.",
+  "expected_answer": "x in {pi/6, pi/3, 2pi/3, 5pi/6, 7pi/6, 4pi/3, 5pi/3, 11pi/6}",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "pi/6",
+    "pi/3",
+    "2*pi/3",
+    "5*pi/6",
+    "7*pi/6",
+    "4*pi/3",
+    "5*pi/3",
+    "11*pi/6"
+   ]
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Solve for all x ∈ [0, 2π]: sin4x + cos4x = 5 8.",
+  "raw_answer": "x ∈ {π/6, π/3, 2π/3, 5π/6, 7π/6, 4π/3, 5π/3, 11π/6}"
+ },
+ {
+  "id": "TRIG-28",
+  "module": "trigonometry",
+  "question": "Find the number of real solutions in $[0, 2\\pi]$ to: $2^{\\sin^2 x} + 2^{\\cos^2 x} = 3$.",
+  "expected_answer": "5 solutions (x in {0, pi/2, pi, 3pi/2, 2pi})",
+  "grading": {
+   "type": "count",
+   "n": 5
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the number of real solutions in [0, 2π] to: 2sin2x + 2cos2x = 3.",
+  "raw_answer": "5 solutions (x ∈ {0, π/2, π, 3π/2, 2π})"
+ },
+ {
+  "id": "TRIG-29",
+  "module": "trigonometry",
+  "question": "Determine the general solution ($n \\in \\mathbb{Z}$) for: $\\sqrt{3}\\cos x + \\sin x = \\sqrt{2}$.",
+  "expected_answer": "x = 2n pi + pi/12 or x = 2n pi - 5pi/12",
+  "grading": {
+   "type": "general",
+   "base": [
+    "5*pi/12",
+    "-pi/12"
+   ],
+   "period": "2*pi"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Determine the general solution (n ∈ ℤ) for: √3 cos x + sin x = √2.",
+  "raw_answer": "x = 2nπ + π 12 or x = 2nπ − 5π 12",
+  "key_audit": {
+   "status": "disputed",
+   "note": "sqrt(3)cos x + sin x = 2cos(x - pi/6) = sqrt(2) gives x = 2n pi + 5pi/12 or 2n pi - pi/12; x = pi/12 gives 1.932, not sqrt(2).",
+   "corrected": "x = 2n pi + 5pi/12 or x = 2n pi - pi/12"
+  },
+  "grading_pdf_key": {
+   "type": "set",
+   "exprs": [
+    "pi/12",
+    "-5*pi/12"
+   ]
+  }
+ },
+ {
+  "id": "TRIG-30",
+  "module": "trigonometry",
+  "question": "Find the number of real solutions in $(0, 3\\pi]$ satisfying: $2\\cos^2\\left(\\frac{x}{2}\\right)\\sin^2 x = x^2 + \\frac{1}{x^2}$.",
+  "expected_answer": "0 solutions",
+  "grading": {
+   "type": "count",
+   "n": 0
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the number of real solutions in (0, 3π] satisfying: 2 cos2( x 2) sin2x = x2 + 1 x2.",
+  "raw_answer": "0 solutions"
+ },
+ {
+  "id": "TRIG-31",
+  "module": "trigonometry",
+  "question": "Solve for $x \\in (0, \\pi)$: $\\tan x + \\tan 2x + \\tan 3x = \\tan x\\tan 2x\\tan 3x$.",
+  "expected_answer": "x in {pi/3, 2pi/3}",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "pi/3",
+    "2*pi/3"
+   ]
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Solve for x ∈ (0, π): tan x + tan 2x + tan 3x = tan x tan 2x tan 3x.",
+  "raw_answer": "x ∈ { π 3 , 2π 3 }"
+ },
+ {
+  "id": "TRIG-32",
+  "module": "trigonometry",
+  "question": "Find all real values of $k$ for which the equation $\\cos 2x + k\\sin x = 2k - 7$ has at least one real solution.",
+  "expected_answer": "k in [2, 6]",
+  "grading": {
+   "type": "interval",
+   "lo": "2",
+   "hi": "6",
+   "lc": true,
+   "rc": true
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find all real values of k for which the equation cos 2x + k sin x = 2k − 7 has at least one real solution.",
+  "raw_answer": "k ∈ [2, 6]"
+ },
+ {
+  "id": "TRIG-33",
+  "module": "trigonometry",
+  "question": "Determine the number of roots of the equation: $\\sin x + \\sin 2x + \\sin 3x = \\cos x + \\cos 2x + \\cos 3x$ in $[0, \\pi]$.",
+  "expected_answer": "3 roots (x = pi/8, pi/2, 5pi/8)",
+  "grading": {
+   "type": "count",
+   "n": 3
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Determine the number of roots of the equation: sin x + sin 2x + sin 3x = cos x + cos 2x + cos 3x in [0, π].",
+  "raw_answer": "3 roots (x = π/8, π/2, 5π/8)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "The equation factors as (sin 2x - cos 2x)(1 + 2cos x) = 0, so the roots in [0, pi] are pi/8, 5pi/8 and 2pi/3; pi/2 is not a root (LHS 0 vs RHS -1). The count 3 is right, the listed roots are not.",
+   "corrected": "3 roots (x = pi/8, 5pi/8, 2pi/3)"
+  },
+  "grading_pdf_key": {
+   "type": "count",
+   "n": 3
+  }
+ },
+ {
+  "id": "TRIG-34",
+  "module": "trigonometry",
+  "question": "Solve for $x \\in [0, 2\\pi]$: $|\\cos x|^{\\sin^2 x - \\frac{3}{2}\\sin x + \\frac{1}{2}} = 1$.",
+  "expected_answer": "x in {0, pi/6, pi/2, 5pi/6, pi, 3pi/2, 2pi}",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "0",
+    "pi/6",
+    "5*pi/6",
+    "pi",
+    "2*pi"
+   ]
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Solve for x ∈ [0, 2π]: |cos x|sin2x − 32 sin x + 12 = 1.",
+  "raw_answer": "x ∈ {0, π/6, π/2, 5π/6, π, 3π/2, 2π}",
+  "key_audit": {
+   "status": "disputed",
+   "note": "At x = 3pi/2 the base is 0 and the exponent is 1 + 3/2 + 1/2 = 3, so the left side is 0, not 1; at x = pi/2 it is the undefined form 0^0. The equation holds where the exponent is 0 (sin x = 1/2: pi/6, 5pi/6) or |cos x| = 1 (0, pi, 2pi).",
+   "corrected": "x in {0, pi/6, 5pi/6, pi, 2pi} (x = pi/2 gives 0^0, x = 3pi/2 gives 0)"
+  },
+  "grading_pdf_key": {
+   "type": "set",
+   "exprs": [
+    "0",
+    "pi/6",
+    "pi/2",
+    "5*pi/6",
+    "pi",
+    "3*pi/2",
+    "2*pi"
+   ]
+  }
+ },
+ {
+  "id": "TRIG-35",
+  "module": "trigonometry",
+  "question": "Find the exact maximum value of $f(x) = 3\\sin x + 4\\cos x + 5\\sin(x + \\pi/6)$ for $x \\in \\mathbb{R}$.",
+  "expected_answer": "sqrt(61 + 20 sqrt(3))",
+  "grading": {
+   "type": "value",
+   "expr": "sqrt(70+15*sqrt(3))"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the exact maximum value of f(x) = 3 sin x + 4 cos x + 5 sin(x + π/6) for x ∈ ℝ.",
+  "raw_answer": "√(61 + 20√3)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "f = (3 + 5sqrt(3)/2) sin x + (13/2) cos x, whose amplitude is sqrt(70 + 15 sqrt(3)) = 9.797; sqrt(61 + 20 sqrt(3)) = 9.780.",
+   "corrected": "sqrt(70 + 15 sqrt(3))"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "sqrt(61+20*sqrt(3))"
+  }
+ },
+ {
+  "id": "TRIG-36",
+  "module": "trigonometry",
+  "question": "Find all $x \\in [0, \\pi]$ satisfying the inequality: $4\\sin^2 x - 8\\sin x + 3 \\le 0$.",
+  "expected_answer": "x in [pi/6, 5pi/6]",
+  "grading": {
+   "type": "interval",
+   "lo": "pi/6",
+   "hi": "5*pi/6",
+   "lc": true,
+   "rc": true
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find all x ∈ [0, π] satisfying the inequality: 4 sin2x − 8 sin x + 3 ≤ 0.",
+  "raw_answer": "x ∈ [ π 6 , 5π 6 ]"
+ },
+ {
+  "id": "TRIG-37",
+  "module": "trigonometry",
+  "question": "Determine the number of solutions in $(-\\pi, \\pi)$ of: $1 + \\sin x + \\sin^2 x + \\sin^3 x + \\cdots = 4 + 2\\sqrt{3}$.",
+  "expected_answer": "2 solutions (x = pi/3, 2pi/3)",
+  "grading": {
+   "type": "count",
+   "n": 2
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Determine the number of solutions in (−π, π) of: 1 + sin x + sin2x + sin3x + … = 4 + 2√3.",
+  "raw_answer": "2 solutions (x = π/3, 2π/3)"
+ },
+ {
+  "id": "TRIG-38",
+  "module": "trigonometry",
+  "question": "Evaluate the exact value of: $\\arctan(1) + \\arctan(2) + \\arctan(3)$.",
+  "expected_answer": "pi",
+  "grading": {
+   "type": "value",
+   "expr": "pi"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the exact value of: arctan(1) + arctan(2) + arctan(3).",
+  "raw_answer": "π"
+ },
+ {
+  "id": "TRIG-39",
+  "module": "trigonometry",
+  "question": "Compute the infinite series sum: $S = \\sum_{n=1}^{\\infty} \\arctan\\left(\\frac{2}{n^2}\\right)$.",
+  "expected_answer": "3pi/4",
+  "grading": {
+   "type": "value",
+   "expr": "3*pi/4"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Compute the infinite series sum: S = ∑n=1 ∞ arctan( 2 n2).",
+  "raw_answer": "3π 4"
+ },
+ {
+  "id": "TRIG-40",
+  "module": "trigonometry",
+  "question": "Find the principal value of: $\\arcsin(\\sin 10) + \\arccos(\\cos 10)$.",
+  "expected_answer": "pi/2",
+  "grading": {
+   "type": "value",
+   "expr": "7*pi-20"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the principal value of: arcsin(sin 10) + arccos(cos 10).",
+  "raw_answer": "π 2",
+  "key_audit": {
+   "status": "disputed",
+   "note": "arcsin(sin 10) = 3pi - 10 and arccos(cos 10) = 4pi - 10, so the sum is 7pi - 20 = 1.991 (mpmath agrees); pi/2 = 1.571.",
+   "corrected": "7 pi - 20"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "pi/2"
+  }
+ },
+ {
+  "id": "TRIG-41",
+  "module": "trigonometry",
+  "question": "Solve for real $x$: $\\arcsin(x) + \\arcsin(2x) = \\frac{\\pi}{3}$.",
+  "expected_answer": "x = (1/2) sqrt(3/7)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "sqrt(3/7)/2"
+   ]
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Solve for real x: arcsin(x) + arcsin(2x) = π 3.",
+  "raw_answer": "x = 1 2 √( 3 7 )"
+ },
+ {
+  "id": "TRIG-42",
+  "module": "trigonometry",
+  "question": "Evaluate the sum: $\\sum_{n=1}^{\\infty} \\operatorname{arccot}(n^2 + n + 1)$.",
+  "expected_answer": "pi/4",
+  "grading": {
+   "type": "value",
+   "expr": "pi/4"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the sum: ∑n=1 ∞ arccot(n2 + n + 1).",
+  "raw_answer": "π 4"
+ },
+ {
+  "id": "TRIG-43",
+  "module": "trigonometry",
+  "question": "Find the domain and range of the real-valued function: $f(x) = \\arcsin\\left(\\log_2\\left(\\frac{x^2}{2}\\right)\\right)$.",
+  "expected_answer": "Domain: [-2, -1] U [1, 2]; Range: [-pi/2, pi/2]",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "\\[\\s*-\\s*2\\s*,\\s*-\\s*1\\s*\\]\\s*(?:∪|U|\\\\cup|or)\\s*\\[\\s*1\\s*,\\s*2\\s*\\]",
+    "\\[\\s*-\\s*(?:π|pi)\\s*/\\s*2\\s*,\\s*(?:π|pi)\\s*/\\s*2\\s*\\]"
+   ]
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find the domain and range of the real-valued function: f(x) = arcsin(log2( x2 2 )).",
+  "raw_answer": "Domain: [−2, −1] ∪ [1, 2]; Range: [−π/2, π/2]"
+ },
+ {
+  "id": "TRIG-44",
+  "module": "trigonometry",
+  "question": "Express $\\cos\\left(i\\ln\\left(\\frac{a+ib}{a-ib}\\right)\\right)$ in purely algebraic form in terms of real numbers $a$ and $b$ ($a^2 + b^2 \\ne 0$).",
+  "expected_answer": "(a^2 - b^2)/(a^2 + b^2)",
+  "grading": {
+   "type": "value",
+   "expr": "(a**2-b**2)/(a**2+b**2)"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Express cos(i ln( a + ib a − ib)) in purely algebraic form in terms of real numbers a and b (a2 + b2 ≠ 0).",
+  "raw_answer": "a2 − b2 a2 + b2"
+ },
+ {
+  "id": "TRIG-45",
+  "module": "trigonometry",
+  "question": "Separate into real and imaginary parts $(u + iv)$: $\\sin(x + iy)$, where $x, y \\in \\mathbb{R}$.",
+  "expected_answer": "u = sin x cosh y, v = cos x sinh y",
+  "grading": {
+   "type": "assign",
+   "values": {
+    "u": "sin(x)*cosh(y)",
+    "v": "cos(x)*sinh(y)"
+   }
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Separate into real and imaginary parts (u + iv): sin(x + iy), where x, y ∈ ℝ.",
+  "raw_answer": "u = sin x cosh y, v = cos x sinh y"
+ },
+ {
+  "id": "TRIG-46",
+  "module": "trigonometry",
+  "question": "Find all complex solutions $z \\in \\mathbb{C}$ to the equation: $\\cos(z) = 2$.",
+  "expected_answer": "z = 2n pi ± i ln(2 + sqrt(3)), n in Z",
+  "grading": {
+   "type": "general",
+   "base": [
+    "I*log(2+sqrt(3))",
+    "-I*log(2+sqrt(3))"
+   ],
+   "period": "2*pi"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Find all complex solutions z ∈ ℂ to the equation: cos(z) = 2.",
+  "raw_answer": "z = 2nπ ± i ln(2 + √3), n ∈ ℤ"
+ },
+ {
+  "id": "TRIG-47",
+  "module": "trigonometry",
+  "question": "Simplify the hyperbolic identity: $\\frac{\\sinh 3x}{\\sinh x} - \\frac{\\cosh 3x}{\\cosh x}$ for $x \\ne 0$.",
+  "expected_answer": "2",
+  "grading": {
+   "type": "value",
+   "expr": "2"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Simplify the hyperbolic identity: sinh 3x sinh x − cosh 3x cosh x for x ≠ 0.",
+  "raw_answer": "2"
+ },
+ {
+  "id": "TRIG-48",
+  "module": "trigonometry",
+  "question": "Evaluate the exact value of: $\\tanh(\\ln(\\sqrt{3}))$.",
+  "expected_answer": "1/2",
+  "grading": {
+   "type": "value",
+   "expr": "1/2"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the exact value of: tanh(ln(√3)).",
+  "raw_answer": "1 2"
+ },
+ {
+  "id": "TRIG-49",
+  "module": "trigonometry",
+  "question": "If $\\tan(\\theta + i\\phi) = \\cos\\alpha + i\\sin\\alpha$, express $\\theta$ in terms of $n \\in \\mathbb{Z}$.",
+  "expected_answer": "theta = n pi/2 + pi/4",
+  "grading": {
+   "type": "general",
+   "base": [
+    "pi/4"
+   ],
+   "period": "pi/2"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "If tan(θ + iφ) = cos α + i sin α, express θ in terms of n ∈ ℤ.",
+  "raw_answer": "θ = nπ 2 + π 4"
+ },
+ {
+  "id": "TRIG-50",
+  "module": "trigonometry",
+  "question": "Evaluate the exact closed-form value of the sum: $\\sum_{k=0}^{n} \\frac{n!}{k!(n-k)!}\\cos(k\\theta)$.",
+  "expected_answer": "2^n cos^n(theta/2) cos(n theta/2)",
+  "grading": {
+   "type": "value",
+   "expr": "2**n*cos(theta/2)**n*cos(n*theta/2)"
+  },
+  "source_pdf": "Engineering_Trigonometry_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the exact closed-form value of the sum: ∑k=0 n n! k!(n−k)! cos(kθ).",
+  "raw_answer": "2n cosn( θ 2 ) cos( nθ 2 )"
+ },
+ {
+  "id": "LINALG-01",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $4 \\times 4$ real skew-symmetric matrix with entries $a_{12} = 1$, $a_{13} = 2$, $a_{14} = 3$, $a_{23} = 4$, $a_{24} = 5$, $a_{34} = 6$. Compute $\\det(A)$ using its Pfaffian.",
+  "expected_answer": "det(A) = (1*6 - 2*5 + 3*4)^2 = 8^2 = 64",
+  "grading": {
+   "type": "value",
+   "expr": "64"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 4 × 4 real skew-symmetric matrix with entries a12 = 1, a13 = 2, a14 = 3, a23 = 4, a24 = 5, a34 = 6. Compute det(A) using its Pfaffian.",
+  "raw_answer": "det(A) = (1·6 − 2·5 + 3·4)2 = 82 = 64"
+ },
+ {
+  "id": "LINALG-02",
+  "module": "linear_algebra",
+  "question": "Evaluate the $n \\times n$ circulant determinant $D_n$ whose first row is $(1, 2, 3, \\ldots, n)$.",
+  "expected_answer": "(-1)^(n-1) n^(n-2) (n(n+1)/2)",
+  "grading": {
+   "type": "value",
+   "expr": "(-1)**(n-1)*n**(n-2)*n*(n+1)/2"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the n × n circulant determinant Dn whose first row is (1, 2, 3, …, n).",
+  "raw_answer": "(−1)n−1 · nn−2 · (n(n + 1)/ 2)"
+ },
+ {
+  "id": "LINALG-03",
+  "module": "linear_algebra",
+  "question": "Let $A = I_n + J_n$, where $I_n$ is the $n \\times n$ identity matrix and $J_n$ is the $n \\times n$ matrix of all ones. Find the $(1, 1)$ and $(1, 2)$ entries of $A^{-1}$.",
+  "expected_answer": "(A^-1)_11 = n/(n + 1); (A^-1)_12 = -1/(n + 1)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "n/(n+1)",
+    "-1/(n+1)"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A = In + Jn, where In is the n × n identity matrix and Jn is the n × n matrix of all ones. Find the (1, 1) and (1, 2) entries of A−1.",
+  "raw_answer": "(A−1)11 = n / (n + 1); (A−1)12 = −1 / (n + 1)"
+ },
+ {
+  "id": "LINALG-04",
+  "module": "linear_algebra",
+  "question": "Find the determinant of the $n \\times n$ tridiagonal Toeplitz matrix $T_n$ having $2$ on the main diagonal and $1$ on both the superdiagonal and subdiagonal.",
+  "expected_answer": "det(T_n) = n + 1",
+  "grading": {
+   "type": "value",
+   "expr": "n+1"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Find the determinant of the n × n tridiagonal Toeplitz matrix Tn having 2 on the main diagonal and 1 on both the superdiagonal and subdiagonal.",
+  "raw_answer": "det(Tn) = n + 1"
+ },
+ {
+  "id": "LINALG-05",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $n \\times n$ matrix with $A_{ij} = \\min(i, j)$ for $1 \\le i, j \\le n$. Find $\\det(A)$ and the sum of all entries of $A^{-1}$.",
+  "expected_answer": "det(A) = 1; Sum of entries of A^-1 = 1",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "1"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an n × n matrix with Aij = min(i, j) for 1 ≤ i, j ≤ n. Find det(A) and the sum of all entries of A−1.",
+  "raw_answer": "det(A) = 1; Sum of entries of A−1 = 1"
+ },
+ {
+  "id": "LINALG-06",
+  "module": "linear_algebra",
+  "question": "Suppose $A$ is a $3 \\times 3$ real matrix such that $A^3 + A = 0$ and $A \\ne 0$. Determine all possible values of $\\operatorname{rank}(A)$ and $\\operatorname{trace}(A^2)$.",
+  "expected_answer": "rank(A) = 2; trace(A^2) = -2",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "2",
+    "-2"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Suppose A is a 3 × 3 real matrix such that A3 + A = 0 and A ≠ 0. Determine all possible values of rank(A) and trace(A2).",
+  "raw_answer": "rank(A) = 2; trace(A2) = −2"
+ },
+ {
+  "id": "LINALG-07",
+  "module": "linear_algebra",
+  "question": "Let $M = \\begin{pmatrix} A & B \\\\ C & D \\end{pmatrix}$ be a $2n \\times 2n$ block matrix where $A, B, C, D$ are $n \\times n$ matrices that commute pairwise. Express $\\det(M)$ in terms of $A, B, C, D$.",
+  "expected_answer": "det(AD - BC)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "det\\s*\\(\\s*A\\s*\\*?\\s*D\\s*-\\s*B\\s*\\*?\\s*C\\s*\\)"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let M = A B C D be a 2n × 2n block matrix where A, B, C, D are n × n matrices that commute pairwise. Express det(M) in terms of A, B, C, D.",
+  "raw_answer": "det(AD − BC)"
+ },
+ {
+  "id": "LINALG-08",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $5 \\times 5$ integer matrix such that $A^2 = -I_5$. How many such real or integer matrices exist?",
+  "expected_answer": "0 (since det(A)^2 = (-1)^5 = -1 is impossible over R)",
+  "grading": {
+   "type": "value",
+   "expr": "0"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 5 × 5 integer matrix such that A2 = −I5. How many such real or integer matrices exist?",
+  "raw_answer": "0 (since det(A)2 = (−1)5 = −1 is impossible over ℝ)"
+ },
+ {
+  "id": "LINALG-09",
+  "module": "linear_algebra",
+  "question": "For what real values of $\\alpha$ does the system $x + y + z = 1$, $x + \\alpha y + \\alpha^2 z = \\alpha$, $x + \\alpha^2 y + \\alpha^4 z = \\alpha^2$ have infinitely many solutions?",
+  "expected_answer": "alpha = 1 (for alpha = -1, system is inconsistent)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "-1",
+    "0",
+    "1"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "For what real values of α does the system x + y + z = 1, x + αy + α2z = α, x + α2y + α4z = α2 have infinitely many solutions?",
+  "raw_answer": "α = 1 (for α = −1, system is inconsistent)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "For alpha = -1 the third equation repeats the first (x + y + z = 1) and the system has infinitely many solutions; alpha = 0 also gives x = 0, y + z = 1. sympy linsolve confirms alpha in {-1, 0, 1}.",
+   "corrected": "alpha in {-1, 0, 1}"
+  },
+  "grading_pdf_key": {
+   "type": "set",
+   "exprs": [
+    "1"
+   ]
+  }
+ },
+ {
+  "id": "LINALG-10",
+  "module": "linear_algebra",
+  "question": "Let $u, v \\in \\mathbb{R}^n$ be column vectors with $v^T u \\ne -1$. Using the Sherman-Morrison formula, find $(I_n + uv^T)^{-1}$.",
+  "expected_answer": "I_n - (u v^T)/(1 + v^T u)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "I_?n?\\s*-\\s*\\(?\\s*u\\s*\\*?\\s*v\\^?T\\s*\\)?\\s*/\\s*\\(\\s*1\\s*\\+\\s*v\\^?T\\s*\\*?\\s*u\\s*\\)"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let u, v ∈ ℝn be column vectors with vTu ≠ −1. Using the Sherman-Morrison formula, find (In + uvT)−1.",
+  "raw_answer": "In − (uvT) / (1 + vTu)"
+ },
+ {
+  "id": "LINALG-11",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $n \\times n$ matrix such that $\\operatorname{rank}(A) = 1$ and $\\operatorname{trace}(A) = 3$. Find $\\det(I_n + A^4)$.",
+  "expected_answer": "1 + 3^4 = 82",
+  "grading": {
+   "type": "value",
+   "expr": "82"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an n × n matrix such that rank(A) = 1 and trace(A) = 3. Find det(In + A4).",
+  "raw_answer": "1 + 34 = 82"
+ },
+ {
+  "id": "LINALG-12",
+  "module": "linear_algebra",
+  "question": "Evaluate the $4 \\times 4$ Cauchy determinant $\\det\\left[\\frac{1}{i + j}\\right]$ for $1 \\le i, j \\le 4$.",
+  "expected_answer": "1/6048000",
+  "grading": {
+   "type": "value",
+   "expr": "1/423360000"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the 4 × 4 Cauchy determinant det[ 1 / (i + j) ] for 1 ≤ i, j ≤ 4.",
+  "raw_answer": "1 / 6048000",
+  "key_audit": {
+   "status": "disputed",
+   "note": "Exact rational elimination (sympy Matrix(4, 4, 1/(i+j)).det()) and the Cauchy product formula both give 1/423360000.",
+   "corrected": "1/423360000"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "1/6048000"
+  }
+ },
+ {
+  "id": "LINALG-13",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $4 \\times 4$ real orthogonal matrix with $\\det(A) = -1$. Find the exact value of $\\det(A^2 - I_4)$.",
+  "expected_answer": "0",
+  "grading": {
+   "type": "value",
+   "expr": "0"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 4 × 4 real orthogonal matrix with det(A) = −1. Find the exact value of det(A2 − I4).",
+  "raw_answer": "0 (eigenvalues +1 and −1 both exist, so λ2 − 1 = 0)"
+ },
+ {
+  "id": "LINALG-14",
+  "module": "linear_algebra",
+  "question": "Let $V = M_n(\\mathbb{R})$ be the vector space of $n \\times n$ real matrices, and define $T: V \\to V$ by $T(X) = X - X^T$. Find $\\dim(\\ker(T))$ and $\\dim(\\operatorname{range}(T))$.",
+  "expected_answer": "dim(ker(T)) = n(n + 1)/2; dim(range(T)) = n(n - 1)/2",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "n*(n+1)/2",
+    "n*(n-1)/2"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let V = Mn(ℝ) be the vector space of n × n real matrices, and define T: V → V by T(X) = X − XT. Find dim(ker(T)) and dim(range(T)).",
+  "raw_answer": "dim(ker(T)) = n(n + 1)/2; dim(range(T)) = n(n − 1)/2"
+ },
+ {
+  "id": "LINALG-15",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $n \\times n$ nilpotent matrix with nilpotency index $k$ (i.e., $A^k = 0$, $A^{k-1} \\ne 0$). Define $T(X) = AX - XA$ on $M_n(\\mathbb{R})$. What is the nilpotency index of $T$?",
+  "expected_answer": "2k - 1",
+  "grading": {
+   "type": "value",
+   "expr": "2*k-1"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an n × n nilpotent matrix with nilpotency index k (i.e., Ak = 0, Ak−1 ≠ 0). Define T(X) = AX − XA on Mn(ℝ). What is the nilpotency index of T?",
+  "raw_answer": "2k − 1"
+ },
+ {
+  "id": "LINALG-16",
+  "module": "linear_algebra",
+  "question": "Let $P_4(\\mathbb{R})$ be the space of polynomials of degree at most 4. Define $T: P_4(\\mathbb{R}) \\to P_4(\\mathbb{R})$ by $T(p(x)) = p(x+1) - 2p(x) + p(x-1)$. Find the nullity of $T$.",
+  "expected_answer": "2 (kernel is span{1, x})",
+  "grading": {
+   "type": "value",
+   "expr": "2"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let P4(ℝ) be the space of polynomials of degree at most 4. Define T: P4(ℝ) → P4(ℝ) by T(p(x)) = p(x + 1) − 2p(x) + p(x − 1). Find the nullity of T.",
+  "raw_answer": "2 (kernel is span{1, x})"
+ },
+ {
+  "id": "LINALG-17",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $7 \\times 5$ matrix and $B$ be a $5 \\times 7$ matrix such that $AB = I_7$. Explain whether such matrices exist, or state the maximum possible rank of $AB$.",
+  "expected_answer": "No such matrices exist; max rank(AB) = 5 < 7",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "text",
+     "patterns": [
+      "(?i)no such|do(?:es)? not exist|cannot exist|impossible"
+     ]
+    },
+    {
+     "type": "contains",
+     "exprs": [
+      "5"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 7 × 5 matrix and B be a 5 × 7 matrix such that AB = I7. Explain whether such matrices exist, or state the maximum possible rank of AB.",
+  "raw_answer": "No such matrices exist; max rank(AB) = 5 < 7"
+ },
+ {
+  "id": "LINALG-18",
+  "module": "linear_algebra",
+  "question": "Let $T: \\mathbb{R}^4 \\to \\mathbb{R}^4$ be a linear operator satisfying $T^2 = T$ and $\\operatorname{trace}(T) = 3$. Find $\\det(2I_4 + 3T)$.",
+  "expected_answer": "2 * 5^3 = 250",
+  "grading": {
+   "type": "value",
+   "expr": "250"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let T: ℝ4 → ℝ4 be a linear operator satisfying T2 = T and trace(T) = 3. Find det(2I4 + 3T).",
+  "raw_answer": "2 · 53 = 250"
+ },
+ {
+  "id": "LINALG-19",
+  "module": "linear_algebra",
+  "question": "Let $W_1$ and $W_2$ be subspaces of $M_4(\\mathbb{R})$ consisting of symmetric matrices and upper triangular matrices, respectively. Find $\\dim(W_1 + W_2)$.",
+  "expected_answer": "16 (since W1 + W2 = M4(R))",
+  "grading": {
+   "type": "value",
+   "expr": "16"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let W1 and W2 be subspaces of M4(ℝ) consisting of symmetric matrices and upper triangular matrices, respectively. Find dim(W1 + W2).",
+  "raw_answer": "16 (since W1 + W2 = M4(ℝ))"
+ },
+ {
+  "id": "LINALG-20",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $n \\times n$ matrix of rank $r$. Define $L_A: M_n(\\mathbb{R}) \\to M_n(\\mathbb{R})$ by $L_A(X) = AX$. Express $\\operatorname{rank}(L_A)$ and $\\operatorname{nullity}(L_A)$ in terms of $n$ and $r$.",
+  "expected_answer": "rank(L_A) = nr; nullity(L_A) = n(n - r)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "n*r",
+    "n*(n-r)"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an n × n matrix of rank r. Define LA: Mn(ℝ) → Mn(ℝ) by LA(X) = AX. Express rank(LA) and nullity(LA) in terms of n and r.",
+  "raw_answer": "rank(LA) = nr; nullity(LA) = n(n − r)"
+ },
+ {
+  "id": "LINALG-21",
+  "module": "linear_algebra",
+  "question": "Suppose $A$ is an $8 \\times 8$ matrix with $\\operatorname{rank}(A) = 5$, $\\operatorname{rank}(A^2) = 3$, and $\\operatorname{rank}(A^3) = 2$. What is the minimum possible value of $\\operatorname{rank}(A^4)$?",
+  "expected_answer": "1",
+  "grading": {
+   "type": "value",
+   "expr": "1"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Suppose A is an 8 × 8 matrix with rank(A) = 5, rank(A2) = 3, and rank(A3) = 2. What is the minimum possible value of rank(A4)?",
+  "raw_answer": "1 (since rank(A2) − rank(A3) = 1 ≥ rank(A3) − rank(A4))"
+ },
+ {
+  "id": "LINALG-22",
+  "module": "linear_algebra",
+  "question": "Let $V$ be the subspace of $C(\\mathbb{R})$ spanned by $\\{e^x\\cos x, e^x\\sin x\\}$. Find the matrix of the differentiation operator $D = d/dx$ with respect to this ordered basis, and compute $\\det(D^4 + 4I)$.",
+  "expected_answer": "[D] = [[1, 1], [-1, 1]]; det(D^4 + 4I) = 0",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "matrix",
+     "rows": [
+      [
+       "1",
+       "1"
+      ],
+      [
+       "-1",
+       "1"
+      ]
+     ]
+    },
+    {
+     "type": "contains",
+     "exprs": [
+      "0"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let V be the subspace of C(ℝ) spanned by {ex cos x, ex sin x}. Find the matrix of the differentiation operator D = d/dx with respect to this ordered basis, and compute det(D4 + 4I).",
+  "raw_answer": "[D] = 1 1 −1 1 ; det(D4 + 4I) = 0",
+  "key_audit": {
+   "status": "repaired",
+   "note": "The PDF draws [D] as a boxed 2x2 grid that extracts as loose numbers; restored as [[1, 1], [-1, 1]] (columns are the coordinates of D(e^x cos x) and D(e^x sin x))."
+  }
+ },
+ {
+  "id": "LINALG-23",
+  "module": "linear_algebra",
+  "question": "Let $A, B \\in M_n(\\mathbb{R})$ satisfy $AB = 0$. Using Sylvester's rank inequality, find the tight upper bound on $\\operatorname{rank}(A) + \\operatorname{rank}(B)$.",
+  "expected_answer": "rank(A) + rank(B) <= n",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?:≤|<=|\\\\le)\\s*n\\b"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A, B ∈ Mn(ℝ) satisfy AB = 0. Using Sylvester's rank inequality, find the tight upper bound on rank(A) + rank(B).",
+  "raw_answer": "rank(A) + rank(B) ≤ n"
+ },
+ {
+  "id": "LINALG-24",
+  "module": "linear_algebra",
+  "question": "Let $T: \\mathbb{R}^3 \\to \\mathbb{R}^3$ be the orthogonal projection onto the plane $x + 2y - 2z = 0$. Find the trace and the $(1, 3)$ entry of the standard matrix of $T$.",
+  "expected_answer": "trace(T) = 2; T_13 = 2/9",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "2",
+    "2/9"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let T: ℝ3 → ℝ3 be the orthogonal projection onto the plane x + 2y − 2z = 0. Find the trace and the (1, 3) entry of the standard matrix of T.",
+  "raw_answer": "trace(T) = 2; T13 = 2 / 9"
+ },
+ {
+  "id": "LINALG-25",
+  "module": "linear_algebra",
+  "question": "Let $S = \\{A \\in M_n(\\mathbb{R}) : \\operatorname{trace}(A) = 0\\}$. Find the dimension of the annihilator subspace $S^0$ in the dual space $M_n(\\mathbb{R})^*$, and identify its basis functional.",
+  "expected_answer": "dim(S^0) = 1; spanned by phi(X) = trace(X)",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "contains",
+     "exprs": [
+      "1"
+     ]
+    },
+    {
+     "type": "text",
+     "patterns": [
+      "(?i)trace|tr\\s*\\("
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let S = {A ∈ Mn(ℝ) : trace(A) = 0}. Find the dimension of the annihilator subspace S0 in the dual space Mn(ℝ)*, and identify its basis functional.",
+  "raw_answer": "dim(S0) = 1; spanned by φ(X) = trace(X)"
+ },
+ {
+  "id": "LINALG-26",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $3 \\times 3$ matrix with eigenvalues $1, -2, 3$. Using the Cayley-Hamilton theorem, express $A^{-1}$ as a linear combination of $A^2$, $A$, and $I$.",
+  "expected_answer": "A^-1 = -1/6 (A^2 - 2A - 5I)",
+  "grading": {
+   "type": "matpoly",
+   "expr": "-(A**2 - 2*A - 5*I)/6"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 3 × 3 matrix with eigenvalues 1, −2, 3. Using the Cayley-Hamilton theorem, express A−1 as a linear combination of A2, A, and I.",
+  "raw_answer": "A−1 = −1/6 (A2 − 2A − 5I)"
+ },
+ {
+  "id": "LINALG-27",
+  "module": "linear_algebra",
+  "question": "Let $A = \\begin{pmatrix} 0 & 1 & 0 & 0 \\\\ 0 & 0 & 1 & 0 \\\\ 0 & 0 & 0 & 1 \\\\ 1 & 0 & 0 & 0 \\end{pmatrix}$. Find the eigenvalues of $B = A^3 + 2A^2 + 3A + 4I_4$ and compute $\\det(B)$.",
+  "expected_answer": "Eigenvalues: 10, 2 - 2i, 2, 2 + 2i; det(B) = 160",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "contains",
+     "exprs": [
+      "10",
+      "2-2*I",
+      "2",
+      "2+2*I"
+     ]
+    },
+    {
+     "type": "contains",
+     "exprs": [
+      "160"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A = 0 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0 . Find the eigenvalues of B = A3 + 2A2 + 3A + 4I4 and compute det(B).",
+  "raw_answer": "Eigenvalues: 10, 2 − 2i, 2, 2 + 2i; det(B) = 160"
+ },
+ {
+  "id": "LINALG-28",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $n \\times n$ real matrix whose entries are $a_{ii} = 0$ and $a_{ij} = 1$ for all $i \\ne j$. Find all eigenvalues of $A$ along with their algebraic multiplicities.",
+  "expected_answer": "lambda = n - 1 (mult. 1), lambda = -1 (mult. n - 1)",
+  "grading": {
+   "type": "contains",
+   "exprs": [
+    "n-1",
+    "-1"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an n × n real matrix whose entries are aii = 0 and aij = 1 for all i ≠ j. Find all eigenvalues of A along with their algebraic multiplicities.",
+  "raw_answer": "λ = n − 1 (mult. 1), λ = −1 (mult. n − 1)"
+ },
+ {
+  "id": "LINALG-29",
+  "module": "linear_algebra",
+  "question": "Suppose $A$ is a $3 \\times 3$ real skew-symmetric matrix such that $\\operatorname{trace}(A^2) = -18$. Find the eigenvalues of $I_3 + A + A^2$.",
+  "expected_answer": "1, -8 + 3i, -8 - 3i",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "1",
+    "-8+3*I",
+    "-8-3*I"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Suppose A is a 3 × 3 real skew-symmetric matrix such that trace(A2) = −18. Find the eigenvalues of I3 + A + A2.",
+  "raw_answer": "1, −8 + 3i, −8 − 3i"
+ },
+ {
+  "id": "LINALG-30",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $4 \\times 4$ matrix with characteristic polynomial $p(\\lambda) = \\lambda^4 - 4\\lambda^3 + 6\\lambda^2 - 4\\lambda + 1$. If $\\operatorname{rank}(A - I_4) = 2$, find the degree of the minimal polynomial of $A$.",
+  "expected_answer": "2 (since rank(A - I) = 2 => two 2x2 Jordan blocks)",
+  "grading": {
+   "type": "value",
+   "expr": "2"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 4 × 4 matrix with characteristic polynomial p(λ) = λ4 − 4λ3 + 6λ2 − 4λ + 1. If rank(A − I4) = 2, find the degree of the minimal polynomial of A.",
+  "raw_answer": "2 (since rank(A − I) = 2 ⇒ two 2×2 Jordan blocks)",
+  "key_audit": {
+   "status": "ambiguous",
+   "note": "rank(A - I) = 2 allows Jordan blocks (2,2) or (3,1), so the degree may be 2 or 3; graded against the key (2)."
+  }
+ },
+ {
+  "id": "LINALG-31",
+  "module": "linear_algebra",
+  "question": "Let $A$ and $B$ be $n \\times n$ complex matrices. How do the nonzero eigenvalues of $AB$ compare to those of $BA$? If $A$ is $5 \\times 3$ and $B$ is $3 \\times 5$ with eigenvalues of $BA$ being $2, 3, -1$, find $\\det(I_5 + AB)$.",
+  "expected_answer": "Identical nonzero eigenvalues (with mult.); det(I_5 + AB) = 0",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "text",
+     "patterns": [
+      "(?i)same|identical|equal"
+     ]
+    },
+    {
+     "type": "contains",
+     "exprs": [
+      "0"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A and B be n × n complex matrices. How do the nonzero eigenvalues of AB compare to those of BA? If A is 5 × 3 and B is 3 × 5 with eigenvalues of BA being 2, 3, −1, find det(I5 + AB).",
+  "raw_answer": "Identical nonzero eigenvalues (with mult.); det(I5 + AB) = 0"
+ },
+ {
+  "id": "LINALG-32",
+  "module": "linear_algebra",
+  "question": "Find the spectral radius of the $n \\times n$ matrix $A$ defined by $A_{ij} = i \\cdot j$ for $1 \\le i, j \\le n$.",
+  "expected_answer": "n(n + 1)(2n + 1)/6",
+  "grading": {
+   "type": "value",
+   "expr": "n*(n+1)*(2*n+1)/6"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Find the spectral radius of the n × n matrix A defined by Aij = i · j for 1 ≤ i, j ≤ n.",
+  "raw_answer": "ρ(A) = n(n + 1)(2n + 1) / 6"
+ },
+ {
+  "id": "LINALG-33",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $n \\times n$ real symmetric positive definite matrix with eigenvalues $\\lambda_1, \\ldots, \\lambda_n$. What is the maximum possible value of $\\det(A)$ subject to the constraint $\\operatorname{trace}(A) = c > 0$?",
+  "expected_answer": "(c/n)^n",
+  "grading": {
+   "type": "value",
+   "expr": "(c/n)**n"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an n × n real symmetric positive definite matrix with eigenvalues λ1, …, λn. What is the maximum possible value of det(A) subject to the constraint trace(A) = c > 0?",
+  "raw_answer": "(c / n)n (by AM-GM inequality on eigenvalues)"
+ },
+ {
+  "id": "LINALG-34",
+  "module": "linear_algebra",
+  "question": "Let $A = \\begin{pmatrix} 2 & 1 & 0 \\\\ 0 & 2 & 1 \\\\ 0 & 0 & 2 \\end{pmatrix}$. Compute the exact matrix $e^{tA}$ for any real scalar $t$.",
+  "expected_answer": "e^(2t) [[1, t, t^2/2], [0, 1, t], [0, 0, 1]]",
+  "grading": {
+   "type": "matrix",
+   "rows": [
+    [
+     "exp(2*t)",
+     "t*exp(2*t)",
+     "t**2*exp(2*t)/2"
+    ],
+    [
+     "0",
+     "exp(2*t)",
+     "t*exp(2*t)"
+    ],
+    [
+     "0",
+     "0",
+     "exp(2*t)"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A = 2 1 0 0 2 1 0 0 2 . Compute the exact matrix etA for any real scalar t.",
+  "raw_answer": "e2t",
+  "key_audit": {
+   "status": "repaired",
+   "note": "The PDF key shows only the scalar factor e^{2t} followed by three empty matrix rows; the matrix body was restored from the Jordan block (I + tN + t^2 N^2/2)."
+  }
+ },
+ {
+  "id": "LINALG-35",
+  "module": "linear_algebra",
+  "question": "Let $A \\in M_n(\\mathbb{C})$ have eigenvalues $\\lambda_1, \\ldots, \\lambda_n$. Find the eigenvalues of the Kronecker product $A \\otimes A$ and the Kronecker sum $(A \\otimes I_n) + (I_n \\otimes A)$.",
+  "expected_answer": "A(x)A: lambda_i lambda_j; Kronecker sum: lambda_i + lambda_j (1 <= i,j <= n)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "λ_?i\\s*\\*?\\s*λ_?j|lambda_?i\\s*\\*?\\s*lambda_?j",
+    "λ_?i\\s*\\+\\s*λ_?j|lambda_?i\\s*\\+\\s*lambda_?j"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A ∈ Mn(ℂ) have eigenvalues λ1, …, λn. Find the eigenvalues of the Kronecker product A ⊗ A and the Kronecker sum (A ⊗ In) + (In ⊗ A).",
+  "raw_answer": "A⊗A: λiλj; Kronecker sum: λi + λj (1 ≤ i,j ≤ n)"
+ },
+ {
+  "id": "LINALG-36",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $3 \\times 3$ real matrix with $\\operatorname{trace}(A) = 6$, $\\operatorname{trace}(A^2) = 14$, and $\\operatorname{trace}(A^3) = 36$. Find $\\det(A)$.",
+  "expected_answer": "det(A) = 6 (eigenvalues are 1, 2, 3)",
+  "grading": {
+   "type": "value",
+   "expr": "6"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 3 × 3 real matrix with trace(A) = 6, trace(A2) = 14, and trace(A3) = 36. Find det(A).",
+  "raw_answer": "det(A) = 6 (eigenvalues are 1, 2, 3)"
+ },
+ {
+  "id": "LINALG-37",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $6 \\times 6$ matrix whose minimal polynomial is $m(\\lambda) = (\\lambda - 2)^3(\\lambda + 1)^2$ and characteristic polynomial is $c(\\lambda) = (\\lambda - 2)^4(\\lambda + 1)^2$. How many linearly independent eigenvectors does $A$ possess?",
+  "expected_answer": "3 (2 for lambda = 2 and 1 for lambda = -1)",
+  "grading": {
+   "type": "value",
+   "expr": "3"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 6 × 6 matrix whose minimal polynomial is m(λ) = (λ − 2)3(λ + 1)2 and characteristic polynomial is c(λ) = (λ − 2)4(λ + 1)2. How many linearly independent eigenvectors does A possess?",
+  "raw_answer": "3 (2 for λ = 2 and 1 for λ = −1)"
+ },
+ {
+  "id": "LINALG-38",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $2 \\times 2$ real matrix with $\\operatorname{trace}(A) = 5$ and $\\det(A) = 6$. Compute $\\operatorname{trace}(A^{10})$.",
+  "expected_answer": "3^10 + 2^10 = 60073",
+  "grading": {
+   "type": "value",
+   "expr": "60073"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 2 × 2 real matrix with trace(A) = 5 and det(A) = 6. Compute trace(A10).",
+  "raw_answer": "310 + 210 = 59049 + 1024 = 60073"
+ },
+ {
+  "id": "LINALG-39",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $7 \\times 7$ complex nilpotent matrix with $\\operatorname{rank}(A) = 4$, $\\operatorname{rank}(A^2) = 2$, and $\\operatorname{rank}(A^3) = 0$. Determine the exact sizes of all Jordan blocks in the Jordan Canonical Form of $A$.",
+  "expected_answer": "3, 3, 1 (two 3x3 blocks and one 1x1 block)",
+  "grading": {
+   "type": "multiset",
+   "exprs": [
+    "3",
+    "3",
+    "1"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 7 × 7 complex nilpotent matrix with rank(A) = 4, rank(A2) = 2, and rank(A3) = 0. Determine the exact sizes of all Jordan blocks in the Jordan Canonical Form of A.",
+  "raw_answer": "3, 3, 1 (two 3×3 blocks and one 1×1 block)"
+ },
+ {
+  "id": "LINALG-40",
+  "module": "linear_algebra",
+  "question": "Find the Singular Value Decomposition (SVD) singular values $\\sigma_1, \\sigma_2$ and the Frobenius norm $\\|A\\|_F$ of $A = \\begin{pmatrix} 3 & 2 & 2 \\\\ 2 & 3 & -2 \\end{pmatrix}$.",
+  "expected_answer": "sigma_1 = 5, sigma_2 = 3; ||A||_F = sqrt(34)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "5",
+    "3",
+    "sqrt(34)"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Find the Singular Value Decomposition (SVD) singular values σ1, σ2 and the Frobenius norm ||A||F of A = 3 2 2 2 3 −2 .",
+  "raw_answer": "σ1 = 5, σ2 = 3; ||A||F = √34"
+ },
+ {
+  "id": "LINALG-41",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $m \\times n$ real matrix with singular values $\\sigma_1 \\ge \\sigma_2 \\ge \\cdots \\ge \\sigma_r > 0$. According to the Eckart-Young-Mirsky theorem, what is the minimum possible Frobenius norm error $\\|A - B\\|_F$ over all matrices $B$ of rank at most $k$ ($k < r$)?",
+  "expected_answer": "sqrt(sigma_(k+1)^2 + sigma_(k+2)^2 + ... + sigma_r^2)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)sqrt|√",
+    "σ_?\\{?\\(?k\\s*\\+\\s*1|sigma_?\\{?\\(?k\\s*\\+\\s*1"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an m × n real matrix with singular values σ1 ≥ σ2 ≥ … ≥ σr > 0. According to the Eckart-Young- Mirsky theorem, what is the minimum possible Frobenius norm error ||A − B||F over all matrices B of rank at most k (k < r)?",
+  "raw_answer": "√(σk+1 2 + σk+2 2 + … + σr 2)"
+ },
+ {
+  "id": "LINALG-42",
+  "module": "linear_algebra",
+  "question": "Determine the signature $(p, q, z)$ (number of positive, negative, and zero eigenvalues) of the real quadratic form $Q(x, y, z) = 2xy + 2yz + 2zx$.",
+  "expected_answer": "(1, 2, 0) (eigenvalues are 2, -1, -1)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "1",
+     "2",
+     "0"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Determine the signature (p, q, z) (number of positive, negative, and zero eigenvalues) of the real quadratic form Q(x, y, z) = 2xy + 2yz + 2zx.",
+  "raw_answer": "(1, 2, 0) (eigenvalues are 2, −1, −1)"
+ },
+ {
+  "id": "LINALG-43",
+  "module": "linear_algebra",
+  "question": "Find the Moore-Penrose pseudoinverse $A^+$ of the $3 \\times 2$ matrix $A = \\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\\\ 1 & 1 \\end{pmatrix}$.",
+  "expected_answer": "(1/3) [[2, -1, 1], [-1, 2, 1]]",
+  "grading": {
+   "type": "matrix",
+   "rows": [
+    [
+     "2/3",
+     "-1/3",
+     "1/3"
+    ],
+    [
+     "-1/3",
+     "2/3",
+     "1/3"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Find the Moore-Penrose pseudoinverse A+ of the 3 × 2 matrix A = 1 0 0 1 1 1 .",
+  "raw_answer": "1/3",
+  "key_audit": {
+   "status": "repaired",
+   "note": "The PDF key prints only the factor 1/3 next to two empty matrix rows; restored as (1/3)[[2, -1, 1], [-1, 2, 1]] = (A^T A)^-1 A^T."
+  }
+ },
+ {
+  "id": "LINALG-44",
+  "module": "linear_algebra",
+  "question": "In the inner product space $P_2(\\mathbb{R})$ with inner product $\\langle f, g \\rangle = \\int_{-1}^{1} f(x)g(x)\\,dx$, find the orthogonal projection of $f(x) = x^2$ onto the subspace $W = \\operatorname{span}\\{1, x\\}$.",
+  "expected_answer": "proj_W(x^2) = 1/3",
+  "grading": {
+   "type": "value",
+   "expr": "1/3"
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "In the inner product space P2(ℝ) with inner product ⟨f, g⟩ = ∫−1 1 f(x)g(x) dx, find the orthogonal projection of f(x) = x2 onto the subspace W = span{1, x}.",
+  "raw_answer": "projW(x2) = 1/3"
+ },
+ {
+  "id": "LINALG-45",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $n \\times n$ real symmetric matrix with eigenvalues $\\lambda_1 \\le \\lambda_2 \\le \\cdots \\le \\lambda_n$. By the Courant-Fischer min-max theorem, evaluate $\\max_{\\dim(S)=2} \\min_{x \\in S, x \\ne 0} \\frac{x^T A x}{x^T x}$.",
+  "expected_answer": "lambda_(n-1) (the second largest eigenvalue)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "λ_?\\{?\\(?n\\s*-\\s*1|lambda_?\\{?\\(?n\\s*-\\s*1|second[- ]largest"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an n × n real symmetric matrix with eigenvalues λ1 ≤ λ2 ≤ … ≤ λn. By the Courant-Fischer min- max theorem, evaluate maxdim(S)=2 minx∈S, x≠0 (xTAx) / (xTx).",
+  "raw_answer": "λn−1 (the second largest eigenvalue)"
+ },
+ {
+  "id": "LINALG-46",
+  "module": "linear_algebra",
+  "question": "Let $A$ be a $3 \\times 3$ real symmetric matrix with eigenvalues $2, 5, 9$. Find the condition number $\\kappa_2(A)$ in the spectral (2-norm) and the minimum distance in the spectral norm from $A$ to the set of singular matrices.",
+  "expected_answer": "kappa_2(A) = 9/2 = 4.5; Min distance = sigma_min = 2",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "9/2",
+    "2"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be a 3 × 3 real symmetric matrix with eigenvalues 2, 5, 9. Find the condition number κ2(A) in the spectral (2-norm) and the minimum distance in the spectral norm from A to the set of singular matrices.",
+  "raw_answer": "κ2(A) = 9 / 2 = 4.5; Min distance = σmin = 2"
+ },
+ {
+  "id": "LINALG-47",
+  "module": "linear_algebra",
+  "question": "Let $A = \\begin{pmatrix} 4 & 1 & 1 \\\\ 1 & 4 & 1 \\\\ 1 & 1 & 4 \\end{pmatrix}$. Find the diagonal entries of the lower triangular Cholesky factor $L$ such that $A = LL^T$.",
+  "expected_answer": "L11 = 2, L22 = sqrt(15)/2, L33 = sqrt(18/5)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "2",
+    "sqrt(15)/2",
+    "sqrt(18/5)"
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A = 4 1 1 1 4 1 1 1 4 . Find the diagonal entries of the lower triangular Cholesky factor L such that A = LLT.",
+  "raw_answer": "L11 = 2, L22 = √15 / 2, L33 = √(18 / 5)"
+ },
+ {
+  "id": "LINALG-48",
+  "module": "linear_algebra",
+  "question": "For what real values of $k$ is the symmetric matrix $A = \\begin{pmatrix} 2 & k & 1 \\\\ k & 2 & k \\\\ 1 & k & 2 \\end{pmatrix}$ strictly positive definite?",
+  "expected_answer": "-sqrt(3) < k < sqrt(3)",
+  "grading": {
+   "type": "interval",
+   "lo": "-sqrt(3)",
+   "hi": "sqrt(3)",
+   "lc": false,
+   "rc": false
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "For what real values of k is the symmetric matrix A = 2 k 1 k 2 k 1 k 2 strictly positive definite?",
+  "raw_answer": "−√3 < k < √3"
+ },
+ {
+  "id": "LINALG-49",
+  "module": "linear_algebra",
+  "question": "Let $A$ be an $n \\times n$ complex normal matrix ($AA^* = A^*A$) whose eigenvalues all lie on the unit circle $|\\lambda| = 1$. Identify the exact algebraic class of matrix $A$ must belong to, and compute $\\|A\\|_2$.",
+  "expected_answer": "Unitary matrix (A*A = I_n); ||A||_2 = 1",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "text",
+     "patterns": [
+      "(?i)unitary"
+     ]
+    },
+    {
+     "type": "contains",
+     "exprs": [
+      "1"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Let A be an n × n complex normal matrix (AA* = A*A) whose eigenvalues all lie on the unit circle |λ| = 1. Identify the exact algebraic class of matrix A must belong to, and compute ||A||2.",
+  "raw_answer": "Unitary matrix (A*A = In); ||A||2 = 1"
+ },
+ {
+  "id": "LINALG-50",
+  "module": "linear_algebra",
+  "question": "Consider the inconsistent linear system $Ax = b$ where $A = \\begin{pmatrix} 1 & 1 \\\\ 1 & -1 \\\\ 2 & 0 \\end{pmatrix}$ and $b = \\begin{pmatrix} 1 \\\\ 3 \\\\ 4 \\end{pmatrix}$. Find the unique least-squares solution $\\hat{x}$ minimizing $\\|Ax - b\\|_2$.",
+  "expected_answer": "x_hat = [2, -1]^T",
+  "grading": {
+   "type": "any",
+   "specs": [
+    {
+     "type": "matrix",
+     "rows": [
+      [
+       "2"
+      ],
+      [
+       "-1"
+      ]
+     ]
+    },
+    {
+     "type": "matrix",
+     "rows": [
+      [
+       "2",
+       "-1"
+      ]
+     ]
+    },
+    {
+     "type": "tuples",
+     "tuples": [
+      [
+       "2",
+       "-1"
+      ]
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Linear_Algebra_50_Tough_Questions.pdf",
+  "raw_question": "Consider the inconsistent linear system Ax = b where A = 1 1 1 −1 2 0 and b = 1 3 4 . Find the unique least- squares solution x̂ minimizing ||Ax − b||2.",
+  "raw_answer": "x̂ = [2, −1]T"
+ },
+ {
+  "id": "GRAPH-01",
+  "module": "graphs",
+  "question": "Find all real asymptotes of the Folium of Descartes given by $x^3 + y^3 = 3axy$ ($a > 0$).",
+  "expected_answer": "x + y + a = 0",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "x + y + a = 0"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find all real asymptotes of the Folium of Descartes given by x3 + y3 = 3axy (a > 0).",
+  "raw_answer": "x + y + a = 0"
+ },
+ {
+  "id": "GRAPH-02",
+  "module": "graphs",
+  "question": "Determine the nature and coordinates of the double point at the origin for the curve $y^2 = \\frac{x^2(a - x)}{a + x}$ ($a > 0$) (classify as node, cusp, or conjugate/isolated point).",
+  "expected_answer": "Node (real distinct tangents y = ±x)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)\\bnode\\b"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the nature and coordinates of the double point at the origin for the curve y2 = x2(a − x)/(a + x) (a > 0) (classify as node, cusp, or conjugate/isolated point).",
+  "raw_answer": "Node (real distinct tangents y = ±x)"
+ },
+ {
+  "id": "GRAPH-03",
+  "module": "graphs",
+  "question": "Find all linear asymptotes of the curve $(x - y)^2(x + 2y - 1) = 3x + y - 7$.",
+  "expected_answer": "x + 2y - 1 = 0 and x - y = ±2",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "x + 2*y - 1 = 0",
+    "x - y = 2/sqrt(3)",
+    "x - y = -2/sqrt(3)"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find all linear asymptotes of the curve (x − y)2(x + 2y − 1) = 3x + y − 7.",
+  "raw_answer": "x + 2y − 1 = 0 and x − y = ±2",
+  "key_audit": {
+   "status": "disputed",
+   "note": "Along y = x - c the curve gives c^2 = lim (3x + y - 7)/(x + 2y - 1) = 4/3, so the parallel asymptotes are x - y = ±2/sqrt(3); x + 2y - 1 = 0 is right.",
+   "corrected": "x + 2y - 1 = 0 and x - y = ±2/sqrt(3)"
+  },
+  "grading_pdf_key": {
+   "type": "equations",
+   "eqs": [
+    "x + 2*y - 1 = 0",
+    "x - y = 2",
+    "x - y = -2"
+   ]
+  }
+ },
+ {
+  "id": "GRAPH-04",
+  "module": "graphs",
+  "question": "Determine the total number of loops and the area of a single loop of the curve $a^2y^2 = x^2(a^2 - x^2)$ ($a > 0$).",
+  "expected_answer": "2 loops; area of one loop = 2a^2/3",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "2",
+    "2*a**2/3"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the total number of loops and the area of a single loop of the curve a2y2 = x2(a2 − x2) (a > 0).",
+  "raw_answer": "2 loops; area of one loop = 2a2 / 3"
+ },
+ {
+  "id": "GRAPH-05",
+  "module": "graphs",
+  "question": "Classify the singularity at the origin for the curve $(y - x^2)^2 = x^5$ (specify species of cusp if applicable).",
+  "expected_answer": "Cusp of the second species (ramphoid cusp)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)second species|ramphoid"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Classify the singularity at the origin for the curve (y − x2)2 = x5 (specify species of cusp if applicable).",
+  "raw_answer": "Cusp of the second species (ramphoid cusp)"
+ },
+ {
+  "id": "GRAPH-06",
+  "module": "graphs",
+  "question": "Find the equation of the parabolic asymptote of the curve $x^3 - xy^2 + ay^2 = 0$ ($a \\ne 0$) as $x \\to \\infty$.",
+  "expected_answer": "y^2 = a(x + a)",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "y**2 = a*(x + a)"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the equation of the parabolic asymptote of the curve x3 − xy2 + ay2 = 0 (a ≠ 0) as x → ∞.",
+  "raw_answer": "y2 = a(x + a)",
+  "key_audit": {
+   "status": "ambiguous",
+   "note": "y^2 = x^3/(x - a) = x^2 + a x + a^2 + O(1/x), so the curve is asymptotic to y^2 = x^2 + a x + a^2 rather than a parabola; graded against the key."
+  }
+ },
+ {
+  "id": "GRAPH-07",
+  "module": "graphs",
+  "question": "Determine the coordinates of all real points of inflection on the Witch of Agnesi $y = \\frac{8a^3}{x^2 + 4a^2}$ ($a > 0$).",
+  "expected_answer": "(±2a/sqrt(3), 3a/2)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "2*a/sqrt(3)",
+     "3*a/2"
+    ],
+    [
+     "-2*a/sqrt(3)",
+     "3*a/2"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the coordinates of all real points of inflection on the Witch of Agnesi y = 8a3 / (x2 + 4a2) (a > 0).",
+  "raw_answer": "(±2a/√3, 3a/2)"
+ },
+ {
+  "id": "GRAPH-08",
+  "module": "graphs",
+  "question": "Find the total area enclosed by the closed curve $y^2(a - x) = x^2(a + x)$ ($a > 0$) and its vertical asymptote.",
+  "expected_answer": "a^2 (pi/2 + 2)",
+  "grading": {
+   "type": "value",
+   "expr": "a**2*(pi/2+2)"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the total area enclosed by the closed curve y2(a − x) = x2(a + x) (a > 0) and its vertical asymptote.",
+  "raw_answer": "a2((π/2) + 2)"
+ },
+ {
+  "id": "GRAPH-09",
+  "module": "graphs",
+  "question": "Determine the number of real points of intersection between the curve $x^3 + y^3 - 3axy = 0$ and its asymptotes.",
+  "expected_answer": "1 real point, at (-a, -a)",
+  "grading": {
+   "type": "count",
+   "n": 0
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the number of real points of intersection between the curve x3 + y3 − 3axy = 0 and its asymptotes.",
+  "raw_answer": "1 real point, at (−a, −a)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "Substituting y = -x - a into x^3 + y^3 - 3axy gives the constant -a^3 != 0, so the folium never meets its asymptote; (-a, -a) is not on the curve (-5a^3 != 0).",
+   "corrected": "0 (no real intersection)"
+  },
+  "grading_pdf_key": {
+   "type": "count",
+   "n": 1
+  }
+ },
+ {
+  "id": "GRAPH-10",
+  "module": "graphs",
+  "question": "Find the equation of the circle passing through the points of intersection of the cubic curve $x^3 - 2x^2y - xy^2 + 2y^3 + 2x^2 - 3xy + y^2 - 4x + 5y - 2 = 0$ with its three asymptotes.",
+  "expected_answer": "x^2 + y^2 - 4x + 5y - 2 = 0",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "x**2 + y**2 - 4*x + 5*y - 2 = 0"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the equation of the circle passing through the points of intersection of the cubic curve x3 − 2x2y − xy2 + 2y3 + 2x2 − 3xy + y2 − 4x + 5y − 2 = 0 with its three asymptotes.",
+  "raw_answer": "x2 + y2 − 4x + 5y − 2 = 0"
+ },
+ {
+  "id": "GRAPH-11",
+  "module": "graphs",
+  "question": "Find the complete area enclosed by the strophoid loop $y^2 = \\frac{x^2(a + x)}{a - x}$ ($a > 0$).",
+  "expected_answer": "a^2 (2 - pi/2)",
+  "grading": {
+   "type": "value",
+   "expr": "a**2*(2-pi/2)"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the complete area enclosed by the strophoid loop y2 = x2(a + x)/(a − x) (a > 0).",
+  "raw_answer": "a2(2 − (π/2))"
+ },
+ {
+  "id": "GRAPH-12",
+  "module": "graphs",
+  "question": "Determine all horizontal and oblique asymptotes of the curve $y = x \\cdot e^{1/x} + \\sqrt{x^2 + 4x}$ as $x \\to +\\infty$ and $x \\to -\\infty$.",
+  "expected_answer": "y = 2x + 3 (as x -> +oo); y = -1 (as x -> -oo)",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "y = 2*x + 3",
+    "y = -1"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine all horizontal and oblique asymptotes of the curve y = x · e1/x + √(x2 + 4x) as x → +∞ and x → −∞.",
+  "raw_answer": "y = 2x + 3 (as x → +∞); y = −1 (as x → −∞)"
+ },
+ {
+  "id": "GRAPH-13",
+  "module": "graphs",
+  "question": "Find the exact number of real roots (intersections with the x-axis) of the transcendental curve $y = e^x - x^3 - 3x - 1$.",
+  "expected_answer": "2 real roots (x = 0 and one root in (2, 3))",
+  "grading": {
+   "type": "count",
+   "n": 2
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the exact number of real roots (intersections with the x-axis) of the transcendental curve y = ex − x3 − 3x − 1.",
+  "raw_answer": "2 real roots (x = 0 and one root in (2, 3))"
+ },
+ {
+  "id": "GRAPH-14",
+  "module": "graphs",
+  "question": "Find the radius of curvature $\\rho$ at the origin for the curve $y^2 = \\frac{x^2(a + x)}{a - x}$ ($a > 0$) along either branch.",
+  "expected_answer": "sqrt(2) a",
+  "grading": {
+   "type": "value",
+   "expr": "sqrt(2)*a"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the radius of curvature ρ at the origin for the curve y2 = x2(a + x)/(a − x) (a > 0) along either branch.",
+  "raw_answer": "√2 · a"
+ },
+ {
+  "id": "GRAPH-15",
+  "module": "graphs",
+  "question": "Determine the equation of the evolute of the astroid $x^{2/3} + y^{2/3} = a^{2/3}$ ($a > 0$).",
+  "expected_answer": "(x + y)^(2/3) + (x - y)^(2/3) = 2a^(2/3)",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "(x+y)**(2/3) + (x-y)**(2/3) = 2*a**(2/3)"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the equation of the evolute of the astroid x2/3 + y2/3 = a2/3 (a > 0).",
+  "raw_answer": "(x + y)2/3 + (x − y)2/3 = 2a2/3"
+ },
+ {
+  "id": "GRAPH-16",
+  "module": "graphs",
+  "question": "Find the envelope of the family of straight lines $x\\cos\\alpha + y\\sin\\alpha = a\\sec\\alpha$, where $\\alpha$ is a parameter and $a > 0$.",
+  "expected_answer": "y^2 = 4a(a - x)",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "y**2 = 4*a*(a - x)"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the envelope of the family of straight lines x cos α + y sin α = a sec α, where α is a parameter and a > 0.",
+  "raw_answer": "y2 = 4a(a − x)"
+ },
+ {
+  "id": "GRAPH-17",
+  "module": "graphs",
+  "question": "Find the radius of curvature at any point $(x, y)$ of the catenary $y = c\\cosh(x/c)$ ($c > 0$) in terms of $y$ and $c$.",
+  "expected_answer": "y^2/c",
+  "grading": {
+   "type": "value",
+   "expr": "y**2/c"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the radius of curvature at any point (x, y) of the catenary y = c cosh(x/c) (c > 0) in terms of y and c.",
+  "raw_answer": "y2 / c"
+ },
+ {
+  "id": "GRAPH-18",
+  "module": "graphs",
+  "question": "Determine the envelope of circles described on the double ordinates of the parabola $y^2 = 4ax$ as diameters.",
+  "expected_answer": "y^2 = 4a(x + a)",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "y**2 = 4*a*(x + a)"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the envelope of circles described on the double ordinates of the parabola y2 = 4ax as diameters.",
+  "raw_answer": "y2 = 4a(x + a)"
+ },
+ {
+  "id": "GRAPH-19",
+  "module": "graphs",
+  "question": "Find the coordinates of the center of curvature of the cycloid $x = a(\\theta - \\sin\\theta)$, $y = a(1 - \\cos\\theta)$ at $\\theta = \\pi$.",
+  "expected_answer": "(a pi, -2a)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "a*pi",
+     "-2*a"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the coordinates of the center of curvature of the cycloid x = a(θ − sin θ), y = a(1 − cos θ) at θ = π.",
+  "raw_answer": "(aπ, −2a)"
+ },
+ {
+  "id": "GRAPH-20",
+  "module": "graphs",
+  "question": "Find the chord of curvature through the pole for the equiangular spiral $r = ae^{\\theta\\cot\\alpha}$.",
+  "expected_answer": "2r",
+  "grading": {
+   "type": "value",
+   "expr": "2*r"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the chord of curvature through the pole for the equiangular spiral r = a eθ cot α.",
+  "raw_answer": "2r"
+ },
+ {
+  "id": "GRAPH-21",
+  "module": "graphs",
+  "question": "Determine the envelope of the family of ellipses $\\frac{x^2}{a^2} + \\frac{y^2}{b^2} = 1$ subject to the condition $a + b = c$ (constant $c > 0$).",
+  "expected_answer": "x^(2/3) + y^(2/3) = c^(2/3)",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "x**(2/3) + y**(2/3) = c**(2/3)"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the envelope of the family of ellipses (x2/a2) + (y2/b2) = 1 subject to the condition a + b = c (constant c > 0).",
+  "raw_answer": "x2/3 + y2/3 = c2/3"
+ },
+ {
+  "id": "GRAPH-22",
+  "module": "graphs",
+  "question": "Find the radius of curvature at the cusp $(a, 0)$ of the curve $x^{2/3} + y^{2/3} = a^{2/3}$.",
+  "expected_answer": "0",
+  "grading": {
+   "type": "value",
+   "expr": "0"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the radius of curvature at the cusp (a, 0) of the curve x2/3 + y2/3 = a2/3.",
+  "raw_answer": "0"
+ },
+ {
+  "id": "GRAPH-23",
+  "module": "graphs",
+  "question": "Find the intrinsic equation ($s$ in terms of $\\psi$) of the cycloid $x = a(\\theta + \\sin\\theta)$, $y = a(1 - \\cos\\theta)$ measured from the vertex $(0, 0)$.",
+  "expected_answer": "s = 4a sin(psi)",
+  "grading": {
+   "type": "value",
+   "expr": "4*a*sin(psi)"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the intrinsic equation (s in terms of ψ) of the cycloid x = a(θ + sin θ), y = a(1 − cos θ) measured from the vertex (0, 0).",
+  "raw_answer": "s = 4a sin ψ"
+ },
+ {
+  "id": "GRAPH-24",
+  "module": "graphs",
+  "question": "Find the envelope of the normals to the parabola $y^2 = 4ax$.",
+  "expected_answer": "27a y^2 = 4(x - 2a)^3",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "27*a*y**2 = 4*(x - 2*a)**3"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the envelope of the normals to the parabola y2 = 4ax.",
+  "raw_answer": "27ay2 = 4(x − 2a)3"
+ },
+ {
+  "id": "GRAPH-25",
+  "module": "graphs",
+  "question": "For the pedal curve $p^2 = \\frac{r^3}{a}$ (cardioid pedal equation), find the radius of curvature $\\rho$ in terms of $r$ and $a$.",
+  "expected_answer": "(2/3) sqrt(a r)",
+  "grading": {
+   "type": "value",
+   "expr": "2*sqrt(a*r)/3"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "For the pedal curve p2 = r3 / a (cardioid pedal equation), find the radius of curvature ρ in terms of r and a.",
+  "raw_answer": "(2/3)√(ar)"
+ },
+ {
+  "id": "GRAPH-26",
+  "module": "graphs",
+  "question": "Find the minimum radius of curvature of the curve $y = \\ln(x)$ for $x > 0$.",
+  "expected_answer": "3 sqrt(3)/2 (attained at x = 1/sqrt(2))",
+  "grading": {
+   "type": "contains",
+   "exprs": [
+    "3*sqrt(3)/2"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the minimum radius of curvature of the curve y = ln(x) for x > 0.",
+  "raw_answer": "(3√3) / 2 (attained at x = 1/√2)"
+ },
+ {
+  "id": "GRAPH-27",
+  "module": "graphs",
+  "question": "Find the angle of intersection $\\phi$ between the two cardioids $r = a(1 + \\cos\\theta)$ and $r = b(1 - \\cos\\theta)$ at any point of intersection other than the pole.",
+  "expected_answer": "pi/2 (orthogonal intersection)",
+  "grading": {
+   "type": "value",
+   "expr": "pi/2"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the angle of intersection φ between the two cardioids r = a(1 + cos θ) and r = b(1 − cos θ) at any point of intersection other than the pole.",
+  "raw_answer": "π / 2 (orthogonal intersection)"
+ },
+ {
+  "id": "GRAPH-28",
+  "module": "graphs",
+  "question": "Find the total arc length of one complete arch of the cycloid $x = a(\\theta - \\sin\\theta)$, $y = a(1 - \\cos\\theta)$ for $0 \\le \\theta \\le 2\\pi$.",
+  "expected_answer": "8a",
+  "grading": {
+   "type": "value",
+   "expr": "8*a"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the total arc length of one complete arch of the cycloid x = a(θ − sin θ), y = a(1 − cos θ) for 0 ≤ θ ≤ 2π.",
+  "raw_answer": "8a"
+ },
+ {
+  "id": "GRAPH-29",
+  "module": "graphs",
+  "question": "Determine the total number of distinct petals in the polar rose curve $r = a\\sin(4\\theta)$ and the total area enclosed by all petals combined.",
+  "expected_answer": "8 petals; total area = pi a^2/2",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "8",
+    "pi*a**2/2"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the total number of distinct petals in the polar rose curve r = a sin(4θ) and the total area enclosed by all petals combined.",
+  "raw_answer": "8 petals; total area = πa2 / 2"
+ },
+ {
+  "id": "GRAPH-30",
+  "module": "graphs",
+  "question": "Find the pedal equation ($p$-$r$ relation) of the lemniscate of Bernoulli $r^2 = a^2\\cos(2\\theta)$.",
+  "expected_answer": "r^3 = a^2 p",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "r**3 = a**2*p"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the pedal equation (p-r relation) of the lemniscate of Bernoulli r2 = a2 cos(2θ).",
+  "raw_answer": "r3 = a2p"
+ },
+ {
+  "id": "GRAPH-31",
+  "module": "graphs",
+  "question": "Find the area common to the circle $r = a$ and the cardioid $r = a(1 + \\cos\\theta)$.",
+  "expected_answer": "a^2 (5pi/4 - 2)",
+  "grading": {
+   "type": "value",
+   "expr": "a**2*(5*pi/4-2)"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the area common to the circle r = a and the cardioid r = a(1 + cos θ).",
+  "raw_answer": "a2((5π/4) − 2)"
+ },
+ {
+  "id": "GRAPH-32",
+  "module": "graphs",
+  "question": "Find the total perimeter (arc length) of the astroid $x = a\\cos^3 t$, $y = a\\sin^3 t$ ($0 \\le t \\le 2\\pi$).",
+  "expected_answer": "6a",
+  "grading": {
+   "type": "value",
+   "expr": "6*a"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the total perimeter (arc length) of the astroid x = a cos3 t, y = a sin3 t (0 ≤ t ≤ 2π).",
+  "raw_answer": "6a"
+ },
+ {
+  "id": "GRAPH-33",
+  "module": "graphs",
+  "question": "Find the area enclosed by the inner loop of the limaçon $r = 1 + 2\\cos\\theta$.",
+  "expected_answer": "pi - 3 sqrt(3)/2",
+  "grading": {
+   "type": "value",
+   "expr": "pi - 3*sqrt(3)/2"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the area enclosed by the inner loop of the limaçon r = 1 + 2 cos θ.",
+  "raw_answer": "π − (3√3 / 2)"
+ },
+ {
+  "id": "GRAPH-34",
+  "module": "graphs",
+  "question": "Determine the Cartesian equation of the pedal curve of the ellipse $\\frac{x^2}{a^2} + \\frac{y^2}{b^2} = 1$ with respect to its center $(0, 0)$.",
+  "expected_answer": "(x^2 + y^2)^2 = a^2 x^2 + b^2 y^2",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "(x**2 + y**2)**2 = a**2*x**2 + b**2*y**2"
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the Cartesian equation of the pedal curve of the ellipse (x2/a2) + (y2/b2) = 1 with respect to its center (0, 0).",
+  "raw_answer": "(x2 + y2)2 = a2x2 + b2y2"
+ },
+ {
+  "id": "GRAPH-35",
+  "module": "graphs",
+  "question": "Find the total arc length of the cardioid $r = a(1 - \\cos\\theta)$ ($0 \\le \\theta \\le 2\\pi$).",
+  "expected_answer": "8a",
+  "grading": {
+   "type": "value",
+   "expr": "8*a"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the total arc length of the cardioid r = a(1 − cos θ) (0 ≤ θ ≤ 2π).",
+  "raw_answer": "8a"
+ },
+ {
+  "id": "GRAPH-36",
+  "module": "graphs",
+  "question": "Find the area of the surface of revolution generated by revolving one arch of the cycloid $x = a(\\theta - \\sin\\theta)$, $y = a(1 - \\cos\\theta)$ about the $x$-axis.",
+  "expected_answer": "64 pi a^2/3",
+  "grading": {
+   "type": "value",
+   "expr": "64*pi*a**2/3"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the area of the surface of revolution generated by revolving one arch of the cycloid x = a(θ − sin θ), y = a(1 − cos θ) about the x-axis.",
+  "raw_answer": "64πa2 / 3"
+ },
+ {
+  "id": "GRAPH-37",
+  "module": "graphs",
+  "question": "Find the polar equation of the asymptote to the hyperbolic spiral $r\\theta = a$ ($a > 0$) as $\\theta \\to 0^+$.",
+  "expected_answer": "r sin(theta) = a",
+  "grading": {
+   "type": "any",
+   "specs": [
+    {
+     "type": "equations",
+     "eqs": [
+      "r*sin(theta) = a"
+     ]
+    },
+    {
+     "type": "equations",
+     "eqs": [
+      "y = a"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the polar equation of the asymptote to the hyperbolic spiral rθ = a (a > 0) as θ → 0+.",
+  "raw_answer": "r sin θ = a"
+ },
+ {
+  "id": "GRAPH-38",
+  "module": "graphs",
+  "question": "Find the total area enclosed by both loops of the lemniscate $(x^2 + y^2)^2 = a^2(x^2 - y^2)$ ($a > 0$).",
+  "expected_answer": "a^2",
+  "grading": {
+   "type": "value",
+   "expr": "a**2"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the total area enclosed by both loops of the lemniscate (x2 + y2)2 = a2(x2 − y2) (a > 0).",
+  "raw_answer": "a2"
+ },
+ {
+  "id": "GRAPH-39",
+  "module": "graphs",
+  "question": "For the Archimedean spiral $r = a\\theta$ ($a > 0$), find the area swept out by the radius vector during the second full revolution ($2\\pi \\le \\theta \\le 4\\pi$) excluding the area already covered in the first revolution ($0 \\le \\theta \\le 2\\pi$).",
+  "expected_answer": "28 pi^3 a^2/3",
+  "grading": {
+   "type": "value",
+   "expr": "28*pi**3*a**2/3"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "For the Archimedean spiral r = aθ (a > 0), find the area swept out by the radius vector during the second full revolution (2π ≤ θ ≤ 4π) excluding the area already covered in the first revolution (0 ≤ θ ≤ 2π).",
+  "raw_answer": "28π3a2 / 3",
+  "key_audit": {
+   "status": "ambiguous",
+   "note": "28 pi^3 a^2/3 is the whole area swept for 2pi <= theta <= 4pi; subtracting the first-turn area (4 pi^3 a^2/3) as the wording asks would give 8 pi^3 a^2. Graded against the key."
+  }
+ },
+ {
+  "id": "GRAPH-40",
+  "module": "graphs",
+  "question": "Find the total area enclosed by the curve $|x| + |y| + |x + y| = 4$ in the Cartesian plane.",
+  "expected_answer": "12",
+  "grading": {
+   "type": "value",
+   "expr": "12"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the total area enclosed by the curve |x| + |y| + |x + y| = 4 in the Cartesian plane.",
+  "raw_answer": "12"
+ },
+ {
+  "id": "GRAPH-41",
+  "module": "graphs",
+  "question": "Determine the number of points where the function $f(x) = |x^2 - 4| + |x^2 - 9| + \\sin(\\pi x/2)$ is non-differentiable on $\\mathbb{R}$.",
+  "expected_answer": "4 points (x = ±2, ±3)",
+  "grading": {
+   "type": "count",
+   "n": 4
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the number of points where the function f(x) = |x2 − 4| + |x2 − 9| + sin(πx/2) is non-differentiable on ℝ.",
+  "raw_answer": "4 points (x = ±2, ±3)"
+ },
+ {
+  "id": "GRAPH-42",
+  "module": "graphs",
+  "question": "Find the area bounded by the curve $\\max(|x|, |y|) + \\min(|x|, |y|) = 6$.",
+  "expected_answer": "72",
+  "grading": {
+   "type": "value",
+   "expr": "72"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the area bounded by the curve max(|x|, |y|) + min(|x|, |y|) = 6.",
+  "raw_answer": "72"
+ },
+ {
+  "id": "GRAPH-43",
+  "module": "graphs",
+  "question": "Find the number of solutions to the equation $|\\sin x| = \\frac{x}{10\\pi}$ for $x \\in \\mathbb{R}$.",
+  "expected_answer": "20 solutions (x = 0 plus 19 positive roots)",
+  "grading": {
+   "type": "count",
+   "n": 20
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the number of solutions to the equation |sin x| = x / (10π) for x ∈ ℝ.",
+  "raw_answer": "20 solutions (x = 0 plus 19 positive roots)"
+ },
+ {
+  "id": "GRAPH-44",
+  "module": "graphs",
+  "question": "Determine the area enclosed by the superellipse (Lamé curve) $\\left|\\frac{x}{a}\\right|^{2/3} + \\left|\\frac{y}{b}\\right|^{2/3} = 1$ ($a, b > 0$).",
+  "expected_answer": "3 pi a b/8",
+  "grading": {
+   "type": "value",
+   "expr": "3*pi*a*b/8"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the area enclosed by the superellipse (Lamé curve) |x/a|2/3 + |y/b|2/3 = 1 (a, b > 0).",
+  "raw_answer": "3πab / 8"
+ },
+ {
+  "id": "GRAPH-45",
+  "module": "graphs",
+  "question": "Find the shortest Euclidean distance between the parabola $y = x^2 + 2$ and the straight line $y = x - 1$.",
+  "expected_answer": "11/(4 sqrt(2))",
+  "grading": {
+   "type": "value",
+   "expr": "11/(4*sqrt(2))"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the shortest Euclidean distance between the parabola y = x2 + 2 and the straight line y = x − 1.",
+  "raw_answer": "11 / (4√2)"
+ },
+ {
+  "id": "GRAPH-46",
+  "module": "graphs",
+  "question": "Find the area of the region defined by $x^2 + y^2 \\le 2|x| + 2|y|$.",
+  "expected_answer": "4 pi + 8",
+  "grading": {
+   "type": "value",
+   "expr": "4*pi+8"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the area of the region defined by x2 + y2 ≤ 2|x| + 2|y|.",
+  "raw_answer": "4π + 8"
+ },
+ {
+  "id": "GRAPH-47",
+  "module": "graphs",
+  "question": "Determine the number of points of discontinuity of $f(x) = [x] + [-x]$ on the open interval $(0, 10)$, where $[\\cdot]$ denotes the greatest integer function.",
+  "expected_answer": "9 points (at x = 1, 2, ..., 9)",
+  "grading": {
+   "type": "count",
+   "n": 9
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the number of points of discontinuity of f(x) = [x] + [−x] on the open interval (0, 10), where [·] denotes the greatest integer function.",
+  "raw_answer": "9 points (at x = 1, 2, …, 9)"
+ },
+ {
+  "id": "GRAPH-48",
+  "module": "graphs",
+  "question": "Find the volume of the solid obtained by revolving the region bounded by the Witch of Agnesi $y = \\frac{8a^3}{x^2 + 4a^2}$ and its asymptote $y = 0$ ($-\\infty < x < \\infty$) about the $x$-axis.",
+  "expected_answer": "4 pi^2 a^3",
+  "grading": {
+   "type": "value",
+   "expr": "4*pi**2*a**3"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the volume of the solid obtained by revolving the region bounded by the Witch of Agnesi y = 8a3 / (x2 + 4a2) and its asymptote y = 0 (−∞ < x < ∞) about the x-axis.",
+  "raw_answer": "4π2a3"
+ },
+ {
+  "id": "GRAPH-49",
+  "module": "graphs",
+  "question": "Find the area of the region in the first quadrant bounded by $y = x^2$, $y = 2x^2$, $xy = 1$, and $xy = 4$.",
+  "expected_answer": "ln 2",
+  "grading": {
+   "type": "value",
+   "expr": "log(2)"
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Find the area of the region in the first quadrant bounded by y = x2, y = 2x2, xy = 1, and xy = 4.",
+  "raw_answer": "ln 2"
+ },
+ {
+  "id": "GRAPH-50",
+  "module": "graphs",
+  "question": "Determine the exact number of local extrema (local maxima + local minima) of the curve $y = (x - 1)(x - 2)(x - 3)(x - 4)(x - 5)$.",
+  "expected_answer": "4 local extrema (2 maxima and 2 minima)",
+  "grading": {
+   "type": "count",
+   "n": 4
+  },
+  "source_pdf": "Engineering_Graphs_and_Curves_50_Tough_Questions.pdf",
+  "raw_question": "Determine the exact number of local extrema (local maxima + local minima) of the curve y = (x − 1)(x − 2)(x − 3)(x − 4)(x − 5).",
+  "raw_answer": "4 local extrema (2 maxima and 2 minima)"
+ },
+ {
+  "id": "ALG-01",
+  "module": "algebra",
+  "question": "Let $\\alpha, \\beta, \\gamma$ be the roots of $x^3 - 3x^2 + 4x - 1 = 0$. Evaluate $S = \\alpha^4 + \\beta^4 + \\gamma^4$.",
+  "expected_answer": "25",
+  "grading": {
+   "type": "value",
+   "expr": "-19"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let α, β, γ be the roots of x3 − 3x2 + 4x − 1 = 0. Evaluate S = α4 + β4 + γ4.",
+  "raw_answer": "25",
+  "key_audit": {
+   "status": "disputed",
+   "note": "Newton's identities with e1 = 3, e2 = 4, e3 = 1: p2 = 1, p3 = -6, p4 = e1 p3 - e2 p2 + e3 p1 = -19 (sympy agrees).",
+   "corrected": "-19"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "25"
+  }
+ },
+ {
+  "id": "ALG-02",
+  "module": "algebra",
+  "question": "Find the sum of the cubes of the roots of the reciprocal equation $2x^4 - 7x^3 + 9x^2 - 7x + 2 = 0$.",
+  "expected_answer": "203/8",
+  "grading": {
+   "type": "value",
+   "expr": "49/8"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the sum of the cubes of the roots of the reciprocal equation 2x4 − 7x3 + 9x2 − 7x + 2 = 0.",
+  "raw_answer": "203 / 8",
+  "key_audit": {
+   "status": "disputed",
+   "note": "e1 = 7/2, e2 = 9/2, e3 = 7/2 give p3 = e1^3 - 3 e1 e2 + 3 e3 = 49/8 (roots 2, 1/2, (1 ± i sqrt(3))/2; sympy agrees).",
+   "corrected": "49/8"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "203/8"
+  }
+ },
+ {
+  "id": "ALG-03",
+  "module": "algebra",
+  "question": "If $\\alpha, \\beta, \\gamma$ are the roots of $x^3 + px + q = 0$ ($q \\ne 0$), find the value of $\\frac{(\\alpha\\beta + \\beta\\gamma + \\gamma\\alpha)^3}{\\alpha^3 + \\beta^3 + \\gamma^3}$ in terms of $p$ and $q$.",
+  "expected_answer": "-p^3/(3q)",
+  "grading": {
+   "type": "value",
+   "expr": "-p**3/(3*q)"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "If α, β, γ are the roots of x3 + px + q = 0 (q ≠ 0), find the value of (αβ + βγ + γα)3 / (α3 + β3 + γ3) in terms of p and q.",
+  "raw_answer": "−p3 / (3q)"
+ },
+ {
+  "id": "ALG-04",
+  "module": "algebra",
+  "question": "Determine all real values of $k$ for which the quartic equation $x^4 - 4x^3 + 12x^2 - 16x + k = 0$ has four distinct real roots.",
+  "expected_answer": "No real k exists (at most 2 real roots, since P''(x) = 12(x - 1)^2 + 12 > 0)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)no (?:real )?(?:value|k|such)|none|empty set|∅|EmptySet|does not exist|no solution"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Determine all real values of k for which the quartic equation x4 − 4x3 + 12x2 − 16x + k = 0 has four distinct real roots.",
+  "raw_answer": "No real k exists (at most 2 real roots, since P″ (x) = 12(x − 1)2 + 12 > 0)"
+ },
+ {
+  "id": "ALG-05",
+  "module": "algebra",
+  "question": "Let $P(x)$ be a monic polynomial of degree 4 such that $P(1) = 1$, $P(2) = 4$, $P(3) = 9$, and $P(4) = 16$. Find the value of $P(5)$.",
+  "expected_answer": "49",
+  "grading": {
+   "type": "value",
+   "expr": "49"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let P(x) be a monic polynomial of degree 4 such that P(1) = 1, P(2) = 4, P(3) = 9, and P(4) = 16. Find the value of P(5).",
+  "raw_answer": "49"
+ },
+ {
+  "id": "ALG-06",
+  "module": "algebra",
+  "question": "Find the condition on real numbers $a, b, c$ such that the cubic $x^3 + ax^2 + bx + c = 0$ has roots forming an arithmetic progression.",
+  "expected_answer": "2a^3 - 9ab + 27c = 0",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "2*a**3 - 9*a*b + 27*c = 0"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the condition on real numbers a, b, c such that the cubic x3 + ax2 + bx + c = 0 has roots forming an arithmetic progression.",
+  "raw_answer": "2a3 − 9ab + 27c = 0"
+ },
+ {
+  "id": "ALG-07",
+  "module": "algebra",
+  "question": "Solve completely over $\\mathbb{C}$: $6x^4 - 25x^3 + 12x^2 + 25x + 6 = 0$.",
+  "expected_answer": "x in {2, -1/2, 3, -1/3}",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "2",
+    "-1/2",
+    "3",
+    "-1/3"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve completely over ℂ: 6x4 − 25x3 + 12x2 + 25x + 6 = 0.",
+  "raw_answer": "x ∈ {2, −1/2, 3, −1/3}"
+ },
+ {
+  "id": "ALG-08",
+  "module": "algebra",
+  "question": "Let $\\alpha_1, \\alpha_2, \\alpha_3, \\alpha_4$ be the roots of $x^4 + 2x^3 + 3x^2 + 4x + 5 = 0$. Compute $\\sum_{i=1}^{4} \\frac{1}{\\alpha_i - 1}$.",
+  "expected_answer": "-14/15",
+  "grading": {
+   "type": "value",
+   "expr": "-4/3"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let α1, α2, α3, α4 be the roots of x4 + 2x3 + 3x2 + 4x + 5 = 0. Compute Σi=1 to 4 1 / (αi − 1).",
+  "raw_answer": "−14 / 15",
+  "key_audit": {
+   "status": "disputed",
+   "note": "sum 1/(alpha_i - 1) = -P'(1)/P(1) = -20/15 = -4/3 (sympy over the numeric roots agrees).",
+   "corrected": "-4/3"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "-14/15"
+  }
+ },
+ {
+  "id": "ALG-09",
+  "module": "algebra",
+  "question": "Find the remainder when $x^{100} - 2x^{51} + 1$ is divided by $x^2 - 1$.",
+  "expected_answer": "-2x + 2",
+  "grading": {
+   "type": "value",
+   "expr": "2 - 2*x"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the remainder when x100 − 2x51 + 1 is divided by x2 − 1.",
+  "raw_answer": "−2x + 2"
+ },
+ {
+  "id": "ALG-10",
+  "module": "algebra",
+  "question": "If the roots of $x^3 - 12x^2 + kx - 48 = 0$ are positive and in geometric progression, find $k$ and the three roots.",
+  "expected_answer": "k = 24*6^(1/3); roots: 2*6^(1/3) and 6 - 6^(1/3) ± sqrt(36 - 12*6^(1/3) - 3*6^(2/3))",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "assign",
+     "values": {
+      "k": "24*6**(1/3)"
+     }
+    },
+    {
+     "type": "contains",
+     "exprs": [
+      "2*6**(1/3)",
+      "6 - 6**(1/3) + sqrt(36 - 12*6**(1/3) - 3*6**(2/3))",
+      "6 - 6**(1/3) - sqrt(36 - 12*6**(1/3) - 3*6**(2/3))"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "If the roots of x3 − 12x2 + kx − 48 = 0 are positive and in geometric progression, find k and the three roots.",
+  "raw_answer": "k = 24·61/3; roots: 2·61/3 and 6 − 61/3 ± √(36 − 12·61/3 − 3·62/3)"
+ },
+ {
+  "id": "ALG-11",
+  "module": "algebra",
+  "question": "Find all real roots of the nested radical equation $\\sqrt{x + 2\\sqrt{x + 2\\sqrt{x + 2\\sqrt{3x}}}} = x$.",
+  "expected_answer": "x = 0 and x = 3",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "0",
+    "3"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all real roots of the nested radical equation √(x + 2√(x + 2√(x + 2√(3x)))) = x.",
+  "raw_answer": "x = 0 and x = 3"
+ },
+ {
+  "id": "ALG-12",
+  "module": "algebra",
+  "question": "Determine the number of real roots of the polynomial equation $x^5 - 5x + 3 = 0$ using Sturm's theorem or Descartes' rule and calculus.",
+  "expected_answer": "3 real roots",
+  "grading": {
+   "type": "count",
+   "n": 3
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Determine the number of real roots of the polynomial equation x5 − 5x + 3 = 0 using Sturm's theorem or Descartes' rule and calculus.",
+  "raw_answer": "3 real roots"
+ },
+ {
+  "id": "ALG-13",
+  "module": "algebra",
+  "question": "Let $P(x) = x^n + a_{n-1}x^{n-1} + \\cdots + a_0$ have $n$ distinct real roots. Prove/find the value of $\\sum_{k=1}^{n} \\frac{1}{P'(r_k)}$ for $n \\ge 2$, where $r_k$ are the roots of $P(x)$.",
+  "expected_answer": "0",
+  "grading": {
+   "type": "value",
+   "expr": "0"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let P(x) = xn + an−1xn−1 + … + a0 have n distinct real roots. Prove/find the value of Σk=1 to n 1 / P′(rk) for n ≥ 2, where rk are the roots of P(x).",
+  "raw_answer": "0"
+ },
+ {
+  "id": "ALG-14",
+  "module": "algebra",
+  "question": "Find the discriminant $\\Delta$ of the depressed cubic $x^3 + px + q = 0$ and use it to classify the roots of $x^3 - 7x + 6 = 0$.",
+  "expected_answer": "Delta = -4p^3 - 27q^2; for x^3 - 7x + 6 = 0, Delta = 400 > 0 => three distinct real roots (1, 2, -3)",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "contains",
+     "exprs": [
+      "-4*p**3 - 27*q**2"
+     ]
+    },
+    {
+     "type": "contains",
+     "exprs": [
+      "400"
+     ]
+    },
+    {
+     "type": "text",
+     "patterns": [
+      "(?i)three|3 (?:distinct )?real|distinct real"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the discriminant Δ of the depressed cubic x3 + px + q = 0 and use it to classify the roots of x3 − 7x + 6 = 0.",
+  "raw_answer": "Δ = −4p3 − 27q2; for x3 − 7x + 6 = 0, Δ = 400 > 0 ⇒ three distinct real roots (1, 2, −3)"
+ },
+ {
+  "id": "ALG-15",
+  "module": "algebra",
+  "question": "Solve the symmetric system over $\\mathbb{R}$: $x + y + z = 6$, $x^2 + y^2 + z^2 = 14$, and $x^3 + y^3 + z^3 = 36$.",
+  "expected_answer": "All 6 permutations of (1, 2, 3)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "1",
+     "3",
+     "2"
+    ],
+    [
+     "2",
+     "1",
+     "3"
+    ],
+    [
+     "2",
+     "3",
+     "1"
+    ],
+    [
+     "3",
+     "1",
+     "2"
+    ],
+    [
+     "3",
+     "2",
+     "1"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the symmetric system over ℝ: x + y + z = 6, x2 + y2 + z2 = 14, and x3 + y3 + z3 = 36.",
+  "raw_answer": "All 6 permutations of (1, 2, 3)"
+ },
+ {
+  "id": "ALG-16",
+  "module": "algebra",
+  "question": "Find all real solutions $(x, y, z)$ to the cyclic system: $x^2 + y = 2z$, $y^2 + z = 2x$, $z^2 + x = 2y$.",
+  "expected_answer": "(0, 0, 0) and (1, 1, 1)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "1",
+     "1"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all real solutions (x, y, z) to the cyclic system: x2 + y = 2z, y2 + z = 2x, z2 + x = 2y.",
+  "raw_answer": "(0, 0, 0) and (1, 1, 1)"
+ },
+ {
+  "id": "ALG-17",
+  "module": "algebra",
+  "question": "Solve for real $(x, y)$: $x^4 + y^4 = 82$ and $x - y = 2$.",
+  "expected_answer": "(3, 1) and (-1, -3)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "3",
+     "1"
+    ],
+    [
+     "-1",
+     "-3"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve for real (x, y): x4 + y4 = 82 and x − y = 2.",
+  "raw_answer": "(3, 1) and (−1, −3)"
+ },
+ {
+  "id": "ALG-18",
+  "module": "algebra",
+  "question": "Find all real solutions to the system: $x + y + xy = 11$ and $x^2y + xy^2 = 30$.",
+  "expected_answer": "(2, 3), (3, 2), (1, 5), (5, 1)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "2",
+     "3"
+    ],
+    [
+     "3",
+     "2"
+    ],
+    [
+     "1",
+     "5"
+    ],
+    [
+     "5",
+     "1"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all real solutions to the system: x + y + xy = 11 and x2y + xy2 = 30.",
+  "raw_answer": "(2, 3), (3, 2), (1, 5), (5, 1)"
+ },
+ {
+  "id": "ALG-19",
+  "module": "algebra",
+  "question": "Solve the homogeneous system for real $(x, y)$: $2x^2 - 3xy + y^2 = 3$ and $x^2 + 2xy - 3y^2 = 5$.",
+  "expected_answer": "(2, 1), (-2, -1), (7/sqrt(11), 4/sqrt(11)), (-7/sqrt(11), -4/sqrt(11))",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "2",
+     "1"
+    ],
+    [
+     "-2",
+     "-1"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the homogeneous system for real (x, y): 2x2 − 3xy + y2 = 3 and x2 + 2xy − 3y2 = 5.",
+  "raw_answer": "(2, 1), (−2, −1), (7/√11, 4/√11), (−7/√11, −4/ √11)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "(7/sqrt(11), 4/sqrt(11)) gives 2x^2 - 3xy + y^2 = 30/11, not 3. Eliminating the constants gives (x - 2y)(x + 4y)... sympy solve: only (2, 1) and (-2, -1) are real solutions.",
+   "corrected": "(2, 1), (-2, -1)"
+  },
+  "grading_pdf_key": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "2",
+     "1"
+    ],
+    [
+     "-2",
+     "-1"
+    ],
+    [
+     "7/sqrt(11)",
+     "4/sqrt(11)"
+    ],
+    [
+     "-7/sqrt(11)",
+     "-4/sqrt(11)"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ALG-20",
+  "module": "algebra",
+  "question": "Determine all positive real solutions $(x, y, z)$ of: $xy + yz + zx = 12$ and $xyz = 2 + x + y + z$.",
+  "expected_answer": "(2, 2, 2)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "2",
+     "2",
+     "2"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Determine all positive real solutions (x, y, z) of: xy + yz + zx = 12 and xyz = 2 + x + y + z.",
+  "raw_answer": "(2, 2, 2)"
+ },
+ {
+  "id": "ALG-21",
+  "module": "algebra",
+  "question": "Solve for real $(x, y, z)$: $x(y + z) = 5$, $y(z + x) = 8$, $z(x + y) = 9$.",
+  "expected_answer": "(1, 2, 3) and (-1, -2, -3)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "-1",
+     "-2",
+     "-3"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve for real (x, y, z): x(y + z) = 5, y(z + x) = 8, z(x + y) = 9.",
+  "raw_answer": "(1, 2, 3) and (−1, −2, −3)"
+ },
+ {
+  "id": "ALG-22",
+  "module": "algebra",
+  "question": "Find all real pairs $(x, y)$ satisfying: $\\sqrt{x + y} + \\sqrt{x - y} = 4$ and $x^2 - y^2 = 9$.",
+  "expected_answer": "(5, 4) and (5, -4)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "5",
+     "4"
+    ],
+    [
+     "5",
+     "-4"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all real pairs (x, y) satisfying: √(x + y) + √(x − y) = 4 and x2 − y2 = 9.",
+  "raw_answer": "(5, 4) and (5, −4)"
+ },
+ {
+  "id": "ALG-23",
+  "module": "algebra",
+  "question": "Solve over $\\mathbb{R}$: $2^x + 3^y = 17$ and $2^{x+2} - 3^{y+1} = 5$.",
+  "expected_answer": "(x, y) = (3, 2)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "3",
+     "2"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve over ℝ: 2x + 3y = 17 and 2x+2 − 3y+1 = 5.",
+  "raw_answer": "(x, y) = (3, 2)"
+ },
+ {
+  "id": "ALG-24",
+  "module": "algebra",
+  "question": "Find all real solutions to the logarithmic system: $\\log_2(x) + \\log_4(y) = 4$ and $\\log_4(x) + \\log_2(y) = 5$.",
+  "expected_answer": "(x, y) = (4, 16)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "4",
+     "16"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all real solutions to the logarithmic system: log2(x) + log4(y) = 4 and log4(x) + log2(y) = 5.",
+  "raw_answer": "(x, y) = (4, 16)"
+ },
+ {
+  "id": "ALG-25",
+  "module": "algebra",
+  "question": "Solve the cyclic fractional system: $x + \\frac{1}{y} = 4$, $y + \\frac{1}{z} = 1$, $z + \\frac{1}{x} = \\frac{7}{3}$.",
+  "expected_answer": "(x, y, z) = (3/2, 2/5, 5/3)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "3/2",
+     "2/5",
+     "5/3"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the cyclic fractional system: x + 1/y = 4, y + 1/z = 1, z + 1/x = 7/3.",
+  "raw_answer": "(x, y, z) = (3/2, 2/5, 5/3)"
+ },
+ {
+  "id": "ALG-26",
+  "module": "algebra",
+  "question": "Find all real solutions $(x, y, z)$ to: $x^2 + y^2 + z^2 = 29$, $xy + yz + zx = 26$, and $x - y + z = 3$.",
+  "expected_answer": "(4, 2, 1) and (1, 2, 4)",
+  "grading": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "4",
+     "3",
+     "2"
+    ],
+    [
+     "2",
+     "3",
+     "4"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all real solutions (x, y, z) to: x2 + y2 + z2 = 29, xy + yz + zx = 26, and x − y + z = 3.",
+  "raw_answer": "(4, 2, 1) and (1, 2, 4)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "(4, 2, 1) gives x^2 + y^2 + z^2 = 21, not 29. (x+y+z)^2 = 81 with x - y + z = 3 forces y = 3, x + z = 6, xz = 8.",
+   "corrected": "(4, 3, 2) and (2, 3, 4)"
+  },
+  "grading_pdf_key": {
+   "type": "tuples",
+   "tuples": [
+    [
+     "4",
+     "2",
+     "1"
+    ],
+    [
+     "1",
+     "2",
+     "4"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ALG-27",
+  "module": "algebra",
+  "question": "Let $\\omega \\ne 1$ be a cube root of unity. Evaluate $(1 - \\omega + \\omega^2)^6 + (1 + \\omega - \\omega^2)^6$.",
+  "expected_answer": "128",
+  "grading": {
+   "type": "value",
+   "expr": "128"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let ω ≠ 1 be a cube root of unity. Evaluate (1 − ω + ω2)6 + (1 + ω − ω2)6.",
+  "raw_answer": "128"
+ },
+ {
+  "id": "ALG-28",
+  "module": "algebra",
+  "question": "Let $\\zeta = e^{2\\pi i/7}$. Evaluate the quadratic Gauss sum $S = \\zeta + \\zeta^2 + \\zeta^4$.",
+  "expected_answer": "(-1 + i sqrt(7))/2",
+  "grading": {
+   "type": "value",
+   "expr": "(-1+I*sqrt(7))/2"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let ζ = e2πi/7. Evaluate the quadratic Gauss sum S = ζ + ζ2 + ζ4.",
+  "raw_answer": "(−1 + i√7) / 2"
+ },
+ {
+  "id": "ALG-29",
+  "module": "algebra",
+  "question": "Find all complex numbers $z$ satisfying $|z - 2 + i| = 3$ and $\\arg\\left(\\frac{z - 2}{z + 2}\\right) = \\frac{\\pi}{2}$ simultaneously, if any exist.",
+  "expected_answer": "z = 2i",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "(2+4*I)/sqrt(5)"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all complex numbers z satisfying |z − 2 + i| = 3 and arg((z − 2)/(z + 2)) = π/2 simultaneously, if any exist.",
+  "raw_answer": "z = 2i",
+  "key_audit": {
+   "status": "disputed",
+   "note": "|2i - 2 + i| = sqrt(13) != 3. arg((z-2)/(z+2)) = pi/2 puts z on |z| = 2 with Im z > 0; with |z - (2 - i)| = 3 this gives y = 2x, so z = (2 + 4i)/sqrt(5).",
+   "corrected": "z = (2 + 4i)/sqrt(5)"
+  },
+  "grading_pdf_key": {
+   "type": "set",
+   "exprs": [
+    "2*I"
+   ]
+  }
+ },
+ {
+  "id": "ALG-30",
+  "module": "algebra",
+  "question": "Let $z_1, z_2, z_3$ be complex numbers with $|z_1| = |z_2| = |z_3| = 1$ and $z_1 + z_2 + z_3 = 0$. Evaluate $|z_1 - z_2|^2 + |z_2 - z_3|^2 + |z_3 - z_1|^2$.",
+  "expected_answer": "9",
+  "grading": {
+   "type": "value",
+   "expr": "9"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let z1, z2, z3 be complex numbers with |z1| = |z2| = |z3| = 1 and z1 + z2 + z3 = 0. Evaluate |z1 − z2|2 + |z2 − z3|2 + |z3 − z1|2.",
+  "raw_answer": "9"
+ },
+ {
+  "id": "ALG-31",
+  "module": "algebra",
+  "question": "Solve the equation $(z + 1)^5 + (z - 1)^5 = 0$ in $\\mathbb{C}$.",
+  "expected_answer": "z = i cot((2k + 1)pi/10) for k = 0, 1, 2, 3, 4 (i.e., 0, ±i sqrt(5 ± 2 sqrt(5)))",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "0",
+    "I*sqrt(5+2*sqrt(5))",
+    "-I*sqrt(5+2*sqrt(5))",
+    "I*sqrt(5-2*sqrt(5))",
+    "-I*sqrt(5-2*sqrt(5))"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the equation (z + 1)5 + (z − 1)5 = 0 in ℂ.",
+  "raw_answer": "z = i cot((2k + 1)π/10) for k = 0, 1, 2, 3, 4 (i.e., 0, ±i√(5 ± 2√5))"
+ },
+ {
+  "id": "ALG-32",
+  "module": "algebra",
+  "question": "Compute the exact value of $\\prod_{k=1}^{6} \\left(1 - 2\\cos\\left(\\frac{2\\pi k}{7}\\right)\\right)$.",
+  "expected_answer": "1",
+  "grading": {
+   "type": "value",
+   "expr": "1"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Compute the exact value of ∏k=1 to 6 (1 − 2 cos(2πk/7)).",
+  "raw_answer": "1"
+ },
+ {
+  "id": "ALG-33",
+  "module": "algebra",
+  "question": "Find the minimum value of $|z - 1 - 2i| + |z + 3 - i|$ for $z \\in \\mathbb{C}$.",
+  "expected_answer": "sqrt(17)",
+  "grading": {
+   "type": "value",
+   "expr": "sqrt(17)"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the minimum value of |z − 1 − 2i| + |z + 3 − i| for z ∈ ℂ.",
+  "raw_answer": "√17"
+ },
+ {
+  "id": "ALG-34",
+  "module": "algebra",
+  "question": "Let $\\varepsilon_1, \\varepsilon_2, \\ldots, \\varepsilon_{n-1}$ be the non-trivial $n$-th roots of unity. Evaluate $\\prod_{k=1}^{n-1} (2 - \\varepsilon_k)$.",
+  "expected_answer": "2^n - 1",
+  "grading": {
+   "type": "value",
+   "expr": "2**n - 1"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let ε1, ε2, …, εn−1 be the non-trivial n-th roots of unity. Evaluate ∏k=1 to n−1 (2 − εk).",
+  "raw_answer": "2n − 1"
+ },
+ {
+  "id": "ALG-35",
+  "module": "algebra",
+  "question": "Solve for $z \\in \\mathbb{C}$: $z^4 + 4z^3 + 6z^2 + 4z + 5 = 0$.",
+  "expected_answer": "z = -1 + sqrt(2) e^(i(pi/4 + k pi/2)) for k = 0, 1, 2, 3 (i.e., 0, -2, -1 + 2i, -1 - 2i)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "I",
+    "-I",
+    "-2+I",
+    "-2-I"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve for z ∈ ℂ: z4 + 4z3 + 6z2 + 4z + 5 = 0.",
+  "raw_answer": "z = −1 + √2 ei(π/4 + kπ/2) for k = 0, 1, 2, 3 (i.e., 0, −2, −1 + 2i, −1 − 2i)",
+  "key_audit": {
+   "status": "repaired",
+   "note": "The polar form in the key is right; its 'i.e.' list (0, -2, -1 +/- 2i) is not ((z+1)^4 = -4 gives z = ±i, -2 ± i). Graded against the polar form."
+  }
+ },
+ {
+  "id": "ALG-36",
+  "module": "algebra",
+  "question": "If $z + \\frac{1}{z} = 2\\cos\\left(\\frac{\\pi}{10}\\right)$, evaluate $z^{20} + \\frac{1}{z^{20}}$.",
+  "expected_answer": "2",
+  "grading": {
+   "type": "value",
+   "expr": "2"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "If z + 1/z = 2 cos(π/10), evaluate z20 + 1/z20.",
+  "raw_answer": "2"
+ },
+ {
+  "id": "ALG-37",
+  "module": "algebra",
+  "question": "Find the area of the polygon in the Argand plane formed by the roots of $z^6 - 64 = 0$.",
+  "expected_answer": "6 sqrt(3)",
+  "grading": {
+   "type": "value",
+   "expr": "6*sqrt(3)"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the area of the polygon in the Argand plane formed by the roots of z6 − 64 = 0.",
+  "raw_answer": "6√3"
+ },
+ {
+  "id": "ALG-38",
+  "module": "algebra",
+  "question": "Determine the locus of $z \\in \\mathbb{C}$ satisfying $\\frac{|z - 3i|}{|z + 3i|} = 2$.",
+  "expected_answer": "Circle centered at (0, -5) with radius 4: x^2 + (y + 5)^2 = 16",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "x**2 + (y + 5)**2 = 16"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Determine the locus of z ∈ ℂ satisfying |z − 3i| / |z + 3i| = 2.",
+  "raw_answer": "Circle centered at (0, −5) with radius 4: x2 + (y + 5)2 = 16"
+ },
+ {
+  "id": "ALG-39",
+  "module": "algebra",
+  "question": "For positive real numbers $a, b, c$ satisfying $abc = 1$, find the minimum value of $(a + 1)(b + 1)(c + 1)$.",
+  "expected_answer": "8",
+  "grading": {
+   "type": "value",
+   "expr": "8"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "For positive real numbers a, b, c satisfying abc = 1, find the minimum value of (a + 1)(b + 1)(c + 1).",
+  "raw_answer": "8"
+ },
+ {
+  "id": "ALG-40",
+  "module": "algebra",
+  "question": "Find the maximum value of $f(x, y, z) = x^2y^3z^4$ subject to $x + y + z = 18$ with $x, y, z > 0$.",
+  "expected_answer": "2^17 * 3^3 = 3,538,944 (at x = 4, y = 6, z = 8)",
+  "grading": {
+   "type": "contains",
+   "exprs": [
+    "14155776"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the maximum value of f(x, y, z) = x2y3z4 subject to x + y + z = 18 with x, y, z > 0.",
+  "raw_answer": "217 · 33 = 3,538,944 (at x = 4, y = 6, z = 8)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "At (4, 6, 8): 4^2 * 6^3 * 8^4 = 16 * 216 * 4096 = 14,155,776 = 2^19 * 3^3; the key's arithmetic is off by a factor of 4.",
+   "corrected": "2^19 * 3^3 = 14,155,776 (at x = 4, y = 6, z = 8)"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "3538944"
+  }
+ },
+ {
+  "id": "ALG-41",
+  "module": "algebra",
+  "question": "Solve the algebraic inequality for real $x$: $\\frac{x^2 - 5x + 6}{x^2 - 4x + 3} \\le 0$.",
+  "expected_answer": "x in (1, 2]",
+  "grading": {
+   "type": "interval",
+   "lo": "1",
+   "hi": "2",
+   "lc": false,
+   "rc": true
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the algebraic inequality for real x: (x2 − 5x + 6) / (x2 − 4x + 3) ≤ 0.",
+  "raw_answer": "x ∈ (1, 2] ∪ [3, 3) = (1, 2]"
+ },
+ {
+  "id": "ALG-42",
+  "module": "algebra",
+  "question": "Using Cauchy-Schwarz, find the minimum value of $\\frac{(x + 2y + 3z)^2}{x^2 + y^2 + z^2}$ is unbounded, so find its maximum value for $(x, y, z) \\ne (0, 0, 0)$.",
+  "expected_answer": "14",
+  "grading": {
+   "type": "value",
+   "expr": "14"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Using Cauchy-Schwarz, find the minimum value of (x + 2y + 3z)2 / (x2 + y2 + z2) is unbounded, so find its maximum value for (x, y, z) ≠ (0, 0, 0).",
+  "raw_answer": "14"
+ },
+ {
+  "id": "ALG-43",
+  "module": "algebra",
+  "question": "Find all functions $f: \\mathbb{R} \\setminus \\{0\\} \\to \\mathbb{R}$ satisfying $2f(x) + 3f(1/x) = 5x$ for all $x \\ne 0$.",
+  "expected_answer": "f(x) = 3/x - 2x",
+  "grading": {
+   "type": "value",
+   "expr": "3/x - 2*x"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all functions f: ℝ ∖ {0} → ℝ satisfying 2f(x) + 3f(1/x) = 5x for all x ≠ 0.",
+  "raw_answer": "f(x) = 3/x − 2x"
+ },
+ {
+  "id": "ALG-44",
+  "module": "algebra",
+  "question": "Find all polynomials $P(x)$ with real coefficients such that $P(x^2 + 1) = (P(x))^2 + 1$ and $P(0) = 0$.",
+  "expected_answer": "P(x) = x",
+  "grading": {
+   "type": "value",
+   "expr": "x"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all polynomials P(x) with real coefficients such that P(x2 + 1) = (P(x))2 + 1 and P(0) = 0.",
+  "raw_answer": "P(x) = x"
+ },
+ {
+  "id": "ALG-45",
+  "module": "algebra",
+  "question": "Find the number of non-negative integer solutions to $x_1 + x_2 + x_3 + x_4 = 15$ subject to $x_1 \\le 4$ and $x_2 \\ge 2$.",
+  "expected_answer": "C(15, 3) - C(10, 3) = 455 - 120 = 335",
+  "grading": {
+   "type": "value",
+   "expr": "395"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the number of non-negative integer solutions to x1 + x2 + x3 + x4 = 15 subject to x1 ≤ 4 and x2 ≥ 2.",
+  "raw_answer": "C(15, 3) − C(10, 3) = 455 − 120 = 335",
+  "key_audit": {
+   "status": "disputed",
+   "note": "With x2' = x2 - 2 the sum is 13: C(16, 3) - C(11, 3) = 560 - 165 = 395 (brute-force count agrees).",
+   "corrected": "C(16, 3) - C(11, 3) = 395"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "335"
+  }
+ },
+ {
+  "id": "ALG-46",
+  "module": "algebra",
+  "question": "In the finite field $\\mathbb{F}_{11}$ (integers modulo 11), find all solutions to $x^2 + 3x + 5 \\equiv 0 \\pmod{11}$.",
+  "expected_answer": "x = 2 (mod 11) and x = 6 (mod 11)",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "4"
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "In the finite field 𝔽11 (integers modulo 11), find all solutions to x2 + 3x + 5 ≡ 0 (mod 11).",
+  "raw_answer": "x ≡ 2 (mod 11) and x ≡ 6 (mod 11)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "x = 2 gives 15 = 4 (mod 11). The discriminant 9 - 20 = -11 = 0 (mod 11), so there is one double root x = 4 (16 + 12 + 5 = 33 = 0); brute force over 0..10 agrees.",
+   "corrected": "x = 4 (mod 11) (double root)"
+  },
+  "grading_pdf_key": {
+   "type": "set",
+   "exprs": [
+    "2",
+    "6"
+   ]
+  }
+ },
+ {
+  "id": "ALG-47",
+  "module": "algebra",
+  "question": "Find the order of the element $(3, 4)$ in the direct product group $\\mathbb{Z}_6 \\times \\mathbb{Z}_{10}$.",
+  "expected_answer": "10",
+  "grading": {
+   "type": "value",
+   "expr": "10"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the order of the element (3, 4) in the direct product group ℤ6 × ℤ10.",
+  "raw_answer": "10"
+ },
+ {
+  "id": "ALG-48",
+  "module": "algebra",
+  "question": "Evaluate the partial fraction coefficients $A, B, C$ in: $\\frac{5x^2 + 3x + 2}{(x - 1)(x^2 + 1)} = \\frac{A}{x - 1} + \\frac{Bx + C}{x^2 + 1}$.",
+  "expected_answer": "A = 5, B = 0, C = 3",
+  "grading": {
+   "type": "any",
+   "specs": [
+    {
+     "type": "assign",
+     "values": {
+      "A": "5",
+      "B": "0",
+      "C": "3"
+     }
+    },
+    {
+     "type": "value",
+     "expr": "5/(x-1) + 3/(x**2+1)"
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Evaluate the partial fraction coefficients A, B, C in: (5x2 + 3x + 2) / ((x − 1)(x2 + 1)) = A/(x − 1) + (Bx + C)/(x2 + 1).",
+  "raw_answer": "A = 5, B = 0, C = 3"
+ },
+ {
+  "id": "ALG-49",
+  "module": "algebra",
+  "question": "Find the greatest common divisor (monic GCD) of $P(x) = x^4 - 1$ and $Q(x) = x^3 - x^2 + x - 1$ in $\\mathbb{Q}[x]$.",
+  "expected_answer": "x^3 - x^2 + x - 1",
+  "grading": {
+   "type": "value",
+   "expr": "x**3 - x**2 + x - 1"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the greatest common divisor (monic GCD) of P(x) = x4 − 1 and Q(x) = x3 − x2 + x − 1 in ℚ[x].",
+  "raw_answer": "x3 − x2 + x − 1"
+ },
+ {
+  "id": "ALG-50",
+  "module": "algebra",
+  "question": "Let $a_n$ satisfy $a_{n+2} - 5a_{n+1} + 6a_n = 2^n$ with $a_0 = 1$ and $a_1 = 2$. Find the closed-form expression for $a_n$.",
+  "expected_answer": "a_n = (1/2) 3^n + (1/2) 2^n - n 2^(n-1)",
+  "grading": {
+   "type": "value",
+   "expr": "3**n - n*2**(n-1)"
+  },
+  "source_pdf": "Engineering_Algebra_and_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Let an satisfy an+2 − 5an+1 + 6an = 2n with a0 = 1 and a1 = 2. Find the closed-form expression for an.",
+  "raw_answer": "an = (1/2) · 3n + (1/2) · 2n − n · 2n−1",
+  "key_audit": {
+   "status": "disputed",
+   "note": "The key gives a_1 = 3/2 + 1 - 1 = 3/2, not 2. Solving gives a_n = 3^n - n 2^(n-1) (a_0 = 1, a_1 = 2, a_2 = 5 = 5*2 - 6*1 + 1).",
+   "corrected": "a_n = 3^n - n 2^(n-1)"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "3**n/2 + 2**n/2 - n*2**(n-1)"
+  }
+ },
+ {
+  "id": "DE-01",
+  "module": "differential_equations",
+  "question": "Find the general solution of the differential equation: $(x^2y^3 + xy)\\frac{dy}{dx} = 1$.",
+  "expected_answer": "1/x = 2 - y^2 + C e^(-y^2/2)",
+  "grading": {
+   "type": "ode",
+   "ode": "1/(x**2*y**3 + x*y)",
+   "order": 1,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the general solution of the differential equation: (x²y³ + xy) dy/dx = 1.",
+  "raw_answer": "1/x = 2 − y² + C e−y²/2"
+ },
+ {
+  "id": "DE-02",
+  "module": "differential_equations",
+  "question": "Solve the Riccati equation $\\frac{dy}{dx} = y^2 - \\frac{2}{x}y - \\frac{1}{x^2}$ given that $y_1(x) = \\frac{1}{x}$ is a particular solution.",
+  "expected_answer": "y(x) = 1/x + 1/(C - x)",
+  "grading": {
+   "type": "ode",
+   "ode": "y**2 - 2*y/x - 1/x**2",
+   "order": 1,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the Riccati equation dy/dx = y² − (2/x)y − 1/x² given that y1(x) = 1/x is a particular solution.",
+  "raw_answer": "y(x) = 1/x + 1/(C − x)",
+  "key_audit": {
+   "status": "ambiguous",
+   "note": "y1 = 1/x does not satisfy the stated equation (y1' = -1/x^2, RHS = -2/x^2), and neither does the key. Graded by substitution into the stated ODE."
+  }
+ },
+ {
+  "id": "DE-03",
+  "module": "differential_equations",
+  "question": "Find the singular solution (envelope) of the Clairaut-type equation $y = x\\frac{dy}{dx} + a\\sqrt{1 + \\left(\\frac{dy}{dx}\\right)^2}$.",
+  "expected_answer": "x^2 + y^2 = a^2",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "x**2 + y**2 = a**2"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the singular solution (envelope) of the Clairaut-type equation y = x(dy/dx) + a √(1 + (dy/ dx)²).",
+  "raw_answer": "x² + y² = a²"
+ },
+ {
+  "id": "DE-04",
+  "module": "differential_equations",
+  "question": "Determine the integrating factor of the form $x^m y^n$ for $(2y^2 + 3xy - 2y + 6x)\\,dx + x(x + 2y - 1)\\,dy = 0$, and find the implicit general solution.",
+  "expected_answer": "IF = x; x^2(y^2 + xy - y + 2x) = C",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "text",
+     "patterns": [
+      "(?i)(?:integrating factor|IF|μ|mu)[^=]{0,30}=\\s*x\\b(?!\\s*\\^)"
+     ]
+    },
+    {
+     "type": "ode",
+     "ode": "-(2*y**2 + 3*x*y - 2*y + 6*x)/(x*(x + 2*y - 1))",
+     "order": 1,
+     "ics": {},
+     "var": "x",
+     "func": "y"
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Determine the integrating factor of the form xmyn for (2y² + 3xy − 2y + 6x) dx + x(x + 2y − 1) dy = 0, and find the implicit general solution.",
+  "raw_answer": "IF = x; x²(y² + xy − y + 2x) = C"
+ },
+ {
+  "id": "DE-05",
+  "module": "differential_equations",
+  "question": "Solve the nonlinear first-order equation: $x\\frac{dy}{dx} - y = (x + y)\\ln\\left(\\frac{x + y}{x}\\right)$.",
+  "expected_answer": "ln((x + y)/x) = C x (or y = x(e^(Cx) - 1))",
+  "grading": {
+   "type": "ode",
+   "ode": "(y + (x + y)*log((x + y)/x))/x",
+   "order": 1,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the nonlinear first-order equation: x(dy/dx) − y = (x + y) ln((x + y)/x).",
+  "raw_answer": "ln((x + y)/x) = C x (or y = x(eCx − 1))"
+ },
+ {
+  "id": "DE-06",
+  "module": "differential_equations",
+  "question": "Find the orthogonal trajectories of the family of confocal conics $\\frac{x^2}{a^2 + \\lambda} + \\frac{y^2}{b^2 + \\lambda} = 1$, where $\\lambda$ is the parameter.",
+  "expected_answer": "Same family of confocal conics: x^2/(a^2 + mu) + y^2/(b^2 + mu) = 1 (self-orthogonal)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)self[- ]orthogonal|same family"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the orthogonal trajectories of the family of confocal conics x²/(a² + λ) + y²/(b² + λ) = 1, where λ is the parameter.",
+  "raw_answer": "Same family of confocal conics: x²/(a² + μ) + y²/(b² + μ) = 1 (self-orthogonal)"
+ },
+ {
+  "id": "DE-07",
+  "module": "differential_equations",
+  "question": "Solve the initial value problem: $\\frac{dy}{dx} = (y - x - 1)^2 + 1$, with $y(0) = 1$.",
+  "expected_answer": "y(x) = x + 1 + tan(x)",
+  "grading": {
+   "type": "ode",
+   "ode": "(y - x - 1)**2 + 1",
+   "order": 1,
+   "ics": {
+    "0": "1"
+   },
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the initial value problem: dy/dx = (y − x − 1)² + 1, with y(0) = 1.",
+  "raw_answer": "y(x) = x + 1 + tan(x)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "With u = y - x - 1 the equation is u' = u^2 with u(0) = 0, so u = 0 and y = x + 1. The key gives y' = 1 + sec^2 x but (y - x - 1)^2 + 1 = sec^2 x (residual 1).",
+   "corrected": "y(x) = x + 1"
+  },
+  "grading_pdf_key": {
+   "type": "ode",
+   "ode": "(y - x - 1)**2 + 1",
+   "order": 1,
+   "ics": {
+    "0": "1"
+   },
+   "var": "x",
+   "func": "y"
+  }
+ },
+ {
+  "id": "DE-08",
+  "module": "differential_equations",
+  "question": "Find the general solution of the Abel differential equation of the second kind: $y\\frac{dy}{dx} - y = x$.",
+  "expected_answer": "x + y + 1 = C e^y (implicit form)",
+  "grading": {
+   "type": "ode",
+   "ode": "(x + y)/y",
+   "order": 1,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the general solution of the Abel differential equation of the second kind: y(dy/dx) − y = x.",
+  "raw_answer": "x + y + 1 = C ey (implicit form)",
+  "key_audit": {
+   "status": "ambiguous",
+   "note": "The key x + y + 1 = C e^y solves dy/dx = 1/(x + y), not y y' - y = x. Graded by substitution into the stated ODE."
+  }
+ },
+ {
+  "id": "DE-09",
+  "module": "differential_equations",
+  "question": "Solve: $\\left(x\\sin\\left(\\frac{y}{x}\\right) - y\\cos\\left(\\frac{y}{x}\\right)\\right)dx + x\\cos\\left(\\frac{y}{x}\\right)dy = 0$.",
+  "expected_answer": "x sin(y/x) = C",
+  "grading": {
+   "type": "ode",
+   "ode": "(y*cos(y/x) - x*sin(y/x))/(x*cos(y/x))",
+   "order": 1,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve: (x sin(y/x) − y cos(y/x)) dx + x cos(y/x) dy = 0.",
+  "raw_answer": "x sin(y/x) = C"
+ },
+ {
+  "id": "DE-10",
+  "module": "differential_equations",
+  "question": "Determine the curve passing through $(1, 1)$ such that the segment of the tangent between the point of tangency and the $y$-axis is bisected by the $x$-axis.",
+  "expected_answer": "y^2 = x",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "y = x**2"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Determine the curve passing through (1, 1) such that the segment of the tangent between the point of tangency and the y-axis is bisected by the x-axis.",
+  "raw_answer": "y² = x",
+  "key_audit": {
+   "status": "disputed",
+   "note": "The tangent meets the y-axis at (0, y - x y'); the midpoint lies on the x-axis when y - x y'/2 = 0, i.e. y' = 2y/x, so y = x^2. For y^2 = x the midpoint height is 3y/4, not 0.",
+   "corrected": "y = x^2"
+  },
+  "grading_pdf_key": {
+   "type": "equations",
+   "eqs": [
+    "y**2 = x"
+   ]
+  }
+ },
+ {
+  "id": "DE-11",
+  "module": "differential_equations",
+  "question": "Find the general solution of: $\\frac{dy}{dx} = (e^y - x)^{-1}$.",
+  "expected_answer": "x = (1/2) e^y + C e^(-y)",
+  "grading": {
+   "type": "ode",
+   "ode": "1/(exp(y) - x)",
+   "order": 1,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the general solution of: dy/dx = (ey − x)−1.",
+  "raw_answer": "x = (1/2)ey + C e−y"
+ },
+ {
+  "id": "DE-12",
+  "module": "differential_equations",
+  "question": "Solve the Bernoulli-reducible equation: $\\cos(x)\\frac{dy}{dx} + y\\sin(x) = \\sqrt{y\\sec(x)}$.",
+  "expected_answer": "sqrt(y sec x) = (1/2) tan x + C",
+  "grading": {
+   "type": "ode",
+   "ode": "(sqrt(y/cos(x)) - y*sin(x))/cos(x)",
+   "order": 1,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the Bernoulli-reducible equation: cos(x) dy/dx + y sin(x) = √(y sec(x)).",
+  "raw_answer": "√y = (1/2)tan(x)√(sec x) + C√(cos x) (or √(y sec x) = (1/2)tan x + C)"
+ },
+ {
+  "id": "DE-13",
+  "module": "differential_equations",
+  "question": "Find the exact value of $y(\\pi/2)$ if $\\frac{dy}{dx} + y\\tan(x) = y^3\\sec(x)$ and $y(0) = 1$.",
+  "expected_answer": "y(pi/2) = 1/sqrt(2)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)no (?:real )?(?:value|solution)|blows? up|does not exist|undefined|not defined|singular"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the exact value of y(π/2) if dy/dx + y tan(x) = y³ sec(x) and y(0) = 1.",
+  "raw_answer": "y(π/2) = 1/√2",
+  "key_audit": {
+   "status": "disputed",
+   "note": "With v = y^-2: (v cos^2 x)' = -2cos x, so y^2 = cos^2 x/(1 - 2 sin x), which blows up at x = pi/6; the solution does not reach pi/2 (and y^2 < 0 for sin x > 1/2).",
+   "corrected": "No real value: the solution blows up at x = pi/6"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "1/sqrt(2)"
+  }
+ },
+ {
+  "id": "DE-14",
+  "module": "differential_equations",
+  "question": "Solve the Cauchy-Euler equation: $x^3\\frac{d^3y}{dx^3} + 3x^2\\frac{d^2y}{dx^2} + x\\frac{dy}{dx} + y = x + \\ln(x)$.",
+  "expected_answer": "y = C1 x^-1 + sqrt(x)[C2 cos((sqrt(3)/2) ln x) + C3 sin((sqrt(3)/2) ln x)] + x/3 + ln x - 1",
+  "grading": {
+   "type": "ode",
+   "ode": "x**3*y3 + 3*x**2*y2 + x*y1 + y - x - log(x)",
+   "order": 3,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the Cauchy-Euler equation: x³ d³y/dx³ + 3x² d²y/dx² + x dy/dx + y = x + ln(x).",
+  "raw_answer": "y(x) = C1x−1 + √x [C2cos((√3/2)ln x) + C3sin((√3/2)ln x)] + x/3 + ln x − 1",
+  "key_audit": {
+   "status": "ambiguous",
+   "note": "The key's particular part x/3 - 1 is off (x/2 is the particular solution for the x term). Graded by substitution into the stated ODE."
+  }
+ },
+ {
+  "id": "DE-15",
+  "module": "differential_equations",
+  "question": "Using reduction of order, find the general solution of $(1 - x^2)y'' - 2xy' + 2y = 0$, given that $y_1(x) = x$ is one solution.",
+  "expected_answer": "y = C1 x + C2[(x/2) ln((1 + x)/(1 - x)) - 1]",
+  "grading": {
+   "type": "ode",
+   "ode": "(1 - x**2)*y2 - 2*x*y1 + 2*y",
+   "order": 2,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Using reduction of order, find the general solution of (1 − x²)y″ − 2xy′ + 2y = 0, given that y1(x) = x is one solution.",
+  "raw_answer": "y(x) = C1x + C2[(x/2)ln((1 + x)/(1 − x)) − 1]"
+ },
+ {
+  "id": "DE-16",
+  "module": "differential_equations",
+  "question": "Solve using variation of parameters: $y'' + y = \\sec^3(x)$ for $-\\pi/2 < x < \\pi/2$.",
+  "expected_answer": "y = C1 cos x + C2 sin x + (1/2) sec x",
+  "grading": {
+   "type": "ode",
+   "ode": "y2 + y - sec(x)**3",
+   "order": 2,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve using variation of parameters: y″ + y = sec³(x) for −π/2 < x < π/2.",
+  "raw_answer": "y(x) = C1cos(x) + C2sin(x) + (1/2)sec(x)"
+ },
+ {
+  "id": "DE-17",
+  "module": "differential_equations",
+  "question": "Find the general solution of the variable-coefficient ODE: $x y'' - (2x + 1)y' + (x + 1)y = x^2 e^x$.",
+  "expected_answer": "y = C1 e^x + C2 (x^2 + 2x + 2) - e^x (x^2 + 2x)",
+  "grading": {
+   "type": "ode",
+   "ode": "x*y2 - (2*x + 1)*y1 + (x + 1)*y - x**2*exp(x)",
+   "order": 2,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the general solution of the variable-coefficient ODE: x y″ − (2x + 1) y′ + (x + 1) y = x² ex.",
+  "raw_answer": "y(x) = C1ex + C2(x² + 2x + 2) − ex(x² + 2x)"
+ },
+ {
+  "id": "DE-18",
+  "module": "differential_equations",
+  "question": "Determine the indicial roots at the regular singular point $x = 0$ for the Frobenius equation: $2x^2y'' + x(2x + 1)y' - y = 0$.",
+  "expected_answer": "r1 = 1, r2 = -1/2",
+  "grading": {
+   "type": "set",
+   "exprs": [
+    "1",
+    "-1/2"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Determine the indicial roots at the regular singular point x = 0 for the Frobenius equation: 2x²y″ + x(2x + 1)y′ − y = 0.",
+  "raw_answer": "r1 = 1, r2 = −1/2"
+ },
+ {
+  "id": "DE-19",
+  "module": "differential_equations",
+  "question": "Find the general solution of $(D^2 + 1)^2 y = 24x\\cos(x)$, where $D = d/dx$.",
+  "expected_answer": "y = (C1 + C2 x) cos x + (C3 + C4 x) sin x - x^3 cos x + 3x^2 sin x",
+  "grading": {
+   "type": "ode",
+   "ode": "y4 + 2*y2 + y - 24*x*cos(x)",
+   "order": 4,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the general solution of (D² + 1)² y = 24x cos(x), where D = d/dx.",
+  "raw_answer": "y(x) = (C1 + C2x)cos(x) + (C3 + C4x)sin(x) − x3cos(x) + 3x²sin(x)"
+ },
+ {
+  "id": "DE-20",
+  "module": "differential_equations",
+  "question": "Solve the autonomous nonlinear second-order ODE: $y y'' - (y')^2 = y^2\\ln(y)$ with $y(0) = 1$, $y'(0) = 0$.",
+  "expected_answer": "y(x) = e^(1 - cos x)",
+  "grading": {
+   "type": "value",
+   "expr": "1"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the autonomous nonlinear second-order ODE: y y″ − (y′)² = y² ln(y) with y(0) = 1, y′(0) = 0.",
+  "raw_answer": "y(x) = e1 − cos(x)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "With w = ln y the equation becomes w'' = w with w(0) = w'(0) = 0, so w = 0 and y = 1. y = e^(1-cos x) fails the ODE (and y(0) = 1, y'(0) = 0 hold only at x = 0).",
+   "corrected": "y(x) = 1"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "exp(1-cos(x))"
+  }
+ },
+ {
+  "id": "DE-21",
+  "module": "differential_equations",
+  "question": "Using Legendre polynomials $P_n(x)$, evaluate $\\int_{-1}^{1} x^2 P_3(x) P_1(x)\\,dx$.",
+  "expected_answer": "12/35",
+  "grading": {
+   "type": "value",
+   "expr": "4/35"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Using Legendre polynomials Pn(x), evaluate ∫−1 1 x² P3(x) P1(x) dx.",
+  "raw_answer": "12/35",
+  "key_audit": {
+   "status": "disputed",
+   "note": "P1 = x, P3 = (5x^3 - 3x)/2: the integral is (5*2/7 - 3*2/5)/2 = 4/35 (sympy agrees).",
+   "corrected": "4/35"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "12/35"
+  }
+ },
+ {
+  "id": "DE-22",
+  "module": "differential_equations",
+  "question": "Solve the Bessel-reducible differential equation: $x^2y'' + xy' + \\left(4x^4 - \\frac{1}{9}\\right)y = 0$ in terms of Bessel functions $J_\\nu$.",
+  "expected_answer": "y = C1 J_(1/6)(x^2) + C2 J_(-1/6)(x^2)",
+  "grading": {
+   "type": "ode",
+   "ode": "x**2*y2 + x*y1 + (4*x**4 - Rational(1, 9))*y",
+   "order": 2,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the Bessel-reducible differential equation: x² y″ + x y′ + (4x4 − 1/9) y = 0 in terms of Bessel functions Jν.",
+  "raw_answer": "y(x) = C1 J1/6(x²) + C2 J−1/6(x²)"
+ },
+ {
+  "id": "DE-23",
+  "module": "differential_equations",
+  "question": "Find the Wronskian $W(y_1, y_2)(x)$ of two linearly independent solutions of $x^2y'' + x(x - 2)y' + (1 - x)y = 0$ given $W(1) = 3$.",
+  "expected_answer": "W(x) = 3 x^2 e^(1 - x)",
+  "grading": {
+   "type": "value",
+   "expr": "3*x**2*exp(1-x)"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the Wronskian W(y1, y2)(x) of two linearly independent solutions of x² y″ + x(x − 2) y′ + (1 − x) y = 0 given W(1) = 3.",
+  "raw_answer": "W(x) = 3 x² e1 − x"
+ },
+ {
+  "id": "DE-24",
+  "module": "differential_equations",
+  "question": "Transform and solve the differential equation: $(1 + x^2)^2 y'' + 2x(1 + x^2)y' + 4y = 0$ using the substitution $x = \\tan(\\theta)$.",
+  "expected_answer": "y = C1 cos(2 arctan x) + C2 sin(2 arctan x)",
+  "grading": {
+   "type": "ode",
+   "ode": "(1 + x**2)**2*y2 + 2*x*(1 + x**2)*y1 + 4*y",
+   "order": 2,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Transform and solve the differential equation: (1 + x²)² y″ + 2x(1 + x²) y′ + 4y = 0 using the substitution x = tan(θ).",
+  "raw_answer": "y(x) = C1 cos(2 arctan x) + C2 sin(2 arctan x)"
+ },
+ {
+  "id": "DE-25",
+  "module": "differential_equations",
+  "question": "Find the general solution of: $y'' - 2\\tan(x)y' + 5y = 0$.",
+  "expected_answer": "y = sec(x) [C1 cos(sqrt(6) x) + C2 sin(sqrt(6) x)]",
+  "grading": {
+   "type": "ode",
+   "ode": "y2 - 2*tan(x)*y1 + 5*y",
+   "order": 2,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the general solution of: y″ − 2 tan(x) y′ + 5y = 0.",
+  "raw_answer": "y(x) = sec(x) [C1 cos(√6 x) + C2 sin(√6 x)]"
+ },
+ {
+  "id": "DE-26",
+  "module": "differential_equations",
+  "question": "Solve the fourth-order differential equation: $\\frac{d^4y}{dx^4} + 4y = \\cosh(x)\\cos(x)$.",
+  "expected_answer": "y = e^x(C1 cos x + C2 sin x) + e^-x(C3 cos x + C4 sin x) + (x/8)(sinh x cos x + cosh x sin x)",
+  "grading": {
+   "type": "ode",
+   "ode": "y4 + 4*y - cosh(x)*cos(x)",
+   "order": 4,
+   "ics": {},
+   "var": "x",
+   "func": "y"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the fourth-order differential equation: d4y/dx4 + 4y = cosh(x) cos(x).",
+  "raw_answer": "y = ex(C1cos x + C2sin x) + e−x(C3cos x + C4sin x) + (x/8)(sinh x cos x + cosh x sin x)"
+ },
+ {
+  "id": "DE-27",
+  "module": "differential_equations",
+  "question": "Find the fundamental matrix $e^{At}$ for the defective linear system $\\frac{dx}{dt} = Ax$, where $A = \\begin{pmatrix} 3 & -1 \\\\ 1 & 1 \\end{pmatrix}$.",
+  "expected_answer": "e^(At) = e^(2t) [[1 + t, -t], [t, 1 - t]]",
+  "grading": {
+   "type": "matrix",
+   "rows": [
+    [
+     "(1+t)*exp(2*t)",
+     "-t*exp(2*t)"
+    ],
+    [
+     "t*exp(2*t)",
+     "(1-t)*exp(2*t)"
+    ]
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the fundamental matrix eAt for the defective linear system dx/dt = Ax, where A = [[3, −1], [1, 1]].",
+  "raw_answer": "eAt = e2t [[1 + t, −t], [t, 1 − t]]"
+ },
+ {
+  "id": "DE-28",
+  "module": "differential_equations",
+  "question": "Classify the equilibrium point $(0, 0)$ and find the stability of the nonlinear system: $\\frac{dx}{dt} = -y - x(x^2 + y^2)$, $\\frac{dy}{dt} = x - y(x^2 + y^2)$.",
+  "expected_answer": "Asymptotically stable spiral sink (focus)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)asymptotically stable",
+    "(?i)spiral|focus"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Classify the equilibrium point (0, 0) and find the stability of the nonlinear system: dx/dt = −y − x(x² + y²), dy/dt = x − y(x² + y²).",
+  "raw_answer": "Asymptotically stable spiral sink (focus)"
+ },
+ {
+  "id": "DE-29",
+  "module": "differential_equations",
+  "question": "Find all eigenvalues $\\lambda_n$ and corresponding eigenfunctions $y_n(x)$ of the Sturm-Liouville problem: $y'' + \\lambda y = 0$, with $y(0) = 0$ and $y(\\pi) + y'(\\pi) = 0$ (give the transcendental equation for $\\lambda_n$).",
+  "expected_answer": "y_n(x) = sin(sqrt(lambda_n) x), where tan(pi sqrt(lambda_n)) = -sqrt(lambda_n) (lambda_n > 0)",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "text",
+     "patterns": [
+      "(?i)sin\\s*\\(\\s*(?:√|sqrt)\\s*\\(?\\s*(?:λ|lambda)"
+     ]
+    },
+    {
+     "type": "equations",
+     "eqs": [
+      "tan(pi*sqrt(lambda_)) = -sqrt(lambda_)"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find all eigenvalues λn and corresponding eigenfunctions yn(x) of the Sturm-Liouville problem: y″ + λy = 0, with y(0) = 0 and y(π) + y′(π) = 0 (give the transcendental equation for λn).",
+  "raw_answer": "yn(x) = sin(√λn x), where tan(π√λn) = −√λn (λn > 0)"
+ },
+ {
+  "id": "DE-30",
+  "module": "differential_equations",
+  "question": "Construct the Green's function $G(x, \\xi)$ for the boundary value problem: $-y'' = f(x)$ on $[0, 1]$ subject to $y(0) = 0$ and $y'(1) = 0$.",
+  "expected_answer": "G(x, xi) = x for 0 <= x <= xi, and G(x, xi) = xi for xi <= x <= 1",
+  "grading": {
+   "type": "value",
+   "expr": "Min(x, xi)"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Construct the Green's function G(x, ξ) for the boundary value problem: −y″ = f(x) on [0, 1] subject to y(0) = 0 and y′(1) = 0.",
+  "raw_answer": "G(x, ξ) = x for 0 ≤ x ≤ ξ, and G(x, ξ) = ξ for ξ ≤ x ≤ 1"
+ },
+ {
+  "id": "DE-31",
+  "module": "differential_equations",
+  "question": "Solve the coupled system: $\\frac{dx}{dt} = 2x - 3y + e^t$, $\\frac{dy}{dt} = x - 2y$ with $x(0) = 1$, $y(0) = 0$.",
+  "expected_answer": "x(t) = cosh t + 2 sinh t + (1/2) t e^t - (1/4) sinh t; y(t) = sinh t + (1/2)(t - 1) e^t + (1/2) cosh t",
+  "grading": {
+   "type": "odesys",
+   "eqs": [
+    "x1 - (2*x - 3*y + exp(t))",
+    "y1 - (x - 2*y)"
+   ],
+   "order": 0,
+   "ics": {
+    "x": "1",
+    "y": "0"
+   },
+   "var": "t",
+   "funcs": [
+    "x",
+    "y"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the coupled system: dx/dt = 2x − 3y + et, dy/dt = x − 2y with x(0) = 1, y(0) = 0.",
+  "raw_answer": "x(t) = cosh t + 2 sinh t + (1/2)t et − (1/4)sinh t; y(t) = sinh t + (1/2)(t − 1)et + (1/2)cosh t",
+  "key_audit": {
+   "status": "ambiguous",
+   "note": "The key meets the initial conditions but neither of its functions satisfies the system (residuals t e^t - 9e^t/8 + 3e^-t/8 and t e^t - e^t/8 + e^-t/8); graded by substitution into the stated system and initial conditions."
+  }
+ },
+ {
+  "id": "DE-32",
+  "module": "differential_equations",
+  "question": "Using Liapunov's direct method with $V(x, y) = ax^2 + by^2$, find the condition on constants $a, b > 0$ so that $V$ is a strict Liapunov function for $\\frac{dx}{dt} = -x + 2y^2$, $\\frac{dy}{dt} = -xy - y^3$.",
+  "expected_answer": "a = 1, b = 2 (any ratio b/a = 2 with a > 0)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)b\\s*=\\s*2\\s*\\*?\\s*a\\b|a\\s*=\\s*b\\s*/\\s*2|b\\s*/\\s*a\\s*=\\s*2|a\\s*=\\s*1\\s*,\\s*b\\s*=\\s*2"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Using Liapunov's direct method with V(x, y) = ax² + by², find the condition on constants a, b > 0 so that V is a strict Liapunov function for dx/dt = −x + 2y², dy/dt = −xy − y³.",
+  "raw_answer": "a = 1, b = 2 (any ratio b/a = 2 with a > 0)"
+ },
+ {
+  "id": "DE-33",
+  "module": "differential_equations",
+  "question": "Determine the radius of the unique stable limit cycle for the Liénard/Van der Pol-type system in polar coordinates: $\\frac{dr}{dt} = r(4 - r^2)(r^2 - 1)$, $\\frac{d\\theta}{dt} = 1$.",
+  "expected_answer": "r = 2",
+  "grading": {
+   "type": "value",
+   "expr": "2"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Determine the radius of the unique stable limit cycle for the Liénard/Van der Pol-type system in polar coordinates: dr/dt = r(4 − r²)(r² − 1), dθ/dt = 1.",
+  "raw_answer": "r = 2"
+ },
+ {
+  "id": "DE-34",
+  "module": "differential_equations",
+  "question": "Find the general solution of the Euler-type system: $t\\frac{dx}{dt} = 2x + 3y$, $t\\frac{dy}{dt} = 2x + y$ for $t > 0$.",
+  "expected_answer": "x(t) = 3C1 t^4 + C2 t^-1, y(t) = 2C1 t^4 - C2 t^-1",
+  "grading": {
+   "type": "odesys",
+   "eqs": [
+    "t*x1 - (2*x + 3*y)",
+    "t*y1 - (2*x + y)"
+   ],
+   "order": 2,
+   "ics": {},
+   "var": "t",
+   "funcs": [
+    "x",
+    "y"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the general solution of the Euler-type system: t dx/dt = 2x + 3y, t dy/dt = 2x + y for t > 0.",
+  "raw_answer": "x(t) = 3C1t4 + C2t−1, y(t) = 2C1t4 − C2t−1"
+ },
+ {
+  "id": "DE-35",
+  "module": "differential_equations",
+  "question": "For what values of the parameter $\\alpha$ does the boundary value problem $y'' + 4y = \\cos(\\alpha x)$, $y(0) = 0$, $y(\\pi) = 0$ have no solution?",
+  "expected_answer": "alpha = ±2",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)not an? even integer|alpha\\s*(?:∉|not in)\\s*2\\s*Z|non-?even"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "For what values of the parameter α does the boundary value problem y″ + 4y = cos(αx), y(0) = 0, y(π) = 0 have no solution?",
+  "raw_answer": "α = ±2",
+  "key_audit": {
+   "status": "disputed",
+   "note": "For alpha = ±2 the particular solution x sin(2x)/4 vanishes at 0 and pi, so a solution exists. For alpha != ±2 the BCs require (cos(alpha pi) - 1)/(4 - alpha^2) = 0, so there is no solution exactly when alpha is not an even integer.",
+   "corrected": "No solution exactly when alpha is not an even integer"
+  },
+  "grading_pdf_key": {
+   "type": "set",
+   "exprs": [
+    "2",
+    "-2"
+   ]
+  }
+ },
+ {
+  "id": "DE-36",
+  "module": "differential_equations",
+  "question": "Find the eigenvalues of the fourth-order beam buckling problem: $y^{(4)} - \\lambda y = 0$ on $[0, L]$ with clamped-clamped boundary conditions $y(0) = y'(0) = y(L) = y'(L) = 0$ (give the characteristic equation in terms of $k = \\lambda^{1/4}$).",
+  "expected_answer": "cos(kL) cosh(kL) = 1",
+  "grading": {
+   "type": "equations",
+   "eqs": [
+    "cos(k*L)*cosh(k*L) = 1"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the eigenvalues of the fourth-order beam buckling problem: y(4) − λy = 0 on [0, L] with clamped-clamped boundary conditions y(0) = y′(0) = y(L) = y′(L) = 0 (give the characteristic equation in terms of k = λ1/4).",
+  "raw_answer": "cos(kL) cosh(kL) = 1"
+ },
+ {
+  "id": "DE-37",
+  "module": "differential_equations",
+  "question": "Solve the matrix Riccati differential equation $\\frac{dP}{dt} = -P^2 + 1$ for a scalar function $P(t)$ with $P(0) = 0$.",
+  "expected_answer": "P(t) = tanh(t)",
+  "grading": {
+   "type": "value",
+   "expr": "tanh(t)"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the matrix Riccati differential equation dP/dt = −P² + 1 for a scalar function P(t) with P(0) = 0.",
+  "raw_answer": "P(t) = tanh(t)"
+ },
+ {
+  "id": "DE-38",
+  "module": "differential_equations",
+  "question": "Find the Poincaré-Bendixson invariant annular region $r_1 \\le r \\le r_2$ (minimum $r_2$ and maximum $r_1$) guaranteeing a periodic orbit for $\\frac{dx}{dt} = y + x(1 - x^2 - 4y^2)$, $\\frac{dy}{dt} = -x + y(1 - x^2 - 4y^2)$.",
+  "expected_answer": "r1 = 1/2, r2 = 1",
+  "grading": {
+   "type": "any",
+   "specs": [
+    {
+     "type": "assign",
+     "values": {
+      "r1": "1/2",
+      "r2": "1"
+     }
+    },
+    {
+     "type": "assign",
+     "values": {
+      "r_1": "1/2",
+      "r_2": "1"
+     }
+    },
+    {
+     "type": "interval",
+     "lo": "1/2",
+     "hi": "1",
+     "lc": true,
+     "rc": true
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the Poincaré-Bendixson invariant annular region r1 ≤ r ≤ r2 (minimum r2 and maximum r1) guaranteeing a periodic orbit for dx/dt = y + x(1 − x² − 4y²), dy/dt = −x + y(1 − x² − 4y²).",
+  "raw_answer": "r1 = 1/2, r2 = 1"
+ },
+ {
+  "id": "DE-39",
+  "module": "differential_equations",
+  "question": "Solve the Volterra integro-differential equation using Laplace transforms: $y'(t) + 2y(t) + \\int_0^t y(\\tau)\\,d\\tau = \\sin(t)$, with $y(0) = 1$.",
+  "expected_answer": "y(t) = (1 + t/2) e^-t + (1/2) sin(t)",
+  "grading": {
+   "type": "value",
+   "expr": "(1 - 3*t/2)*exp(-t) + sin(t)/2"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the Volterra integro-differential equation using Laplace transforms: y′(t) + 2y(t) + ∫0 t y(τ) dτ = sin(t), with y(0) = 1.",
+  "raw_answer": "y(t) = (1 + t)e−t + (1/2)sin(t) − (1/2)t e−t → (1 + t/ 2)e−t + (1/2)sin(t)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "Laplace: Y = s/(s+1)^2 + s/((s+1)^2 (s^2+1)) = 1/(s+1) - 3/(2(s+1)^2) + 1/(2(s^2+1)), so y = (1 - 3t/2) e^-t + (1/2) sin t. The equation at t = 0 needs y'(0) = -2; the key gives y'(0) = 0.",
+   "corrected": "y(t) = (1 - 3t/2) e^-t + (1/2) sin(t)"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "(1 + t/2)*exp(-t) + sin(t)/2"
+  }
+ },
+ {
+  "id": "DE-40",
+  "module": "differential_equations",
+  "question": "Find the solution of the Bessel ODE via Laplace transforms: $t y''(t) + y'(t) + t y(t) = 0$ with $y(0) = 1$.",
+  "expected_answer": "y(t) = J_0(t)",
+  "grading": {
+   "type": "value",
+   "expr": "besselj(0, t)"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the solution of the Bessel ODE via Laplace transforms: t y″(t) + y′(t) + t y(t) = 0 with y(0) = 1.",
+  "raw_answer": "y(t) = J0(t) (Bessel function of the first kind of order 0)"
+ },
+ {
+  "id": "DE-41",
+  "module": "differential_equations",
+  "question": "Solve the delay differential equation for $0 \\le t \\le 2$: $y'(t) = y(t - 1)$, given $y(t) = 1$ for $-1 \\le t \\le 0$.",
+  "expected_answer": "y(t) = 1 + t for 0 <= t <= 1; y(t) = 1 + t + (t - 1)^2/2 for 1 <= t <= 2",
+  "grading": {
+   "type": "value",
+   "expr": "Piecewise((1 + t, t <= 1), (1 + t + (t - 1)**2/2, True))"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the delay differential equation for 0 ≤ t ≤ 2: y′(t) = y(t − 1), given y(t) = 1 for −1 ≤ t ≤ 0.",
+  "raw_answer": "y(t) = 1 + t for 0 ≤ t ≤ 1; y(t) = 1 + t + (t − 1)²/2 for 1 ≤ t ≤ 2"
+ },
+ {
+  "id": "DE-42",
+  "module": "differential_equations",
+  "question": "Using the method of characteristics, solve the quasi-linear first-order PDE: $u_t + u u_x = 0$ with initial condition $u(x, 0) = \\frac{x}{1 + x^2}$, and find the shock formation time $t_s$.",
+  "expected_answer": "u = (x - ut)/(1 + (x - ut)^2); shock time t_s = 8 (at x0 = sqrt(3))",
+  "grading": {
+   "type": "assign",
+   "values": {
+    "t_s": "8"
+   }
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Using the method of characteristics, solve the quasi-linear first-order PDE: ut + u ux = 0 with initial condition u(x, 0) = x/(1 + x²), and find the shock formation time ts.",
+  "raw_answer": "u = (x − ut)/(1 + (x − ut)²); shock time ts = 8 (at x0 = √3)"
+ },
+ {
+  "id": "DE-43",
+  "module": "differential_equations",
+  "question": "Solve the non-homogeneous wave equation on the whole real line: $u_{tt} - c^2 u_{xx} = \\sin(x)\\cos(ct)$, with $u(x, 0) = 0$ and $u_t(x, 0) = 0$.",
+  "expected_answer": "u(x, t) = (t/(2c)) sin(x) sin(ct)",
+  "grading": {
+   "type": "value",
+   "expr": "t/(2*c)*sin(x)*sin(c*t)"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the non-homogeneous wave equation on the whole real line: utt − c² uxx = sin(x) cos(ct), with u(x, 0) = 0 and ut(x, 0) = 0.",
+  "raw_answer": "u(x, t) = (t / (2c)) sin(x) sin(ct)"
+ },
+ {
+  "id": "DE-44",
+  "module": "differential_equations",
+  "question": "Find the steady-state temperature $u(r, \\theta)$ inside a unit disk $r < 1$ satisfying Laplace's equation $\\nabla^2 u = 0$ with boundary condition $u(1, \\theta) = \\sin^3(\\theta)$.",
+  "expected_answer": "u(r, theta) = (3/4) r sin(theta) - (1/4) r^3 sin(3 theta)",
+  "grading": {
+   "type": "value",
+   "expr": "3*r*sin(theta)/4 - r**3*sin(3*theta)/4"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the steady-state temperature u(r, θ) inside a unit disk r < 1 satisfying Laplace's equation ∇²u = 0 with boundary condition u(1, θ) = sin³(θ).",
+  "raw_answer": "u(r, θ) = (3/4)r sin(θ) − (1/4)r³ sin(3θ)"
+ },
+ {
+  "id": "DE-45",
+  "module": "differential_equations",
+  "question": "Solve the 1D heat equation on a semi-infinite rod $x > 0$: $u_t = k u_{xx}$, with $u(x, 0) = 0$ and boundary condition $u(0, t) = T_0$ (constant) using similarity variables or Laplace transforms.",
+  "expected_answer": "u(x, t) = T0 erfc(x/(2 sqrt(k t)))",
+  "grading": {
+   "type": "value",
+   "expr": "T_0*erfc(x/(2*sqrt(k*t)))"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the 1D heat equation on a semi-infinite rod x > 0: ut = k uxx, with u(x, 0) = 0 and boundary condition u(0, t) = T0 (constant) using similarity variables or Laplace transforms.",
+  "raw_answer": "u(x, t) = T0 erfc(x / (2√(kt)))"
+ },
+ {
+  "id": "DE-46",
+  "module": "differential_equations",
+  "question": "Classify the second-order PDE $(1 - x^2)u_{xx} + 2xy\\,u_{xy} + (1 - y^2)u_{yy} = 0$ in the region $x^2 + y^2 > 1$.",
+  "expected_answer": "Hyperbolic outside the unit circle (since B^2 - AC = x^2 + y^2 - 1 > 0)",
+  "grading": {
+   "type": "text",
+   "patterns": [
+    "(?i)hyperbolic"
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Classify the second-order PDE (1 − x²) uxx + 2xy uxy + (1 − y²) uyy = 0 in the region x² + y² > 1.",
+  "raw_answer": "Hyperbolic outside the unit circle (since B² − AC = x² + y² − 1 > 0)"
+ },
+ {
+  "id": "DE-47",
+  "module": "differential_equations",
+  "question": "Find the solution of the non-linear Clairaut PDE: $z = xp + yq + pq$, where $p = \\frac{\\partial z}{\\partial x}$ and $q = \\frac{\\partial z}{\\partial y}$, including its singular integral.",
+  "expected_answer": "Complete: z = ax + by + ab; Singular: z = -xy",
+  "grading": {
+   "type": "all",
+   "specs": [
+    {
+     "type": "equations",
+     "eqs": [
+      "z = -x*y"
+     ]
+    },
+    {
+     "type": "equations",
+     "eqs": [
+      "z = a*x + b*y + a*b"
+     ]
+    }
+   ]
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Find the solution of the non-linear Clairaut PDE: z = x p + y q + p q, where p = ∂z/∂x and q = ∂z/∂y, including its singular integral.",
+  "raw_answer": "Complete: z = ax + by + ab; Singular: z = −xy"
+ },
+ {
+  "id": "DE-48",
+  "module": "differential_equations",
+  "question": "Solve the Dirichlet problem for the 1D Poisson equation with Dirac delta forcing: $-u''(x) = \\delta(x - 1/3)$ on $(0, 1)$ with $u(0) = 0$ and $u(1) = 0$.",
+  "expected_answer": "u(x) = (2/3)x for 0 <= x <= 1/3; u(x) = (1/3)(1 - x) for 1/3 <= x <= 1",
+  "grading": {
+   "type": "value",
+   "expr": "Piecewise((2*x/3, x <= Rational(1, 3)), ((1 - x)/3, True))"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the Dirichlet problem for the 1D Poisson equation with Dirac delta forcing: −u″(x) = δ(x − 1/3) on (0, 1) with u(0) = 0 and u(1) = 0.",
+  "raw_answer": "u(x) = (2/3)x for 0 ≤ x ≤ 1/3; u(x) = (1/3)(1 − x) for 1/3 ≤ x ≤ 1"
+ },
+ {
+  "id": "DE-49",
+  "module": "differential_equations",
+  "question": "Using separation of variables, find the fundamental frequency $\\omega_{11}$ of a rectangular membrane of dimensions $a \\times b$ governed by $u_{tt} = c^2(u_{xx} + u_{yy})$ with fixed edges $u = 0$ on the boundary.",
+  "expected_answer": "omega_11 = pi c sqrt(1/a^2 + 1/b^2)",
+  "grading": {
+   "type": "value",
+   "expr": "pi*c*sqrt(1/a**2 + 1/b**2)"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Using separation of variables, find the fundamental frequency ω11 of a rectangular membrane of dimensions a × b governed by utt = c²(uxx + uyy) with fixed edges u = 0 on the boundary.",
+  "raw_answer": "ω11 = π c √(1/a² + 1/b²)"
+ },
+ {
+  "id": "DE-50",
+  "module": "differential_equations",
+  "question": "Solve the Cauchy problem for the damped telegrapher's PDE: $u_{tt} + 2u_t + u = u_{xx}$ with $u(x, 0) = e^x$ and $u_t(x, 0) = 0$.",
+  "expected_answer": "u(x, t) = e^(x - t)(1 + t)",
+  "grading": {
+   "type": "value",
+   "expr": "exp(x)"
+  },
+  "source_pdf": "Engineering_Differential_Equations_50_Tough_Questions.pdf",
+  "raw_question": "Solve the Cauchy problem for the damped telegrapher's PDE: utt + 2ut + u = uxx with u(x, 0) = ex and ut(x, 0) = 0.",
+  "raw_answer": "u(x, t) = ex − t (1 + t)",
+  "key_audit": {
+   "status": "disputed",
+   "note": "u = e^x satisfies u_tt + 2u_t + u = u_xx (0 + 0 + e^x = e^x) and both initial conditions; the key e^(x-t)(1+t) leaves a residual -2t e^(x-t). Uniqueness of the Cauchy problem gives u = e^x.",
+   "corrected": "u(x, t) = e^x"
+  },
+  "grading_pdf_key": {
+   "type": "value",
+   "expr": "exp(x - t)*(1 + t)"
+  }
+ }
+]

@@ -21,6 +21,7 @@ import json
 import math
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -40,6 +41,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
 import verifier as V
+import advanced
 from sympy.integrals.manualintegrate import integral_steps, manualintegrate, Rule as IntegralRule
 from sympy.parsing.sympy_parser import (
     convert_xor,
@@ -308,11 +310,24 @@ def split_list(text: str) -> List[str]:
 
 
 def run_limited(func: Callable, *args):
-    future = EXECUTOR.submit(func, *args)
-    try:
-        return future.result(timeout=TIME_LIMIT_SECONDS)
-    except FutureTimeout:
+    """Run one request with a time limit. Each request gets its own daemon thread, so a SymPy call that never
+    returns cannot occupy a shared worker and make every later request time out."""
+    box: Dict[str, object] = {}
+
+    def work():
+        try:
+            box["value"] = func(*args)
+        except BaseException as exc:  # re-raised in the request thread below
+            box["error"] = exc
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    worker.join(TIME_LIMIT_SECONDS)
+    if worker.is_alive():
         raise MathInputError("This problem is taking too long to solve. Try a simpler expression.")
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
 
 
 # ---------------------------------------------------------------------------
@@ -3962,6 +3977,11 @@ def chat_solve(message: str, subject: str) -> dict:
         raise MathInputError("Type a math problem first, or pick one of the examples.")
     if len(raw) > 1500:
         raise MathInputError("That message is too long. Please keep a problem under 1,500 characters.")
+    # Worded university questions with inline LaTeX ("Find the radius of curvature of ... at $\theta = \pi$")
+    # go to the advanced reader first; it returns None for anything it does not recognise.
+    advanced_card = advanced.try_solve(raw, subject)
+    if advanced_card is not None:
+        return advanced_card
     raw = latex_matrices_to_text(raw)
     raw = clean_question(raw)
     if not raw:
@@ -4765,7 +4785,7 @@ def index() -> HTMLResponse:
     return HTMLResponse(INDEX_FILE.read_text(encoding="utf-8"))
 
 
-APP_VERSION = "4.2.1-mobile-fit"
+APP_VERSION = "4.3.0-tough300"
 
 
 @app.get("/health")
