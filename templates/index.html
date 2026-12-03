@@ -15,7 +15,6 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
   /* ================================================================
      Design system: three light studio palettes, strict 0px geometry
@@ -355,8 +354,12 @@
   .ocr-warn b { color: var(--warn-ink); }
   .ocr-warn > div { min-width: 0; overflow-wrap: anywhere; }
   .ocr-warn .warn-actions { flex: none; margin-left: auto; display: flex; flex-direction: column; gap: 6px; }
-  .ocr-warn #ocr-warn-err { display: block; margin-top: 2px; }
-  .ocr-warn #ocr-warn-err[hidden] { display: none; }
+  .interp-as { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 2px 0 10px; padding: 6px 10px;
+               border: 1px solid var(--border); border-left: 3px solid var(--accent); background: var(--surface); font-size: 12px; color: var(--muted); }
+  .interp-as .k { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+  .interp-as code { font-family: var(--mono); color: var(--ink); font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; }
+  .interp-as .src { margin-left: auto; font: 400 10.5px var(--mono); }
+  .err-box .key-link { margin-top: 8px; font: 500 11px var(--mono); padding: 5px 9px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; border-radius: 0; }
   .ocr-warn button { flex: none; font: 500 11px var(--mono); letter-spacing: .02em; padding: 5px 9px; border: 1px solid var(--warn); background: var(--surface);
                      color: var(--warn-ink); cursor: pointer; }
   .ocr-warn button#ocr-retry { background: var(--warn); color: #FFFFFF; }
@@ -624,11 +627,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="txt">New Chat</span></button>
   </div>
   <div class="popover" id="key-pop" hidden role="dialog" aria-label="Vision API key">
-    <h4>Vision API Key <span class="mono" style="font-size:11px;color:var(--muted)">OPTIONAL</span></h4>
-    <p>Without a key, images are read in your browser by built-in OCR (Tesseract.js), which works best on clear printed math.
-       A Claude or Gemini key reads handwriting and complex layouts more accurately. The key is stored only in this browser's localStorage and is sent
-       to the MATHEMATICA AI server only while scanning, which forwards it to the provider and never stores it.
-       A free Gemini key (aistudio.google.com) is enough for exact scanning of integrals and fractions.</p>
+    <h4>Vision key settings</h4>
+    <p>Paste a free Google Gemini API key (aistudio.google.com) to scan images and to understand plain-English questions, LaTeX and pasted MCQs.
+       The key is stored only in this browser's localStorage, and Gemini is called straight from your browser: a Gemini key is never sent to the
+       MATHEMATICA AI server. (A Claude key also works for image scanning; it is passed through the server while scanning and never stored.)</p>
     <p class="key-server" id="key-server" hidden></p>
     <label class="field">Provider
       <select id="key-provider"><option value="auto">Auto-detect from key</option><option value="anthropic">Anthropic Claude</option><option value="gemini">Google Gemini</option></select>
@@ -675,7 +677,7 @@
     <div class="grid" id="subject-grid"></div>
     <footer class="home-foot">
       <span>SymPy · mpmath · NumPy · SciPy — every answer independently re-checked (PEV)</span>
-      <span>Images: built-in OCR, or Gemini / Claude Vision with a key</span>
+      <span>Images &amp; plain-English questions: Gemini, called from your browser with your key</span>
     </footer>
   </div>
 </div>
@@ -692,7 +694,7 @@
     <div class="stream" id="stream"><div class="stream-inner" id="stream-inner"></div></div>
     <div class="composer">
       <div class="composer-inner">
-        <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b>Please check the scanned text before solving.</b> <span id="ocr-warn-err" hidden></span> Built-in OCR often misreads integrals, fractions and powers, so it was placed in the box for you to review and edit.<span id="ocr-warn-tip"> Adding a free Gemini Vision key unlocks exact equation scanning for integrals and fractions.</span></div><div class="warn-actions"><button type="button" id="ocr-retry" hidden>Retry Vision Scan</button><button type="button" id="ocr-warn-key">Add Vision key</button></div></div>
+        <div class="ocr-warn" id="ocr-warn" role="alert" hidden><div><b id="ocr-warn-title">Image scan needs attention.</b> <span id="ocr-warn-msg"></span></div><div class="warn-actions"><button type="button" id="ocr-retry" hidden>Retry Vision Scan</button><button type="button" id="ocr-warn-key">Vision key settings</button></div></div>
         <div class="img-strip" id="img-strip" hidden>
           <img id="img-thumb" alt="Attached image">
           <div class="mid"><div id="scan-loader-slot"></div><div class="s" id="img-status">Scanning image…</div></div>
@@ -783,6 +785,172 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* storage unavailable */ } }
   };
 
+  // ---- QN:BEGIN (query normalizer: pure functions, also unit-tested in Node) ----
+  const QN = (function () {
+    // Words the backend parser already understands. Anything else (3+ letters) counts as English prose.
+    const MATH_WORDS = new Set(("integrate integral integrals from to limit lim of as solve for sin cos tan cot sec csc log ln exp sqrt det " +
+      "eigenvalues eigenvalue eigenvectors eigenvector pi oo inf infinity dx dy dt dz and with respect derivative derivatives partial " +
+      "taylor maclaurin series expansion around about up order simplify expand factor factorise factorize prove plot graph " +
+      "determinant rank rref inverse transpose nullspace null space pivot columns trace matrix roots root all find " +
+      "local maxima minima maximum minimum extrema fractions fraction asin acos atan acot asec acsc arcsin arccos arctan " +
+      "sinh cosh tanh coth sech csch asinh acosh atanh abs deg degrees rad radians theta alpha beta gamma lambda phi mu sigma omega " +
+      "max min floor ceil sign sgn mod gcd lcm sum product prod").split(/\s+/));
+    const PROSE_SHORT = new Set(["is", "if", "an", "at", "be", "by", "in", "on", "it", "we", "so", "or"]);
+    const SUP = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-" };
+    const TRIG_FN = /\b(?:a(?:rc)?)?(?:sin|cos|tan|cot|sec|csc)h?\s*\(|\b(?:sin|cos|tan|cot|sec|csc)\s*\^?\s*\d*\s*[a-z(]/i;
+
+    // The backend's own worded-LaTeX reader (advanced.py TRIGGER) answers these as typed, so they go to it untouched first.
+    function advancedTrigger(s) { return /\$|\\(?:sum|prod|int|lim|frac|sqrt|begin|partial|nabla)/.test(s || ""); }
+
+    // Replace \cmd{a}{b}-style groups with balanced-brace matching (handles nesting such as a fraction whose numerator holds a square root).
+    function readGroup(s, i) {
+      while (i < s.length && s[i] === " ") i++;
+      if (s[i] !== "{") { // \frac12 or \frac a b: a single token
+        const m = /^(\\[A-Za-z]+|[A-Za-z0-9])/.exec(s.slice(i));
+        return m ? { text: m[0], end: i + m[0].length } : null;
+      }
+      let depth = 0;
+      for (let j = i; j < s.length; j++) {
+        if (s[j] === "{") depth++;
+        else if (s[j] === "}" && --depth === 0) return { text: s.slice(i + 1, j), end: j + 1 };
+      }
+      return null;
+    }
+    function replaceFracs(s) {
+      for (let guard = 0; guard < 50; guard++) {
+        const m = /\\[dt]?frac/.exec(s);
+        if (!m) break;
+        const a = readGroup(s, m.index + m[0].length), b = a && readGroup(s, a.end);
+        if (!a || !b) { s = s.slice(0, m.index) + s.slice(m.index + m[0].length); continue; }
+        s = s.slice(0, m.index) + "((" + replaceFracs(a.text) + ")/(" + replaceFracs(b.text) + "))" + s.slice(b.end);
+      }
+      return s;
+    }
+    function replaceSqrts(s) {
+      for (let guard = 0; guard < 50; guard++) {
+        const m = /\\sqrt\s*(\[[^\]]*\])?/.exec(s);
+        if (!m) break;
+        const a = readGroup(s, m.index + m[0].length);
+        if (!a) { s = s.slice(0, m.index) + "sqrt" + s.slice(m.index + m[0].length); break; }
+        const inner = replaceSqrts(a.text);
+        const n = m[1] ? m[1].slice(1, -1).trim() : "";
+        s = s.slice(0, m.index) + (n ? "(" + inner + ")^(1/(" + n + "))" : "sqrt(" + inner + ")") + s.slice(a.end);
+      }
+      return s;
+    }
+
+    function stripHeaders(s) {
+      return s
+        .replace(/^\s*[\[(]?\s*(?:JEE(?:\s*(?:Advanced|Adv\.?|Main(?:s)?))?|IIT[\s-]*JEE|AIEEE|BITSAT|NEET|GATE|KVPY|CBSE|ISC|ICSE|SAT|GRE|AP\s+Calculus(?:\s+[AB]{2})?|Olympiad)\b[^\n:\])]*[\])]?\s*[:.\-–—]?\s*/i, "")
+        .replace(/^\s*(?:Q(?:uestion|ues)?|Problem|Prob|Ex(?:ercise|ample)?)\s*\.?\s*(?:No\.?\s*)?\d+[a-z]?\s*[:.)\-–—]\s*/i, "")
+        .replace(/^\s*\d{1,3}\s*[.)]\s+(?=\D)/, "")
+        .replace(/[\[(]\s*\d+\s*(?:marks?|pts?|points?)\s*[\])]/gi, "");
+    }
+    function stripOptions(s) {
+      // (A) ... (B) ...  /  A) ... B) ...  /  A)=... B)=...  (labels must start a line or follow a space, so f(a), f(b) survive)
+      const opt = /(^|\s)(?:\(\s*[Aa]\s*\)|[Aa]\s*\))\s*=?\s*\S[\s\S]*?(?:^|\s)(?:\(\s*[Bb]\s*\)|[Bb]\s*\))\s*=?\s*\S[\s\S]*$/m;
+      const m = opt.exec(s);
+      if (!m) return s;
+      const head = s.slice(0, m.index + m[1].length);
+      return /[0-9A-Za-z]/.test(head) ? head : s; // never strip the whole question
+    }
+
+    // Layer 1: deterministic, zero-latency cleanup of formatting friction.
+    function clean(raw) {
+      let s = String(raw || "").replace(/\r/g, "");
+      s = stripHeaders(s);
+      s = stripOptions(s);
+      s = s.replace(/\$\$?|\\\(|\\\)|\\\[|\\\]/g, " ");
+      s = s.replace(/\\left\b|\\right\b|\\big[lr]?\b|\\Big[lr]?\b|\\displaystyle\b/g, "");
+      // Domain wrappers: "f: \mathbb{R} \to \mathbb{R}", "x \in \mathbb{R}", "for all real x".
+      s = s.replace(/(?:\b[a-z]\s*:\s*)?\\mathbb\s*\{?\s*[RCZNQ]\s*\}?\s*(?:\\to|\\rightarrow|→)\s*\\mathbb\s*\{?\s*[RCZNQ]\s*\}?/g, " ");
+      s = s.replace(/,?\s*(?:\\forall|for\s+all|for\s+every|for|where)?\s*[a-z]\s*(?:\\in|∈)\s*\\mathbb\s*\{?\s*[RCZNQ]\s*\}?\s*[,.;]?/gi, " ");
+      s = s.replace(/\\mathbb\s*\{?\s*[RCZNQ]\s*\}?|[ℝℂℤℕℚ]/g, " ");
+      s = replaceFracs(s);
+      s = replaceSqrts(s);
+      s = s.replace(/\\(?:operatorname|mathrm|text|mathit|mathbf)\s*\{([^{}]*)\}/g, "$1");
+      s = s.replace(/\\(?:cdot|times|ast)(?![A-Za-z])/g, "*").replace(/\\div(?![A-Za-z])/g, "/")
+        .replace(/\\(?:geq|ge)(?![A-Za-z])/g, ">=").replace(/\\(?:leq|le)(?![A-Za-z])/g, "<=").replace(/\\(?:neq|ne)(?![A-Za-z])/g, "!=")
+        .replace(/\\infty(?![A-Za-z])/g, "oo").replace(/\\pi(?![A-Za-z])/g, "pi").replace(/\\(?:to|rightarrow|longrightarrow)(?![A-Za-z])/g, "->")
+        .replace(/\\(?:ln|log|exp|sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|arcsin|arccos|arctan|det|lim|max|min)(?![A-Za-z])/g, (m) => m.slice(1))
+        .replace(/\\(alpha|beta|gamma|delta|theta|lambda|mu|sigma|phi|omega|epsilon|varepsilon|varphi|rho|tau|psi|eta|xi|zeta|kappa|nu|chi)(?![A-Za-z])/g, "$1")
+        .replace(/\\[,;:!]|\\quad\b|\\qquad\b|~/g, " ")
+        .replace(/\\\{/g, "(").replace(/\\\}/g, ")").replace(/\{/g, "(").replace(/\}/g, ")");
+      // Unicode math from copy-paste.
+      s = s.replace(/[×·∙⋅]/g, "*").replace(/÷/g, "/").replace(/[−–—]/g, "-").replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/≠/g, "!=")
+        .replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/g, (m) => "^" + m.split("").map((c) => SUP[c]).join(""))
+        .replace(/π/g, "pi").replace(/∞/g, "oo").replace(/[→⟶]/g, "->").replace(/√\s*\(/g, "sqrt(").replace(/√\s*([A-Za-z0-9]+)/g, "sqrt($1)")
+        .replace(/θ/g, "theta").replace(/[“”]/g, '"').replace(/[‘’′]/g, "'").replace(/″/g, "''");
+      // Leftover LaTeX integrals and limits in the parser's own words.
+      const unwrap = (g) => g.replace(/^\((.*)\)$/, "$1").trim();
+      s = s.replace(/\\int\s*_\s*(\([^()]*\)|[^\s^]+)\s*\^\s*(\([^()]*\)|\S+)\s*(.+?)\s*\\?,?\s*d([a-z])\b/g,
+        (m, a, b, f, v) => "integrate " + f.trim() + " from " + unwrap(a) + " to " + unwrap(b));
+      s = s.replace(/\\int\s*(.+?)\s*\\?,?\s*d([a-z])\b/g, (m, f) => "integrate " + f.trim());
+      s = s.replace(/\blim\s*_\s*\(\s*([a-z])\s*->\s*([^()]+?)\s*\)\s*(.+)$/i, (m, v, a, f) => "limit of " + f.trim() + " as " + v + " -> " + a);
+      s = s.replace(/\s+/g, " ").trim().replace(/^[,;:.\s]+/, "").replace(/[\s,;:.?]+$/, "");
+      // "Evaluate limit of ..." -> "limit of ..." when what is left is already parser syntax.
+      const bare = s.replace(/^(?:evaluate|compute|calculate|determine|find\s+the\s+value\s+of|what\s+is)\s*:?\s+(?:the\s+value\s+of\s+)?/i, "");
+      if (bare !== s && bare && !isProse(bare)) s = bare;
+      return s;
+    }
+
+    function proseWords(s) {
+      const t = String(s || "").replace(/\[[^\]]*\]/g, " ").replace(/\b[a-z]\s*\(\s*[a-z]\s*\)/gi, " ");
+      return (t.match(/[A-Za-z]+/g) || []).filter((w) => {
+        const l = w.toLowerCase();
+        if (MATH_WORDS.has(l)) return false;
+        if (l.length >= 3) return true;
+        return PROSE_SHORT.has(l);
+      });
+    }
+    // Natural-English prose: real words outside the parser's math vocabulary ("Find the integral", "Evaluate", "Let f(x) =").
+    function isProse(s) {
+      if (/^\s*let\b/i.test(s || "")) return true;
+      return proseWords(s).length >= 1;
+    }
+    function isParserError(msg) {
+      return /could not solve|couldn'?t solve|can'?t understand|cannot understand|couldn'?t understand|could not understand|put the integral|not supported|not math|could not (?:read|parse)|did not recogni[sz]e|unrecogni[sz]ed|no solution could be found|check the input|wrong type/i.test(msg || "");
+    }
+    // Clean whatever the LLM sent back down to one bare command.
+    function sanitizeLlm(text) {
+      let t = String(text || "").replace(/```[a-z]*\s*/gi, "").replace(/```/g, "").replace(/`/g, "").trim();
+      t = t.replace(/^(?:canonical(?:\s+command)?|command|output|answer|result|expression)\s*[:=-]\s*/i, "");
+      const lines = t.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) return "";
+      // Several equations on separate lines form one system.
+      t = lines.length > 1 && lines.every((l) => l.includes("=")) && !/\by'/.test(lines[0]) ? lines.join(", ") : lines[0];
+      t = clean(t);
+      if (t.length > 600 || proseWords(t).length > 3) return "";
+      return t;
+    }
+
+    // Which module a canonical command belongs to. strong = unmistakable (calculus op, ODE, matrix).
+    function detectSubject(expr) {
+      const s = String(expr || "").trim();
+      const low = s.toLowerCase();
+      if (!s) return null;
+      if (/\by\s*'|\by\s*\(\s*x\s*\)\s*'|\bd\s*\^?\s*\d?\s*y\s*\/\s*d\s*x|\by_?prime\b/i.test(s)) return { id: "differential_equations", strong: true };
+      if (/\[\s*\[/.test(s) || /^\s*(?:determinant|det|eigen\w*|rref|rank|inverse|transpose|nullspace|trace)\b/i.test(s)) return { id: "linear_algebra", strong: true };
+      if (/^\s*(?:integrate|integral|d\s*\/\s*d[a-z]|limit\b|lim\b|taylor|maclaurin|derivative|partial\s+deriv|local\s+(?:maxima|minima|extrema))/i.test(low)) return { id: "calculus", strong: true };
+      if (/^\s*(?:plot|graph)\b/i.test(low)) return { id: "graphs", strong: true };
+      if (TRIG_FN.test(s)) return { id: "trigonometry", strong: false };
+      if (s.includes("=")) return { id: "algebra", strong: false };
+      return null;
+    }
+    // Route only when the expression clearly belongs elsewhere. Weak signals (trig / plain equation) move only after an
+    // AI translation or an image scan, and never away from Graphs (which plots y = ...) or a linear system out of Linear Algebra.
+    function routeTarget(expr, current, viaAi) {
+      const d = detectSubject(expr);
+      if (!d || d.id === current) return null;
+      if (d.strong) return d.id;
+      if (!viaAi || current === "graphs") return null;
+      if (d.id === "algebra" && current === "linear_algebra" && (expr.match(/=/g) || []).length > 1) return null;
+      return d.id;
+    }
+    return { clean, isProse, proseWords, isParserError, sanitizeLlm, detectSubject, routeTarget, advancedTrigger };
+  })();
+  // ---- QN:END ----
+
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -844,13 +1012,6 @@
     let res;
     try {
       const headers = { "Content-Type": "application/json" };
-      if (path === "/api/chat") {
-        // A saved Gemini key lets the server translate wordy questions it can't parse (translation only, never solving).
-        const key = store.get("mathematica_vision_key");
-        let provider = store.get("mathematica_vision_provider") || "auto";
-        if (provider !== "gemini" && provider !== "anthropic") provider = key && key.startsWith("AIza") ? "gemini" : "anthropic";
-        if (key && provider === "gemini") { headers["X-Gemini-Key"] = key; headers["X-Gemini-Model"] = geminiModel(); }
-      }
       res = await fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
     } catch (e) {
       return { ok: false, error: "Could not reach the MATHEMATICA AI server. Is it still running?" };
@@ -1285,11 +1446,107 @@
   // =====================================================================
   // Routing between the two pages
   // =====================================================================
-  const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false, serverVision: "none", inspected: null };
+  // =====================================================================
+  // Gemini, called straight from this browser with the key saved in Vision key settings.
+  // (Render's datacenter IP is geo-blocked by Gemini, so these calls never go through the backend.)
+  // =====================================================================
+  const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
+  const BROWSER_GEMINI_MODEL = "gemini-2.5-flash";
+  const TRANSLATOR_PROMPT = "You are a strict mathematical query translator for a symbolic math engine. Convert the user's math question into ONE single canonical solver command. Rules:\n" +
+    "- Definite integral: `integrate <expr> from <lower> to <upper>`\n" +
+    "- Indefinite integral: `integrate <expr>`\n" +
+    "- Derivative: `d/dx (<expr>)`\n" +
+    "- Limit: `limit of <expr> as <var> -> <val>`\n" +
+    "- Differential equation: `<ode_with_y_and_primes>` (e.g., `y'' + 4*y = cos(2*x)`)\n" +
+    "- Matrix / Eigenvalues: `[[r1c1, r1c2], [r2c1, r2c2]]`\n" +
+    "- Algebraic equation: `<lhs> = <rhs>` (e.g., `x^4 - 10*x^2 + 1 = 0`)\n" +
+    "- Expression evaluation: `<expr>` (e.g., `cos(2*pi/7) + cos(4*pi/7) + cos(6*pi/7)`)\n" +
+    "Strip all English sentences, 'Let f(x) =', domain statements, and MCQ options. Use `*` for multiplication and `^` for powers. " +
+    "Output ONLY the raw canonical expression with zero markdown, zero backticks, and zero explanation.";
+  const VISION_PROMPT = "Read the single math problem shown in this image and convert it directly into ONE canonical solver command for a symbolic math engine.\n" +
+    TRANSLATOR_PROMPT.slice(TRANSLATOR_PROMPT.indexOf("Rules:")) +
+    "\nAlso strip exam headers (for example 'JEE Advanced 2019', 'Question 5'), \\mathbb{R} domain wrappers and the (A) (B) (C) (D) answer options. " +
+    "Write fractions as (a)/(b), roots as sqrt(x), pi as pi and infinity as oo. If the image holds no math problem, output NONE.";
+
+  function geminiKey() {
+    const key = store.get("mathematica_vision_key");
+    if (!key) return "";
+    let provider = store.get("mathematica_vision_provider") || "auto";
+    if (provider !== "gemini" && provider !== "anthropic") provider = key.startsWith("AIza") ? "gemini" : "anthropic";
+    return provider === "gemini" ? key : "";
+  }
+  function geminiModels() {
+    const list = [store.get("mathematica_gemini_ok_model"), store.get("mathematica_gemini_model"), BROWSER_GEMINI_MODEL, geminiModel()];
+    return list.filter((m, i) => m && list.indexOf(m) === i);
+  }
+  function geminiFail(msg, retryable) { const e = new Error(msg); e.retryable = !!retryable; return e; }
+  async function geminiOnce(model, key, body, timeoutMs) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(GEMINI_URL + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key),
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+    } catch (e) {
+      throw geminiFail(e && e.name === "AbortError" ? "Gemini took too long to answer." : "Could not reach Google Gemini from this browser (check your connection or ad-blocker).", true);
+    } finally { clearTimeout(timer); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = (data.error && data.error.message) || ("HTTP " + res.status);
+      const e = geminiFail("Gemini error " + res.status + ": " + msg, res.status === 429 || res.status >= 500);
+      e.status = res.status;
+      e.modelMissing = res.status === 404 || /not found|not supported for generateContent|is not available/i.test(msg);
+      e.badKey = /API key not valid|API_KEY_INVALID|permission denied|PERMISSION_DENIED/i.test(msg);
+      throw e;
+    }
+    const cand = data.candidates && data.candidates[0];
+    const parts = (cand && cand.content && cand.content.parts) || [];
+    const text = parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim();
+    if (!text) throw geminiFail("Gemini returned no text" + (cand && cand.finishReason ? " (" + cand.finishReason + ")" : "") + ".", true);
+    return text;
+  }
+  // Tries the saved/working model, then gemini-2.5-flash, then the app default; retries 429/503 once; caches the winner.
+  async function geminiGenerate(parts, system, timeoutMs) {
+    const key = geminiKey();
+    if (!key) throw geminiFail("No Gemini API key is saved in Vision key settings.");
+    const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], generationConfig: { temperature: 0 } };
+    let lastErr = null;
+    for (const model of geminiModels()) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const text = await geminiOnce(model, key, body, timeoutMs || 30000);
+          store.set("mathematica_gemini_ok_model", model);
+          return text;
+        } catch (e) {
+          lastErr = e;
+          if (e.badKey) throw geminiFail("Gemini rejected the API key. Open Vision key settings and paste a valid key from aistudio.google.com.");
+          if (e.retryable && attempt === 0) { await new Promise((r) => setTimeout(r, 1500)); continue; }
+          break;
+        }
+      }
+      if (!(lastErr && lastErr.modelMissing)) break; // only an unknown model moves on to the next one
+      if (store.get("mathematica_gemini_ok_model") === model) store.del("mathematica_gemini_ok_model");
+    }
+    throw lastErr || geminiFail("Gemini did not answer.");
+  }
+  async function translateWithGemini(raw) {
+    const out = QN.sanitizeLlm(await geminiGenerate([{ text: String(raw).slice(0, 2000) }], TRANSLATOR_PROMPT, 25000));
+    if (!out || /^none$/i.test(out)) throw geminiFail("Gemini could not turn this into a math command.");
+    return out;
+  }
+  async function geminiVision(dataUrl) {
+    const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl);
+    if (!m) throw geminiFail("The image could not be encoded.");
+    const out = QN.sanitizeLlm(await geminiGenerate([{ inline_data: { mime_type: m[1], data: m[2] } }, { text: "Extract the math problem as one canonical solver command." }], VISION_PROMPT, 40000));
+    if (!out || /^none$/i.test(out)) throw geminiFail("No math problem was found in the image. Try a closer, sharper crop.");
+    return out;
+  }
+
+  const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false, pendingScan: false, serverVision: "none", inspected: null };
   fetch("/api/ocr/status").then((r) => r.json()).then((d) => {
     state.serverVision = d && d.vision_enabled ? d.provider : "none";
     const n = document.getElementById("key-server");
-    if (n && state.serverVision !== "none") { n.hidden = false; n.textContent = "This server already has a " + (state.serverVision === "gemini" ? "Gemini" : "Claude") + " Vision key, so images are scanned exactly even without your own key."; }
+    if (n && state.serverVision === "anthropic") { n.hidden = false; n.textContent = "This server already has a " + (state.serverVision === "gemini" ? "Gemini" : "Claude") + " Vision key, so images are scanned exactly even without your own key."; }
     updateKeyDot();
   }).catch(() => {});
 
@@ -1413,7 +1670,16 @@
     autoGrow();
   }
 
-  async function send(preset) {
+  // Move an in-flight exchange to the module its expression belongs to, and show that module.
+  function moveToSubject(entries, from, to) {
+    const src = state.chats[from] || [];
+    entries.forEach((e) => { const i = src.indexOf(e); if (i >= 0) src.splice(i, 1); });
+    (state.chats[to] = state.chats[to] || []).push(...entries);
+    if (state.subject === from) { showWorkspace(to); if (location.hash !== "#/" + to) location.hash = "#/" + to; }
+  }
+
+  async function send(preset, opts) {
+    opts = opts || {};
     const text = (preset !== undefined ? preset : input.value).trim();
     if (state.busy) return;
     if (!text) {
@@ -1424,7 +1690,7 @@
     state.busy = true;
     $("ocr-warn").hidden = true;
     $("send-btn").disabled = true;
-    const subject = state.subject;
+    let subject = state.subject;
     const userNode = el("div", "msg-user");
     if (state.image && preset === undefined) {
       const img = el("img"); img.src = state.image; img.alt = "Attached image"; userNode.appendChild(img);
@@ -1442,9 +1708,56 @@
     if (preset === undefined) { input.value = ""; autoGrow(); }
     clearImage();
     const t0 = performance.now();
-    const data = await api("/api/chat", { message: text, subject: subject });
+
+    // Two-layer normalization. Worded LaTeX questions go to the backend's own reader untouched first.
+    const key = geminiKey();
+    const cleaned = QN.clean(text) || text;
+    const tried = new Set();
+    let query, via = opts.source === "vision" ? "vision" : "", translateErr = "", routedFrom = "";
+    const route = (q, viaAi) => {
+      const to = QN.routeTarget(q, subject, viaAi);
+      if (to && byId[to]) { routedFrom = routedFrom || subject; moveToSubject([entryUser, entryReply], subject, to); subject = to; }
+    };
+    const ask = (q) => { tried.add(q); return api("/api/chat", { message: q, subject: subject }); };
+    const translate = async () => {
+      L.titleNode.textContent = "Interpreting with Gemini";
+      try { return await translateWithGemini(text); }
+      catch (e) { translateErr = e && e.message ? e.message : String(e); return ""; }
+      finally { L.titleNode.textContent = "Solving symbolically"; }
+    };
+
+    const advanced = QN.advancedTrigger(text);
+    if (advanced) query = text;
+    else if (key && QN.isProse(cleaned)) {
+      const t = await translate();
+      if (t) { query = t; via = "gemini"; } else query = cleaned;
+    } else query = cleaned;
+    route(query, !!via);
+    let data = await ask(query);
+    const parserFail = (d) => !d.ok && QN.isParserError(d.error);
+    // Retry 1: the deterministic cleanup (or the raw text, if Gemini's command was rejected).
+    if (parserFail(data)) {
+      const alt = cleaned;
+      if (alt && !tried.has(alt)) {
+        const d2 = await ask(alt);
+        if (d2.ok) { data = d2; query = alt; via = via === "vision" ? "vision" : ""; }
+      }
+    }
+    // Retry 2: the browser-side Gemini translator, then auto-submit its command.
+    if (parserFail(data) && key && via !== "gemini") {
+      const t = await translate();
+      if (t && !tried.has(t)) {
+        route(t, true);
+        const d3 = await ask(t);
+        if (d3.ok || !data.ok) { data = d3; query = t; via = "gemini"; }
+      }
+    }
     data._ms = performance.now() - t0;
-    data._query = text;
+    data._query = query;
+    data._raw = text;
+    if (query !== text || via === "vision") data._interp = { expr: query, via: via || "cleaner", from: routedFrom ? byId[routedFrom].name : "" };
+    if (!data.ok && !key && QN.isProse(cleaned)) data._needKey = true;
+    if (!data.ok && translateErr) data._translateErr = translateErr;
     stopLoader(L);
     replyNode.innerHTML = "";
     renderReply(replyNode, data, entryReply);
@@ -1473,6 +1786,13 @@
   function kindText(d) { return String(d.kind_label || d.kind || "Result").replace(/_/g, " "); }
   function secs(ms) { return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + "s"; }
 
+  function interpNote(it) {
+    const n = el("div", "interp-as");
+    n.append(el("span", "k", (it.via === "vision" ? "Read from image as" : "Interpreted as") + ":"), el("code", "", it.expr));
+    const src = it.via === "gemini" ? "Gemini translator" : it.via === "vision" ? "Vision scan" : "LaTeX / format cleanup";
+    n.appendChild(el("span", "src", src + (it.from ? " · moved from " + it.from : "")));
+    return n;
+  }
   function renderReply(node, d, entry) {
     entry.data = d;
     const head = el("div", "reply-head");
@@ -1483,12 +1803,20 @@
     right.append(el("span", "tag", d.ok ? kindText(d) : "Could not solve"), insp);
     head.append(who, right);
     node.appendChild(head);
+    if (d._interp) node.appendChild(interpNote(d._interp));
     if (!d.ok) {
       const sec = el("div", "sec"), box = el("div", "err-box");
       box.appendChild(el("div", "", d.error || "Something went wrong."));
       if (d.example) {
         const h = el("div", "hint"); h.append(document.createTextNode("Try something like: "), el("code", "", d.example));
         box.appendChild(h);
+      }
+      if (d._translateErr) box.appendChild(el("div", "hint", "Gemini translator: " + d._translateErr));
+      if (d._needKey) {
+        box.appendChild(el("div", "hint", "Plain-English questions are translated by Gemini, straight from your browser. Add your free Gemini API key in Vision key settings, then press Solve again."));
+        const b = el("button", "key-link", "Vision key settings"); b.type = "button";
+        b.addEventListener("click", (e) => { e.stopPropagation(); if ($("key-pop").hidden) $("key-btn").click(); });
+        box.appendChild(b);
       }
       sec.appendChild(box); node.appendChild(sec);
       return;
@@ -1654,6 +1982,7 @@
       const st = el("div", "insp-status err"); st.append(el("span", "big", "Could not solve"));
       const [p, b] = panel("Parser message");
       b.append(el("p", "", d.error || "Something went wrong."));
+      if (d._interp) { const pi = el("p"); pi.append(document.createTextNode("Interpreted as: "), el("code", "mono", d._interp.expr)); b.appendChild(pi); }
       if (d.example) { const pr = el("p"); pr.append(document.createTextNode("Try: "), el("code", "mono", d.example)); b.appendChild(pr); }
       body.append(st, p);
       placeGraphs();
@@ -1669,7 +1998,8 @@
     bv.appendChild(el("p", "", ver.details || ""));
     const [pm, bm] = panel("Result metadata");
     bm.append(kvm([["Kind", kindText(d), false], ["Query", d._query, true], ["Steps", d.steps ? String(d.steps.length).padStart(2, "0") : "", true],
-                   ["Numeric", d.numeric_value, true], ["Translated", d.translated ? d.translated.command : "", true]]));
+                   ["Numeric", d.numeric_value, true], ["Interpreted as", d._interp ? d._interp.expr : "", true],
+                   ["Translated", d.translated ? d.translated.command : "", true]]));
     if (d.interpreted_latex) bm.appendChild(mathNode(d.interpreted_latex));
     body.append(st);
     if (d.answer_latex && !(d.plot_data && d.plot_data.traces && d.plot_data.traces.length)) {
@@ -1810,13 +2140,13 @@
   }
   function hideScanLoader() { if (scanL) { stopLoader(scanL); scanL.root.remove(); scanL = null; } }
   function updateKeyDot() {
-    const on = !!store.get("mathematica_vision_key") || state.serverVision !== "none";
+    const on = !!store.get("mathematica_vision_key") || state.serverVision === "anthropic";
     $("key-dot").classList.toggle("on", on);
     $("key-btn").title = on ? "Vision API key: ready (" + (store.get("mathematica_vision_key") ? "your key" : "server key") + ")" : "Vision API key (optional)";
   }
   function setImageStatus(msg, kind) { const s = $("img-status"); s.textContent = msg; s.className = "s" + (kind ? " " + kind : ""); }
   function clearImage() {
-    state.image = null; ocr.run++; state.ocrBusy = false; $("ocr-warn").hidden = true; hideScanLoader();
+    state.image = null; ocr.run++; state.ocrBusy = false; state.pendingScan = false; $("ocr-warn").hidden = true; hideScanLoader();
     $("img-strip").hidden = true; $("img-thumb").removeAttribute("src"); setImageStatus("", "");
   }
   $("img-remove").addEventListener("click", () => { clearImage(); input.focus(); });
@@ -1879,78 +2209,82 @@
     return c.toDataURL("image/jpeg", 0.85);
   }
 
-  const ocr = { worker: null, run: 0 };
+  const ocr = { run: 0 };
   const MAX_UPLOAD_SIDE = 1400;
+  function showScanWarn(msg, opts) {
+    opts = opts || {};
+    $("ocr-warn-title").textContent = opts.title || "Image scan needs attention.";
+    $("ocr-warn-msg").textContent = msg;
+    $("ocr-retry").hidden = !opts.retry;
+    $("ocr-warn-key").textContent = "Vision key settings";
+    $("ocr-warn").hidden = false;
+  }
+  // Which engine reads images: your Gemini key (browser-direct), else your Claude key or the server's Claude key (via /api/ocr).
+  function visionEngine() {
+    if (geminiKey()) return "gemini";
+    const key = store.get("mathematica_vision_key");
+    if (key) return "claude";
+    return state.serverVision === "anthropic" ? "claude" : "";
+  }
   async function scanCanvas(canvas) {
-    const my = ++ocr.run;
     // Phone photos can be 4000px / 5 MB: downscale to at most 1400px and JPEG 0.85 (~150 KB) before any upload.
     const small = shrink(canvas, MAX_UPLOAD_SIDE);
     const dataUrl = toJpeg(small);
     state.image = dataUrl;
     $("img-thumb").src = dataUrl;
     $("img-strip").hidden = false;
-    state.ocrBusy = true;
-    setImageStatus("Scanning image…", "");
     $("ocr-warn").hidden = true;
-    const key = store.get("mathematica_vision_key");
-    let text = "", engine = "", note = "", visionErr = "", retryable = false;
-    const hasVision = !!key || state.serverVision !== "none";
-    const SL = showScanLoader(hasVision ? visionName(key) : "Built-in OCR");
+    if (!visionEngine()) {
+      ocr.run++;
+      setImageStatus("Not scanned yet: add your Gemini API key first.", "err");
+      showScanWarn("Image scanning reads the problem with Google Gemini Vision, straight from your browser. Click Vision key settings, " +
+        "paste your free Gemini API key (from aistudio.google.com) and press Save. The scan then starts automatically.", { title: "Add a Gemini API key to scan images." });
+      state.pendingScan = true;
+      return;
+    }
+    state.pendingScan = false;
+    await runVisionScan();
+  }
+  async function runVisionScan() {
+    if (!state.image) return;
+    const my = ++ocr.run;
+    const engine = visionEngine();
+    state.ocrBusy = true;
+    $("ocr-warn").hidden = true;
+    setImageStatus("Scanning image…", "");
+    const SL = showScanLoader(engine === "gemini" ? "Gemini Vision" : "Claude Vision");
     setStage(SL, 1);
     try {
-      if (hasVision) {
-        try {
-          const r = await visionOcr(dataUrl, key);
-          text = r.text; engine = r.engine === "gemini" ? "Gemini vision" : "Claude vision";
-        } catch (e) {
-          visionErr = e && e.message ? e.message : String(e);
-          retryable = !!(e && e.retryable);
-          note = visionErr + " Using built-in OCR instead. ";
-        }
-      }
-      if (!text) {
-        SL.stages[1].textContent = "02 Built-in OCR Extraction";
-        if (my === ocr.run) setImageStatus(note + "Reading with built-in OCR (the first scan downloads the OCR model)…", "");
-        text = normalizeOcr(await tesseractRead(small));
-        engine = "built-in OCR";
-      }
+      let text;
+      if (engine === "gemini") text = await geminiVision(state.image);
+      else text = QN.clean((await visionOcr(state.image, store.get("mathematica_vision_key"))).text);
       if (my !== ocr.run) return;
-      if (!text) { setImageStatus(note + "No math was found in the image. Try a closer, sharper crop.", "err"); return; }
+      if (!text) throw geminiFail("No math problem was found in the image. Try a closer, sharper crop.");
       setStage(SL, 2);
-      input.value = text; autoGrow(); input.focus();
-      input.setSelectionRange(text.length, text.length);
-      if (engine === "built-in OCR") {
-        // With a Vision key already set, show the real Vision error instead of the "add a key" tip.
-        $("ocr-warn-tip").hidden = hasVision;
-        $("ocr-warn-err").hidden = !visionErr;
-        $("ocr-warn-err").textContent = visionErr ? "Vision OCR failed: " + visionErr : "";
-        $("ocr-warn-key").textContent = hasVision ? "Vision key settings" : "Add Vision key";
-        $("ocr-retry").hidden = !(hasVision && visionErr);
-        $("ocr-warn").hidden = false;
-        setImageStatus(hasVision
-          ? (visionErr ? "Vision scan failed (see above), so built-in OCR was used. " : "") + "Check the extracted equation below and edit it before solving."
-          : note + "Tip: Built-in OCR struggles with fractions & integrals. Add a free Gemini key in 'Vision API Key' or edit the extracted equation below before solving.", "");
-      } else {
-        setImageStatus(note + "Extracted with " + engine + ". Check it in the box below, then press Solve.", "ok");
-      }
+      input.value = text; autoGrow();
+      setImageStatus("Read with " + (engine === "gemini" ? "Gemini Vision" : "Claude Vision") + ". Solving now; edit the box and press Solve to re-run.", "ok");
+      state.ocrBusy = false;
+      if (!state.busy) send(undefined, { source: "vision" });
+      else input.focus();
     } catch (e) {
-      if (my === ocr.run) setImageStatus("Scan failed: " + (e && e.message ? e.message : e), "err");
+      if (my !== ocr.run) return;
+      const msg = e && e.message ? e.message : String(e);
+      setImageStatus("Vision scan failed. Your text box was left untouched.", "err");
+      showScanWarn(msg + (/location is not supported/i.test(msg) ? " Google does not offer the Gemini API in this region." : ""),
+        { title: "The vision scan did not work.", retry: true });
     } finally {
       if (my === ocr.run) { state.ocrBusy = false; finishScanLoader(SL); }
     }
   }
+  // Claude keys (and a server-side Claude key) still scan through the backend: only Gemini is geo-blocked there.
   async function visionOcr(dataUrl, key) {
     const blob = await (await fetch(dataUrl)).blob();
     const form = new FormData();
     form.append("image", blob, "scan.jpg");
     let res;
     try {
-      const headers = { "X-Gemini-Model": geminiModel() };
-      if (key) {
-        let provider = store.get("mathematica_vision_provider") || "auto";
-        if (provider !== "gemini" && provider !== "anthropic") provider = key.startsWith("AIza") ? "gemini" : "anthropic";
-        headers[provider === "gemini" ? "X-Gemini-Key" : "X-Anthropic-Key"] = key;
-      }
+      const headers = {};
+      if (key) headers["X-Anthropic-Key"] = key;
       res = await fetch("/api/ocr", { method: "POST", body: form, headers });
     } catch (e) { throw new Error("Could not reach the server for vision OCR."); }
     const data = await res.json().catch(() => ({ ok: false, error: "Unreadable OCR response." }));
@@ -1961,55 +2295,7 @@
     }
     return data;
   }
-  async function retryVisionScan() {
-    if (!state.image || state.ocrBusy) return;
-    const my = ++ocr.run;
-    state.ocrBusy = true;
-    const btn = $("ocr-retry");
-    btn.disabled = true; btn.textContent = "Retrying…";
-    setImageStatus("Retrying the vision scan…", "");
-    const SL = showScanLoader(visionName(store.get("mathematica_vision_key")));
-    setStage(SL, 1);
-    try {
-      const r = await visionOcr(state.image, store.get("mathematica_vision_key"));
-      if (my !== ocr.run) return;
-      setStage(SL, 2);
-      input.value = r.text; autoGrow(); input.focus();
-      $("ocr-warn").hidden = true;
-      setImageStatus("Extracted with " + (r.engine === "gemini" ? "Gemini vision" : "Claude vision") + ". Check it in the box below, then press Solve.", "ok");
-    } catch (e) {
-      if (my !== ocr.run) return;
-      $("ocr-warn-err").textContent = "Vision OCR failed: " + (e && e.message ? e.message : e);
-      $("ocr-warn-err").hidden = false;
-      setImageStatus("The vision scan failed again. The built-in OCR text is still in the box below.", "");
-    } finally {
-      if (my === ocr.run) { state.ocrBusy = false; finishScanLoader(SL); }
-      btn.disabled = false; btn.textContent = "Retry Vision Scan";
-    }
-  }
-  $("ocr-retry").addEventListener("click", (e) => { e.stopPropagation(); retryVisionScan(); });
-  async function tesseractRead(canvas) {
-    if (!window.Tesseract) throw new Error("the OCR library did not load (check your internet connection)");
-    if (!ocr.worker) {
-      ocr.worker = await Tesseract.createWorker("eng");
-      await ocr.worker.setParameters({ tessedit_char_whitelist: "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-=*/^()[]{}.,;:|<>!'πθ√∫∞²³⁴×÷−–→ " });
-    }
-    const { data } = await ocr.worker.recognize(canvas);
-    return data && data.text ? data.text : "";
-  }
-  function normalizeOcr(raw) {
-    const sup = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9" };
-    const lines = (raw || "").split(/\n+/).map((l) => l
-      .replace(/[×·]/g, "*").replace(/÷/g, "/").replace(/[−–—]/g, "-")
-      .replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (m) => "^" + m.split("").map((c) => sup[c]).join(""))
-      .replace(/π/g, "pi").replace(/∞/g, "oo").replace(/→/g, "->").replace(/√\s*\(/g, "sqrt(").replace(/√\s*([A-Za-z0-9]+)/g, "sqrt($1)")
-      .replace(/∫/g, "integrate ").replace(/\{/g, "(").replace(/\}/g, ")").replace(/\s+/g, " ").trim())
-      .filter((l) => /[0-9a-z]/i.test(l) && /[0-9=+\-*/^()\[\]']/.test(l));
-    if (!lines.length) return "";
-    const eqs = lines.filter((l) => l.includes("="));
-    if (eqs.length > 1) return eqs.join(", ");
-    return (eqs[0] || lines.slice().sort((a, b) => b.length - a.length)[0]).replace(/^[^0-9a-z(\[\-√]+/i, "");
-  }
+  $("ocr-retry").addEventListener("click", (e) => { e.stopPropagation(); if (!state.ocrBusy) runVisionScan(); });
 
   // ---------- camera modal ----------
   const cam = { stream: null };
@@ -2079,10 +2365,11 @@
     if (key) {
       const p = store.get("mathematica_vision_provider") || "auto";
       const who = p === "gemini" || (p === "auto" && key.startsWith("AIza")) ? "Gemini (" + geminiModel() + ")" : "Claude";
-      s.textContent = (message ? message + " " : "") + "Key saved (…" + key.slice(-4) + "). Images are read with " + who + " vision.";
+      s.textContent = (message ? message + " " : "") + "Key saved (…" + key.slice(-4) + "). Images are read with " + who + " vision" +
+        (who === "Claude" ? "." : ", called from your browser; plain-English questions are translated too.");
       s.className = "key-state on";
     } else {
-      s.textContent = (message ? message + " " : "") + "No key saved. Images are read with built-in OCR.";
+      s.textContent = (message ? message + " " : "") + "No key saved. Paste a Gemini key to scan images and translate plain-English questions.";
       s.className = "key-state";
     }
     updateKeyDot();
@@ -2099,12 +2386,15 @@
   $("key-save").addEventListener("click", () => {
     const k = $("key-input").value.trim();
     const had = store.get("mathematica_vision_key");
-    if (!k && !had) { refreshKeyState(); $("key-state").textContent = "Paste a key first (or leave it empty to keep using built-in OCR)."; return; }
+    if (!k && !had) { refreshKeyState(); $("key-state").textContent = "Paste a key first."; return; }
     store.set("mathematica_vision_provider", $("key-provider").value);
     const model = normalizeGeminiModel($("gemini-model").value);
     if (model === DEFAULT_GEMINI_MODEL) store.del("mathematica_gemini_model"); else store.set("mathematica_gemini_model", model);
     if (k) store.set("mathematica_vision_key", k);
+    store.del("mathematica_gemini_ok_model");
     refreshKeyState(k ? "Saved." : "Settings saved, kept your existing key.");
+    // An image dropped before the key was saved is scanned now.
+    if (state.pendingScan && state.image && visionEngine()) { state.pendingScan = false; closeKeyPop(); runVisionScan(); }
   });
   $("key-remove").addEventListener("click", () => { store.del("mathematica_vision_key"); refreshKeyState(); });
   document.addEventListener("mousedown", (e) => {
