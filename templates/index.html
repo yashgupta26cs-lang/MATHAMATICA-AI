@@ -1476,7 +1476,9 @@
     return provider === "gemini" ? key : "";
   }
   function geminiModels() {
-    const list = [store.get("mathematica_gemini_ok_model"), store.get("mathematica_gemini_model"), BROWSER_GEMINI_MODEL, geminiModel()];
+    // Busy (503/429) or unknown models fall through to the next one, so one overloaded model never blocks a scan.
+    const list = [store.get("mathematica_gemini_ok_model"), store.get("mathematica_gemini_model"), BROWSER_GEMINI_MODEL, geminiModel(),
+                  "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"];
     return list.filter((m, i) => m && list.indexOf(m) === i);
   }
   function geminiFail(msg, retryable) { const e = new Error(msg); e.retryable = !!retryable; return e; }
@@ -1524,9 +1526,10 @@
           break;
         }
       }
-      if (!(lastErr && lastErr.modelMissing)) break; // only an unknown model moves on to the next one
-      if (store.get("mathematica_gemini_ok_model") === model) store.del("mathematica_gemini_ok_model");
+      if (!(lastErr && (lastErr.modelMissing || lastErr.retryable))) break; // a busy or unknown model moves on to the next one
+      if (lastErr.modelMissing && store.get("mathematica_gemini_ok_model") === model) store.del("mathematica_gemini_ok_model");
     }
+    if (lastErr && lastErr.retryable) throw geminiFail("Every Gemini model is busy right now (" + lastErr.message + "). Press Retry Vision Scan in a minute.", true);
     throw lastErr || geminiFail("Gemini did not answer.");
   }
   async function translateWithGemini(raw) {
