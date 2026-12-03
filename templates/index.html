@@ -947,7 +947,103 @@
       if (d.id === "algebra" && current === "linear_algebra" && (expr.match(/=/g) || []).length > 1) return null;
       return d.id;
     }
-    return { clean, isProse, proseWords, isParserError, sanitizeLlm, detectSubject, routeTarget, advancedTrigger };
+
+    // ---- Composite expressions: an integral or limit inside a bigger expression, e.g.
+    // (integrate 1/(sqrt(x)+sqrt(2-x)) from 0 to 1 + ln(sqrt(2)+1))^2. The parser only takes them at the start,
+    // so each inner integral/limit is solved on its own and its value is substituted into the outer expression.
+    function matchParen(s, j) { let d = 0; for (let k = j; k < s.length; k++) { if (s[k] === "(") d++; else if (s[k] === ")" && --d === 0) return k; } return -1; }
+    function topLevelSplit(s, sep) {
+      const out = []; let d = 0, last = 0;
+      for (let k = 0; k < s.length; k++) { const c = s[k]; if (c === "(" || c === "[") d++; else if (c === ")" || c === "]") d--; else if (d === 0 && s.startsWith(sep, k)) { out.push(s.slice(last, k)); last = k + sep.length; k += sep.length - 1; } }
+      out.push(s.slice(last)); return out.map((x) => x.trim());
+    }
+    function topLevelIndex(s, re, from) {
+      let d = 0;
+      for (let k = from; k < s.length; k++) {
+        const c = s[k];
+        if (c === "(" || c === "[") d++; else if (c === ")" || c === "]") { if (--d < 0) return -1; }
+        else if (d === 0) { const m = re.exec(s.slice(k)); if (m && m.index === 0 && /\s/.test(s[k - 1] || " ")) return k; }
+      }
+      return -1;
+    }
+    // One limit value such as 1, -2.5, pi/2, 2*pi, oo, sqrt(3), (pi/4), e.
+    function readBound(s, j) {
+      const atom = (k) => {
+        while (s[k] === " ") k++;
+        if (s[k] === "(") { const e = matchParen(s, k); return e < 0 ? -1 : e + 1; }
+        const m = /^(?:\d+(?:\.\d+)?|pi|oo|e(?![a-z])|[a-z]+(?=\())/i.exec(s.slice(k));
+        if (!m) return -1;
+        k += m[0].length;
+        if (s[k] === "(") { const e = matchParen(s, k); return e < 0 ? -1 : e + 1; }
+        return k;
+      };
+      let k = j; while (s[k] === " ") k++;
+      if (s[k] === "-" || s[k] === "+") k++;
+      let e = atom(k); if (e < 0) return -1;
+      for (;;) { const m = /^\s*[*/^]\s*/.exec(s.slice(e)); if (!m) break; const e2 = atom(e + m[0].length); if (e2 < 0) break; e = e2; }
+      return e;
+    }
+    function parseInner(word, body) {
+      body = body.trim().replace(/^of\s+/i, "");
+      if (word === "integrate") {
+        let m = /^(.*?)\s*,?\s*\bfrom\s+(.+?)\s+to\s+(.+)$/i.exec(body);
+        if (m) return "integrate " + m[1].replace(/,\s*$/, "").replace(/\s*d[a-z]$/, "") + " from " + m[2] + " to " + m[3];
+        const p = topLevelSplit(body, ",");
+        if (p.length === 4) return "integrate " + p[0] + " from " + p[2] + " to " + p[3];
+        if (p.length === 2 && /^\(.*\)$/.test(p[1])) { const q = topLevelSplit(p[1].slice(1, -1), ","); if (q.length === 3) return "integrate " + p[0] + " from " + q[1] + " to " + q[2]; }
+        return null;
+      }
+      let m = /^(.*?)\s*(?:,|\bas\b)\s*([a-z])\s*->\s*(.+)$/i.exec(body);
+      if (m) return "limit of " + m[1] + " as " + m[2] + " -> " + m[3];
+      const p = topLevelSplit(body, ",");
+      if (p.length === 3) return "limit of " + p[0] + " as " + p[1] + " -> " + p[2];
+      return null;
+    }
+    function splitComposite(s) {
+      s = String(s || "").replace(/\bIntegral\b/g, "integrate").replace(/\bLimit\b/g, "limit");
+      const parts = []; let out = "", i = 0;
+      const re = /\b(integrate|limit)\b/gi;
+      let m;
+      while ((m = re.exec(s))) {
+        if (m.index < i) continue;
+        const word = m[1].toLowerCase();
+        let j = m.index + m[0].length; while (s[j] === " ") j++;
+        let cmd = null, end = -1;
+        if (s[j] === "(") {
+          const k = matchParen(s, j);
+          if (k > 0) { cmd = parseInner(word, s.slice(j + 1, k)); end = k + 1; }
+        }
+        if (!cmd) {
+          if (word === "integrate") {
+            const f = topLevelIndex(s, /^from\s/i, j);
+            if (f < 0) return null;
+            const t = topLevelIndex(s, /^to\s/i, f + 5);
+            if (t < 0) return null;
+            const b = readBound(s, t + 3);
+            if (b < 0) return null;
+            cmd = "integrate " + s.slice(j, f).trim().replace(/,$/, "").replace(/\s*d[a-z]$/, "") + " from " + s.slice(f + 5, t).trim() + " to " + s.slice(t + 3, b).trim();
+            end = b;
+          } else {
+            const a = topLevelIndex(s, /^as\s/i, j);
+            if (a < 0) return null;
+            const ar = /^as\s+([a-z])\s*->\s*/i.exec(s.slice(a));
+            if (!ar) return null;
+            const b = readBound(s, a + ar[0].length);
+            if (b < 0) return null;
+            cmd = "limit " + s.slice(j, a).trim().replace(/^of\s+/i, "of ") + " as " + ar[1] + " -> " + s.slice(a + ar[0].length, b).trim();
+            if (!/^limit of /i.test(cmd)) cmd = cmd.replace(/^limit /, "limit of ");
+            end = b;
+          }
+        }
+        out += s.slice(i, m.index) + "(@" + parts.length + ")";
+        parts.push(cmd);
+        i = end; re.lastIndex = end;
+      }
+      out += s.slice(i);
+      if (!parts.length || /^\s*\(@0\)\s*$/.test(out)) return null;
+      return { outer: out.replace(/\s+/g, " ").trim(), parts };
+    }
+    return { clean, isProse, proseWords, isParserError, sanitizeLlm, detectSubject, routeTarget, advancedTrigger, splitComposite };
   })();
   // ---- QN:END ----
 
@@ -1681,6 +1777,41 @@
     if (state.subject === from) { showWorkspace(to); if (location.hash !== "#/" + to) location.hash = "#/" + to; }
   }
 
+  // Solve each inner integral/limit, then evaluate the outer expression with their values substituted.
+  async function solveComposite(c, subject) {
+    const inner = [];
+    for (const cmd of c.parts) {
+      const d = await api("/api/chat", { message: cmd, subject: "calculus" });
+      if (!d.ok) return null;
+      const txt = String(d.answer_text || "");
+      const exact = txt && !/^\s*≈/.test(txt) ? txt.split("≈")[0].replace(/^.*=\s*/, "").trim() : "";
+      const num = d.numeric_value !== undefined && d.numeric_value !== null ? String(d.numeric_value) : "";
+      if (!exact && !num) return null;
+      inner.push({ cmd, d, exact: exact && !/[a-wyz]{2,}\s*\(/i.test(exact.replace(/\b(?:sqrt|log|ln|exp|sin|cos|tan|atan|asin|acos|pi)\b/g, "")) ? exact : "", num });
+    }
+    const build = (useExact) => c.outer.replace(/@(\d+)/g, (m, k) => { const v = inner[+k]; return (useExact && v.exact) || v.num || v.exact; });
+    let outerQ = build(true), out = await api("/api/chat", { message: outerQ, subject: subject });
+    if (!out.ok && inner.some((v) => v.exact && v.num)) { outerQ = build(false); out = await api("/api/chat", { message: outerQ, subject: subject }); }
+    if (!out.ok) return null;
+    const pre = inner.map((v, k) => ({
+      title: "Inner " + (/^integrate/.test(v.cmd) ? "integral" : "limit") + " " + (k + 1) + " (solved first)",
+      explanation: v.cmd + "  =  " + (v.exact || v.num) + ((v.d.verification && v.d.verification.verified) ? "  ✓ independently verified (" + v.d.verification.method + ")" : ""),
+      latex: v.d.answer_latex || "", badge: "Composite"
+    }));
+    pre.push({ title: "Substitute into the outer expression", explanation: outerQ, latex: "", badge: "Composite" });
+    out.steps = pre.concat(out.steps || []);
+    out.steps.forEach((st, k) => { st.number = k + 1; });
+    const allInner = inner.every((v) => v.d.verification && v.d.verification.verified);
+    if (out.verification) {
+      out.verification = Object.assign({}, out.verification, {
+        verified: !!(out.verification.verified && allInner),
+        details: (out.verification.details || "") + " Inner results: " + inner.map((v) => (v.exact || v.num) + (v.d.verification && v.d.verification.verified ? " (verified)" : " (unverified)")).join(", ") + "."
+      });
+    }
+    out.kind_label = "Composite expression";
+    return out;
+  }
+
   async function send(preset, opts) {
     opts = opts || {};
     const text = (preset !== undefined ? preset : input.value).trim();
@@ -1753,6 +1884,17 @@
         route(t, true);
         const d3 = await ask(t);
         if (d3.ok || !data.ok) { data = d3; query = t; via = "gemini"; }
+      }
+    }
+    // Retry 3: an integral or limit nested in a bigger expression is solved piece by piece.
+    if (parserFail(data)) {
+      for (const cand of [query, ...tried]) {
+        const c = QN.splitComposite(cand);
+        if (!c) continue;
+        L.titleNode.textContent = "Solving the inner integral";
+        const d4 = await solveComposite(c, subject);
+        L.titleNode.textContent = "Solving symbolically";
+        if (d4) { data = d4; query = cand; break; }
       }
     }
     data._ms = performance.now() - t0;
