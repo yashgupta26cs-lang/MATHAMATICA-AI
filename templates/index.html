@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
   /* ================================================================
@@ -1199,6 +1200,13 @@
       const x = parseFloat(s);
       return isFinite(x) ? x : null;
     }
+    // A follow-up about the last solved problem rather than a new problem.
+    function isFollowUp(s) {
+      const t = String(s || "").trim();
+      if (!t || t.length > 400) return false;
+      return /^(?:explain|why|how come|elaborate|clarify|justify|i\s+(?:don'?t|do\s+not)\s+(?:get|understand)|(?:can|could|would)\s+you\s+(?:please\s+)?(?:explain|clarify|elaborate|simplify|show\s+why|justify)|please\s+explain|in\s+simpler|more\s+detail|what\s+(?:does|did|is|was)\s+(?:step|option|that|this|it)\b|what\s+about\s+option|and\s+option|what\s+if\b)/i.test(t)
+        || /\b(?:step\s*\d+|option\s*\(?[A-Ea-e]\)?(?![a-z])|(?:previous|last)\s+(?:answer|problem|step|solution|question)|the\s+(?:above|answer|solution|proof)|this\s+(?:step|proof|solution|answer))\b/i.test(t);
+    }
     // A backend result's value: numeric_value, else the number after the last "≈" or "=" in answer_text.
     function resultNumber(d) {
       if (!d) return null;
@@ -1214,7 +1222,7 @@
       return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
     }
     return { clean, isProse, proseWords, isParserError, sanitizeLlm, detectSubject, routeTarget, advancedTrigger, splitComposite,
-             extractOptions, needsReasoning, parseJsonLoose, rankModels, moduleId, numberOf, numClose, resultNumber };
+             extractOptions, needsReasoning, parseJsonLoose, rankModels, moduleId, numberOf, numClose, resultNumber, isFollowUp };
   })();
   // ---- QN:END ----
 
@@ -1274,7 +1282,10 @@
     return n;
   }
   function whenLoaded(fn) { if (document.readyState === "complete") fn(); else window.addEventListener("load", fn, { once: true }); }
-  whenLoaded(() => { if (katexReady()) pendingMath.splice(0).forEach(([n, l, d]) => renderMath(n, l, d)); });
+  whenLoaded(() => {
+    if (katexReady()) pendingMath.splice(0).forEach(([n, l, d]) => renderMath(n, l, d));
+    autoRender(document.getElementById("stream-inner")); autoRender(document.getElementById("insp-body"));
+  });
   async function api(path, body) {
     let res;
     try {
@@ -1646,7 +1657,8 @@
   // =====================================================================
   const STAGES = {
     solve: ["01 Parsing & Intent Analysis", "02 Computing via SymPy & SciPy", "03 Independent PEV Verification"],
-    scan: ["01 Optimizing Image", "02 Gemini Vision Extraction", "03 Formatting LaTeX"]
+    scan: ["01 Optimizing Image", "02 Reading image via Vision", "03 Classifying & routing"],
+    pipeline: []
   };
   const loaders = new Set();
   let loaderRaf = 0;
@@ -1691,6 +1703,17 @@
     L.root.dataset.style = loaderStyle();
     L.tog.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.style === L.root.dataset.style)));
     renderLoader(L, performance.now());
+  }
+  // Live pipeline status: each new step marks the previous ones done ("Reading image via Vision" -> "Routing module" -> ...).
+  function stepTo(L, text) {
+    if (!L || !text) return;
+    const last = L.stages[L.stages.length - 1];
+    const label = String(L.stages.length + 1).padStart(2, "0") + " " + text;
+    if (last && last.dataset.t === text) return;
+    const li = el("li", "", label); li.dataset.t = text;
+    L.root.querySelector(".tl-stages").appendChild(li);
+    L.stages.push(li);
+    setStage(L, L.stages.length - 1);
   }
   function setStage(L, i) { L.stages.forEach((li, j) => { li.classList.toggle("done", j < i); li.classList.toggle("active", j === i); }); L.stage = i; }
   function renderLoader(L, now) {
@@ -1981,7 +2004,7 @@
     return { model: r.model, count: list.length };
   }
 
-  const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false, pendingScan: false, serverVision: "none", inspected: null };
+  const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false, pendingScan: false, serverVision: "none", inspected: null, last: {} };
   fetch("/api/ocr/status").then((r) => r.json()).then((d) => {
     state.serverVision = d && d.vision_enabled ? d.provider : "none";
     const n = document.getElementById("key-server");
@@ -2235,8 +2258,8 @@
       const t = el("div", "txt rich"); richText(t, text); userNode.appendChild(t);
     } else userNode.appendChild(el("div", "txt", text));
     const replyNode = el("div", "reply");
-    const L = makeLoader("solve", "Solving symbolically");
-    L.timers.push(setTimeout(() => setStage(L, 1), 380), setTimeout(() => setStage(L, 2), 1300));
+    const L = makeLoader("pipeline", opts.cls ? "Solving" : "Reading your question");
+    if (opts.cls) { stepTo(L, "Read image via Vision"); }
     replyNode.appendChild(L.root);
     startLoader(L);
     const entryUser = { node: userNode }, entryReply = { node: replyNode };
@@ -2246,7 +2269,36 @@
     if (preset === undefined) { input.value = ""; autoGrow(); }
     clearImage();
     const t0 = performance.now();
-    const setTitle = (t) => { L.titleNode.textContent = t; };
+    const setTitle = (t, stage) => { L.titleNode.textContent = t; if (stage !== null) stepTo(L, stage || t + "…"); };
+    const done = (data) => {
+      stopLoader(L);
+      replyNode.innerHTML = "";
+      if (data.mode === "reasoning") renderReasoning(replyNode, data, entryReply);
+      else if (data.mode === "followup") renderFollowUp(replyNode, data, entryReply);
+      else renderReply(replyNode, data, entryReply);
+      autoRender(replyNode);
+      // Session context for follow-ups ("explain step 2 simply", "why is option D false?").
+      if (data.ok && data.mode !== "followup") state.last[subject] = { question: text, context: lastContext(data, text), history: [] };
+      if (data.ok && data.mode === "followup" && state.last[subject]) state.last[subject].history.push({ q: text, a: data.text });
+      if (state.subject === subject) {
+        renderInspector(entryReply);
+        if (entryReply.afterMount) entryReply.afterMount();
+        updateMeta();
+        const stream = $("stream");
+        stream.scrollTop = Math.max(0, userNode.offsetTop - stream.offsetTop - 12);
+      }
+      state.busy = false;
+      $("send-btn").disabled = false;
+      if (state.subject === subject) input.focus();
+    };
+    const lastSolved = state.last[subject];
+    if (!opts.cls && lastSolved && geminiKey() && QN.isFollowUp(text)) {
+      setTitle("Answering your follow-up", "Answering the follow-up with the last solution as context…");
+      try {
+        const r = await followUpWithGemini(lastSolved, text);
+        return done({ ok: true, mode: "followup", kind_label: "Follow-up", text: r.text, model: r.model, about: lastSolved.question, _ms: performance.now() - t0, _raw: text });
+      } catch (e) { setTitle("Solving symbolically", "Follow-up failed (" + (e && e.message ? e.message : e) + "), trying as a new question…"); }
+    }
 
     const key = geminiKey();
     const cleaned = QN.clean(text) || text;
@@ -2260,7 +2312,7 @@
     const parserFail = (d) => !d.ok && QN.isParserError(d.error);
     // Stage A: the SymPy/mpmath backend with its deterministic retries (cleaned text, nested integrals/limits).
     const solveSymbolic = async (first, alts) => {
-      setTitle("Solving symbolically");
+      setTitle("Solving symbolically", "Verifying with Symbolic Engine (SymPy/mpmath)…");
       let q = first, d = await ask(first);
       for (const alt of alts) {
         if (!parserFail(d)) break;
@@ -2291,13 +2343,15 @@
     }
     // Smart path: Gemini (browser-direct) classifies and translates anything the fast path did not solve.
     if (!(A && A.d.ok) && !cls && key) {
-      setTitle("Understanding with Gemini");
+      setTitle("Understanding with Gemini", "Interpreting with Gemini…");
       try { cls = await classifyWithGemini(text); via = "gemini"; }
       catch (e) { aiErr = e && e.message ? e.message : String(e); }
     }
     if (cls) {
       const det = cls.query ? QN.detectSubject(cls.query) : null;
-      moveTo(cls.module || (det && det.id));
+      const target = cls.module || (det && det.id) || subject;
+      setTitle("Routing module", "Routing module → " + byId[target].name + "…");
+      moveTo(target);
       if (cls.query && !(A && A.d.ok) && !tried.has(cls.query)) {
         const tA = performance.now();
         A = await solveSymbolic(cls.query, [QN.clean(cls.query)]);
@@ -2315,10 +2369,11 @@
     let B = null, bErr = "";
     if (runB) {
       const c = cls || { statement: text, type, module: null, moduleName: byId[subject].name, query: "", options };
-      setTitle("Reasoning engine");
+      const stageB = c.type === "THEORETICAL_PROOF" ? "Deriving formal proof…" : options.length ? "Proving or disproving each option…" : "Reasoning step by step…";
+      setTitle("Reasoning engine", stageB);
       try {
         const anchor = aOk ? { query: A.q, answer: A.d.answer_text || A.d.answer_latex || "", numeric: A.d.numeric_value || "" } : null;
-        const r = await reasonWithGemini(c, text, anchor, (m) => setTitle("Reasoning engine · " + m));
+        const r = await reasonWithGemini(c, text, anchor, (m) => setTitle("Reasoning engine · " + m, null));
         setTitle("Cross-checking with SymPy");
         const checks = r.subexpr && r.expected ? await crossCheck([{ command: r.subexpr, expected_value: r.expected }]) : [];
         B = { r, model: r._model, checks, cls: c };
@@ -2348,20 +2403,51 @@
       data._needKey = true;
       promptForKey("Add your Gemini API key to solve plain-English questions, proofs and MCQs. It is called straight from your browser.");
     }
-    stopLoader(L);
-    replyNode.innerHTML = "";
-    if (data.mode === "reasoning") renderReasoning(replyNode, data, entryReply);
-    else renderReply(replyNode, data, entryReply);
-    if (state.subject === subject) {
-      renderInspector(entryReply);
-      if (entryReply.afterMount) entryReply.afterMount();
-      updateMeta();
-      const stream = $("stream");
-      stream.scrollTop = Math.max(0, userNode.offsetTop - stream.offsetTop - 12);
+    done(data);
+  }
+
+  // ---------- follow-ups: the last solved problem per module is kept as context ----------
+  const FOLLOW_PROMPT = "You are MATHEMATICA AI's tutor. The student asks a follow-up about a problem that was just solved; the problem and its solution are given. " +
+    "Answer only the follow-up, rigorously but simply: refer to the step numbers and option letters exactly as shown, give a counterexample when asked why an option is false, " +
+    "and treat any result marked VERIFIED (SymPy/mpmath) as ground truth. Write Markdown; put ALL maths in LaTeX between $...$ (inline) or $$...$$ (display). Keep it under 250 words unless the student asks for more.";
+  function lastContext(d, question) {
+    const lines = ["QUESTION: " + question];
+    if (d.mode === "reasoning") {
+      const r = d.reasoning.r;
+      lines.push("PROBLEM: " + (r.statement || d.reasoning.cls.statement), "STRATEGY: " + r.strategy);
+      r.steps.forEach((st, i) => lines.push("STEP " + (i + 1) + " (" + st.title + "): " + st.explanation + (st.math ? "  $$" + st.math + "$$" : "")));
+      r.mcq.forEach((m) => lines.push("OPTION " + m.option + ": " + m.verdict + " because " + m.reason));
+      lines.push("FINAL ANSWER: " + r.finalLatex, "CHECK: " + r.check);
+      if (d.anchor) lines.push("VERIFIED symbolic result for " + d.anchorQuery + ": " + (d.anchor.answer_text || d.anchor.answer_latex));
+    } else {
+      lines.push("SYMBOLIC COMMAND: " + (d._query || ""), (d.verification && d.verification.verified ? "VERIFIED " : "") + "ANSWER: " + (d.answer_text || d.answer_latex || ""));
+      (d.steps || []).forEach((st, i) => lines.push("STEP " + (i + 1) + " (" + st.title + "): " + (st.explanation || "") + (st.latex ? "  $$" + st.latex + "$$" : "")));
+      if (d.mcq) d.mcq.rows.forEach((r) => lines.push("OPTION " + r.label + " (" + r.text + "): " + (r.status === "match" ? "matches" : r.status === "nomatch" ? "does not match" : "not checked")));
     }
-    state.busy = false;
-    $("send-btn").disabled = false;
-    if (state.subject === subject) input.focus();
+    return lines.join("\n").slice(0, 8000);
+  }
+  async function followUpWithGemini(last, text) {
+    const hist = last.history.slice(-3).map((h) => "EARLIER FOLLOW-UP: " + h.q + "\nYOUR ANSWER: " + h.a.slice(0, 1200)).join("\n");
+    const r = await geminiGenerate([{ text: last.context + (hist ? "\n" + hist : "") + "\n\nFOLLOW-UP QUESTION: " + text }], FOLLOW_PROMPT,
+      { purpose: "reason", timeoutMs: 90000, temperature: 0.2 });
+    return r;
+  }
+  function renderFollowUp(node, d, entry) {
+    entry.data = d;
+    const head = el("div", "reply-head");
+    const who = el("span", "who"); who.innerHTML = "MATHEMATICA <em>AI</em>";
+    const right = el("span", "right");
+    const insp = el("button", "inspect-btn", "Inspect ↗"); insp.type = "button";
+    insp.addEventListener("click", () => renderInspector(entry));
+    right.append(el("span", "tag", "Follow-up"), insp);
+    head.append(who, right); node.appendChild(head);
+    const ctx = el("div", "interp-as"); ctx.append(el("span", "k", "About:"), el("code", "", d.about.length > 140 ? d.about.slice(0, 140) + "…" : d.about));
+    node.appendChild(ctx);
+    const sec = el("div", "sec"), box = el("div", "answer reasoned");
+    const strip = el("div", "meta-strip"); const lab = el("span", "vbadge"); lab.setAttribute("data-verified", "reasoned");
+    lab.textContent = "◆ AI EXPLANATION · FOLLOW-UP"; strip.append(lab, el("span", "m", d.model || "Gemini"), el("span", "m", secs(d._ms || 0)));
+    const body = el("div", "rich fu"); richText(body, d.text);
+    box.append(strip, body); sec.appendChild(box); node.appendChild(sec);
   }
 
   // ---------- Markdown-lite + LaTeX renderer for reasoning output and image transcriptions (DOM only, no innerHTML of model text) ----------
@@ -2372,18 +2458,46 @@
     if (!katexReady()) pendingMath.push([n, latex, !!display]);
     return n;
   }
+  // Prose that still holds bare LaTeX (\frac{a}{b}, \mathbb{R}, \sqrt{x+1}) without $...$: render those runs, keep the words.
+  function bareInto(parent, s) {
+    if (!/\\[A-Za-z]{2,}/.test(s)) { parent.appendChild(document.createTextNode(s)); return; }
+    const parts = s.split(/(\s+)/), isMathy = (w) => /\\[A-Za-z]|[{}^_]/.test(w), isSym = (w) => /^[0-9+\-*\/=<>()\[\]|,.!']+$|^[A-Za-z]$/.test(w);
+    const words = []; for (let k = 0; k < parts.length; k += 2) words.push({ w: parts[k], sp: parts[k + 1] || "" });
+    let k = 0;
+    while (k < words.length) {
+      if (!isMathy(words[k].w)) { parent.appendChild(document.createTextNode(words[k].w + words[k].sp)); k++; continue; }
+      let j = k, depth = 0;
+      for (;;) {
+        for (const ch of words[j].w) { if (ch === "{") depth++; else if (ch === "}") depth--; }
+        const nx = words[j + 1];
+        if (!nx || !(depth > 0 || isMathy(nx.w) || (isSym(nx.w) && words[j + 2] && (isMathy(words[j + 2].w) || isSym(words[j + 2].w))))) break;
+        j++;
+      }
+      let latex = words.slice(k, j + 1).map((x, i) => x.w + (i < j - k ? x.sp : "")).join("");
+      const tail = /[.,;:]+$/.exec(latex); if (tail) latex = latex.slice(0, -tail[0].length);
+      parent.appendChild(mathInline(latex, false));
+      parent.appendChild(document.createTextNode((tail ? tail[0] : "") + words[j].sp));
+      k = j + 1;
+    }
+  }
   function inlineInto(parent, s) {
     const re = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
     let i = 0, m;
     while ((m = re.exec(s))) {
-      if (m.index > i) parent.appendChild(document.createTextNode(s.slice(i, m.index)));
+      if (m.index > i) bareInto(parent, s.slice(i, m.index));
       if (m[1] || m[2]) parent.appendChild(mathInline((m[1] || m[2]).trim(), true));
       else if (m[3] || m[4]) parent.appendChild(mathInline((m[3] || m[4]).trim(), false));
       else if (m[5]) { const b = el("b"); inlineInto(b, m[5]); parent.appendChild(b); }
       else if (m[6]) parent.appendChild(el("code", "", m[6]));
       i = re.lastIndex;
     }
-    if (i < s.length) parent.appendChild(document.createTextNode(s.slice(i)));
+    if (i < s.length) bareInto(parent, s.slice(i));
+  }
+  // Safety net: KaTeX auto-render over a finished card / inspector, for any $...$ that slipped past the renderers above.
+  const AUTO_DELIMS = [{ left: "$$", right: "$$", display: true }, { left: "\\[", right: "\\]", display: true }, { left: "$", right: "$", display: false }, { left: "\\(", right: "\\)", display: false }];
+  function autoRender(node) {
+    if (!node || typeof window.renderMathInElement !== "function") return;
+    try { window.renderMathInElement(node, { delimiters: AUTO_DELIMS, throwOnError: false, strict: "ignore", ignoredClasses: ["katex", "txt", "interp-as", "kvm-raw"] }); } catch (e) { /* leave text as is */ }
   }
   function richText(node, src) {
     const text = String(src || "").replace(/\r/g, "");
@@ -2708,7 +2822,8 @@
     const { ctx, w, h } = fitCanvas(c); ctx.clearRect(0, 0, w, h);
     const s = byId[state.subject]; const f = PREVIEW[s ? s.id : "graphs"]; f(ctx, w, h, REST_T[s ? s.id : "graphs"]);
   }
-  function renderInspector(entry) {
+  function renderInspector(entry) { renderInspectorInner(entry); autoRender($("insp-body")); }
+  function renderInspectorInner(entry) {
     state.inspected = entry && entry.data ? entry : null;
     const body = $("insp-body");
     body.innerHTML = "";
@@ -2740,6 +2855,13 @@
     $("insp-coords").textContent = (d.ok ? kindText(d) : "Error").toUpperCase() + " · " + secs(d._ms || 0);
     const g = el("div", "insp-graph"); g.id = "insp-graph";
     body.appendChild(g);
+    if (d.mode === "followup") {
+      const st = el("div", "insp-status reasoned"); const sw = el("div"); sw.append(el("div", "small", "Follow-up · context of the last solution"), el("div", "big", "◆ Explained")); st.appendChild(sw);
+      const [pc, bc] = panel("Follow-up context", "AI EXPLANATION");
+      bc.append(kvm([["About", d.about, false], ["Engine", "Gemini " + (d.model || ""), true], ["Time", secs(d._ms || 0), true]]));
+      bc.appendChild(el("p", "", "Follow-ups are answered by Gemini from your browser with the last solved problem and its steps as context. They are explanations, not new verified results."));
+      body.append(st, pc); placeGraphs(); return;
+    }
     if (d.mode === "reasoning") {
       const B = d.reasoning, r = B.r, cs = crossState(B), c0 = B.checks[0];
       const st = el("div", "insp-status " + (cs === "cross" ? "" : cs === "mismatch" ? "warn" : "reasoned"));

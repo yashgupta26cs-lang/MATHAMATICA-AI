@@ -107,6 +107,13 @@ goes through the Render server, so its geo-blocked IP never matters. The Python 
     `AI REASONING ENGINE · NOT SYMBOLICALLY VERIFIED` badge. When the browser re-runs `verifiable_subexpression` on the backend
     and SymPy confirms the claimed value with its own independent check, the badge becomes `CROSS-VERIFIED · PROOF + SYMBOLIC`;
     a disagreement is flagged. The green `VERIFIED · SYMBOLIC ENGINE` badge stays reserved for Stage A.
+* **Rendering and transparency:** KaTeX renders every derivation, step, verdict table and Inspector panel; bare LaTeX in
+  prose (`\\frac{a}{b}`, `\\mathbb{R}`) is rendered too, the KaTeX auto-render extension sweeps each finished card, and
+  backslashes eaten by JSON (`\\f` in `\\frac`, `\\b` in `\\boxed`, `\\t` in `\\theta`) are restored. While solving, the
+  loader lists the live steps (Interpreting with Gemini → Routing module → Verifying with Symbolic Engine → Deriving formal
+  proof → Cross-checking with SymPy), and translated input shows an "Interpreted as" line.
+* **Follow-ups:** the last solved problem in each tab is kept as context, so "explain step 2 simply" or "why is option D
+  false?" goes to Gemini with that solution instead of failing as an unknown command.
 
 ## Image input
 
