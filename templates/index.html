@@ -396,6 +396,21 @@
   .check.fail .ck, .check.fail b { color: var(--err); }
   .check.skip .ck { color: var(--muted); }
   .check b { font-weight: 600; display: block; margin-bottom: 2px; }
+  .answer.reasoned.crossed { border-left-color: var(--ok); }
+  .vbadge[data-verified="cross"] { border-color: var(--ok-line); background: var(--ok-tint); color: var(--ok); }
+  .strategy { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--reason); font-size: 13px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .strategy .k { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--reason); }
+  .vt { display: grid; border: 1px solid var(--border); }
+  .vt-row { display: grid; grid-template-columns: 56px 76px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 13px; }
+  .vt-row:first-child { border-top: 0; }
+  .vt-head { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+  .vt-opt { font: 600 13px var(--mono); }
+  .vt-tag { display: inline-block; text-align: center; font: 700 10.5px var(--mono); letter-spacing: .08em; padding: 2px 6px; border: 1px solid; }
+  .vt-tag.t { color: var(--ok); border-color: var(--ok-line); background: var(--ok-tint); }
+  .vt-tag.f { color: var(--err); border-color: #FECACA; background: var(--err-tint); }
+  .vt-reason .rt-p { margin: 0; }
+  .vt.compact .vt-row { grid-template-columns: 56px 76px; }
+  .vt.compact .vt-reason, .vt.compact .vt-head span:last-child { display: none; }
   .insp-status.reasoned { border-color: var(--reason-line); background: var(--reason-tint); color: var(--reason); }
   .interp-as { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 2px 0 10px; padding: 6px 10px;
                border: 1px solid var(--border); border-left: 3px solid var(--accent); background: var(--surface); font-size: 12px; color: var(--muted); }
@@ -1752,34 +1767,34 @@
   const REASON_SCHEMA = {
     type: "OBJECT",
     properties: {
-      restated_problem: { type: "STRING" },
-      approach: { type: "STRING" },
-      steps: { type: "ARRAY", items: { type: "OBJECT", properties: { title: { type: "STRING" }, content: { type: "STRING" } }, required: ["title", "content"] } },
-      final_answer: { type: "STRING" },
+      problem_restatement_latex: { type: "STRING" },
+      strategy_summary: { type: "STRING" },
+      steps: { type: "ARRAY", items: { type: "OBJECT", properties: { title: { type: "STRING" }, explanation: { type: "STRING" }, math_latex: { type: "STRING" } }, required: ["title", "explanation", "math_latex"] } },
+      mcq_analysis: { type: "ARRAY", items: { type: "OBJECT", properties: { option: { type: "STRING" }, verdict: { type: "STRING", enum: ["TRUE", "FALSE"] }, reason_latex: { type: "STRING" } }, required: ["option", "verdict", "reason_latex"] } },
       final_answer_latex: { type: "STRING" },
-      correct_options: { type: "ARRAY", items: { type: "STRING" } },
-      option_analysis: { type: "ARRAY", items: { type: "OBJECT", properties: { label: { type: "STRING" }, verdict: { type: "STRING", enum: ["CORRECT", "INCORRECT"] }, justification: { type: "STRING" } }, required: ["label", "verdict", "justification"] } },
-      verification_checks: { type: "ARRAY", items: { type: "OBJECT", properties: { check: { type: "STRING" }, outcome: { type: "STRING" }, passed: { type: "BOOLEAN" } }, required: ["check", "outcome", "passed"] } },
-      symbolic_checks: { type: "ARRAY", items: { type: "OBJECT", properties: { command: { type: "STRING" }, expected_value: { type: "STRING" } }, required: ["command", "expected_value"] } },
+      verification_check: { type: "STRING" },
+      verifiable_subexpression: { type: "STRING", nullable: true },
+      verifiable_expected_value: { type: "STRING", nullable: true },
       confidence: { type: "STRING", enum: ["HIGH", "MEDIUM", "LOW"] }
     },
-    required: ["restated_problem", "steps", "final_answer", "verification_checks", "confidence"]
+    required: ["problem_restatement_latex", "strategy_summary", "steps", "final_answer_latex", "verification_check"]
   };
   const REASON_PROMPT =
     "You are the Universal Mathematical Reasoning and Formal Proof Engine of MATHEMATICA AI. Solve the problem with the rigour of a published solution: " +
     "state every assumption and theorem you use (with its hypotheses checked), never skip a non-trivial step, and do not guess. " +
-    "For a proof, give a complete formal proof (direct, contradiction, induction, epsilon-delta, etc.) and end it with ∎. " +
-    "For an MCQ (possibly multi-correct), examine EVERY option separately with its own proof or explicit counterexample, then list all correct labels. " +
+    "For a proof, give a complete formal proof (direct, contradiction, induction, epsilon-delta, etc.). " +
+    "For an MCQ (possibly multi-correct), prove or disprove EVERY option independently (proof or explicit counterexample). " +
     "For a word problem, define variables, build the model, solve it and interpret the result with units. " +
     "If a VERIFIED SYMBOLIC RESULT is supplied, it was computed and independently checked by SymPy/mpmath: treat it as ground truth and build on it.\n" +
     "Return ONLY a JSON object:\n" +
-    "- restated_problem: the problem as you understood it\n- approach: one or two sentences on the strategy\n" +
-    "- steps: [{title, content}], content in Markdown with ALL maths in LaTeX between $...$ (inline) or $$...$$ (display)\n" +
-    "- final_answer: the conclusion in one or two sentences (LaTeX in $...$)\n- final_answer_latex: the bare final result in LaTeX without $ (empty for a pure proof)\n" +
-    "- correct_options: labels such as [\"B\",\"D\"], or [] when there are no options\n" +
-    "- option_analysis: [{label, verdict: CORRECT|INCORRECT, justification}] for every option, or []\n" +
-    "- verification_checks: at least two independent checks of your answer (substitution, special case, limiting case, dimensional/units check, numeric spot check), each {check, outcome, passed}\n" +
-    "- symbolic_checks: up to 3 key computations from your solution that a SymPy engine can re-check, each {command, expected_value}: command uses the canonical syntax below and expected_value is a plain decimal number. [] if none.\n" +
+    "- problem_restatement_latex: clean statement of what is solved or proved; prose with maths in $...$\n" +
+    "- strategy_summary: 1-2 sentences naming the method/theorems (e.g. 'Riemann sum conversion + Leibniz integral rule', 'Integrating factor for a differential inequality')\n" +
+    "- steps: ordered [{title, explanation, math_latex}]: explanation is prose with inline maths in $...$; math_latex is the step's key display equation as bare LaTeX without $ (\"\" if none)\n" +
+    "- mcq_analysis: when there are options, one entry per option [{option: \"A\", verdict: \"TRUE\"|\"FALSE\", reason_latex}] where reason_latex is a short proof or counterexample (prose with maths in $...$); [] otherwise\n" +
+    "- final_answer_latex: the final answer as bare LaTeX without $, e.g. \\boxed{ \\frac{\\pi^2}{4} }; for an MCQ the correct letters, e.g. \\boxed{ \\text{(A), (C)} }; for a proof a short Q.E.D. summary, e.g. \\text{Hence } \\sqrt{2}\\notin\\mathbb{Q}.\\ \\blacksquare\n" +
+    "- verification_check: an independent sanity check (boundary/limiting case, numeric spot check, differentiation check, units) with its outcome; prose with maths in $...$\n" +
+    "- verifiable_subexpression: optional ONE canonical command from your solution (a definite integral, derivative, limit, equation or value) that a SymPy engine can re-compute; null if none\n" +
+    "- verifiable_expected_value: the value you claim for verifiable_subexpression as a plain decimal number (or simple expression like pi^2/4); null if none\n" +
     "- confidence: HIGH, MEDIUM or LOW\n" + CANON_RULES.replace("canonical_backend_query is ONE command for a SymPy engine, or null.", "Canonical command syntax.");
 
   function geminiKey() {
@@ -1944,7 +1959,20 @@
     if (cls.options && cls.options.length) prompt += "\n\nOPTIONS:\n" + cls.options.map((o) => "(" + o.label + ") " + o.text).join("\n");
     if (anchor) prompt += "\n\nVERIFIED SYMBOLIC RESULT (SymPy/mpmath, independently checked) for `" + anchor.query + "`: " + anchor.answer + (anchor.numeric ? "  (≈ " + anchor.numeric + ")" : "");
     const o = await geminiJSON([{ text: prompt.slice(0, 12000) }], REASON_PROMPT, REASON_SCHEMA, { timeoutMs: 150000, purpose: "reason", temperature: 0.1, onModel });
-    return o;
+    return normalizeReasoning(o);
+  }
+  function normalizeReasoning(o) {
+    const str = (v) => (v === null || v === undefined ? "" : String(v)).trim();
+    const nul = (v) => { const t = str(v); return /^(?:null|none|n\/a|-)?$/i.test(t) ? "" : t; };
+    const mcq = (Array.isArray(o.mcq_analysis) ? o.mcq_analysis : []).filter((m) => m && m.option).map((m) => ({
+      option: str(m.option).replace(/[^A-Za-z]/g, "").toUpperCase(), verdict: /^t/i.test(str(m.verdict)) ? "TRUE" : "FALSE", reason: str(m.reason_latex) }));
+    return {
+      statement: str(o.problem_restatement_latex), strategy: str(o.strategy_summary),
+      steps: (Array.isArray(o.steps) ? o.steps : []).filter(Boolean).map((x, i) => ({ title: str(x.title) || "Step " + (i + 1), explanation: str(x.explanation), math: str(x.math_latex).replace(/^\$+|\$+$/g, "") })),
+      mcq, correct: mcq.filter((m) => m.verdict === "TRUE").map((m) => m.option),
+      finalLatex: str(o.final_answer_latex).replace(/^\$+|\$+$/g, ""), check: str(o.verification_check),
+      subexpr: nul(o.verifiable_subexpression), expected: nul(o.verifiable_expected_value), confidence: str(o.confidence), _model: o._model
+    };
   }
   // Test Key button: validates the key from this browser and names the model that answers.
   async function testGeminiKey(key) {
@@ -2175,9 +2203,11 @@
     const checks = (Array.isArray(list) ? list : []).filter((c) => c && c.command).slice(0, 3);
     return Promise.all(checks.map(async (c) => {
       const cmd = QN.sanitizeLlm(String(c.command)) || String(c.command);
-      const exp = QN.numberOf(c.expected_value);
+      let exp = QN.numberOf(c.expected_value);
       const det = QN.detectSubject(cmd);
-      const r = await api("/api/chat", { message: cmd, subject: det ? det.id : "algebra" });
+      const [r, e] = await Promise.all([api("/api/chat", { message: cmd, subject: det ? det.id : "algebra" }),
+        exp === null && c.expected_value ? api("/api/chat", { message: QN.clean(String(c.expected_value)), subject: "algebra" }) : Promise.resolve(null)]);
+      if (exp === null && e && e.ok) exp = QN.resultNumber(e);
       const got = r.ok ? QN.resultNumber(r) : null;
       const status = got === null || exp === null ? "unchecked" : QN.numClose(got, exp) ? "match" : "mismatch";
       return { command: cmd, expected: c.expected_value, got: r.ok ? (r.numeric_value || r.answer_text || "") : "", status, verified: !!(r.verification && r.verification.verified) };
@@ -2290,7 +2320,7 @@
         const anchor = aOk ? { query: A.q, answer: A.d.answer_text || A.d.answer_latex || "", numeric: A.d.numeric_value || "" } : null;
         const r = await reasonWithGemini(c, text, anchor, (m) => setTitle("Reasoning engine · " + m));
         setTitle("Cross-checking with SymPy");
-        const checks = await crossCheck(r.symbolic_checks);
+        const checks = r.subexpr && r.expected ? await crossCheck([{ command: r.subexpr, expected_value: r.expected }]) : [];
         B = { r, model: r._model, checks, cls: c };
       } catch (e) { bErr = e && e.message ? e.message : String(e); }
     }
@@ -2403,10 +2433,33 @@
     return sec;
   }
 
-  // Stage B card: distinct "reasoning" badge, never the green verified one.
+  // Stage B card: violet "reasoning" badge, upgraded to CROSS-VERIFIED only when SymPy confirms the engine's own sub-result.
+  function crossState(B) {
+    const c = B.checks[0];
+    if (!c) return "none";
+    if (c.status === "match") return c.verified ? "cross" : "match";
+    return c.status; // mismatch | unchecked
+  }
+  function richOrMath(src) {
+    const s = String(src || "");
+    const box = el("div", "rich");
+    if (/\$|\\\(|\\\[/.test(s) || !/\\[A-Za-z]/.test(s)) richText(box, s); else box.appendChild(mathNode(s));
+    return box;
+  }
+  function verdictTable(rows) {
+    const t = el("div", "vt");
+    const h = el("div", "vt-row vt-head"); h.append(el("span", "", "Option"), el("span", "", "Verdict"), el("span", "", "Proof / counterexample")); t.appendChild(h);
+    rows.forEach((m) => {
+      const row = el("div", "vt-row " + (m.verdict === "TRUE" ? "t" : "f"));
+      const r = el("div", "vt-reason"); richText(r, m.reason);
+      row.append(el("span", "vt-opt", m.option), el("span", "vt-tag " + (m.verdict === "TRUE" ? "t" : "f"), m.verdict), r);
+      t.appendChild(row);
+    });
+    return t;
+  }
   function renderReasoning(node, d, entry) {
     entry.data = d;
-    const B = d.reasoning, r = B.r;
+    const B = d.reasoning, r = B.r, cs = crossState(B);
     const head = el("div", "reply-head");
     const who = el("span", "who"); who.innerHTML = "MATHEMATICA <em>AI</em>";
     const right = el("span", "right");
@@ -2416,33 +2469,38 @@
     head.append(who, right);
     node.appendChild(head);
     if (d._interp) node.appendChild(interpNote(d._interp));
+    // 1. Problem
     const s1 = el("div", "sec");
-    s1.appendChild(el("div", "sec-label", "Problem"));
-    const pr = el("div", "rich"); richText(pr, r.restated_problem || B.cls.statement); s1.appendChild(pr);
-    if (B.cls.options && B.cls.options.length && !/\(\s*[A-D]\s*\)/.test(r.restated_problem || "")) {
+    s1.appendChild(el("div", "sec-label", B.cls.type === "THEORETICAL_PROOF" ? "To prove" : "Problem"));
+    s1.appendChild(richOrMath(r.statement || B.cls.statement));
+    if (B.cls.options && B.cls.options.length && !/\(\s*[A-E]\s*\)/.test(r.statement || "")) {
       const ol = el("div", "rich opt-list"); B.cls.options.forEach((o) => { const p = el("div"); inlineInto(p, "(" + o.label + ") " + o.text); ol.appendChild(p); }); s1.appendChild(ol);
     }
+    if (r.strategy) { const st = el("div", "strategy"); st.appendChild(el("span", "k", "Strategy")); const t = el("span"); inlineInto(t, r.strategy); st.appendChild(t); s1.appendChild(st); }
     node.appendChild(s1);
-    // Answer box with the reasoning badge.
-    const matched = B.checks.filter((c) => c.status === "match").length, bad = B.checks.filter((c) => c.status === "mismatch").length;
-    const s2 = el("div", "sec"), ans = el("div", "answer reasoned" + (bad ? " unverified" : ""));
+    // 2. Final answer + badge
+    const s2 = el("div", "sec"), ans = el("div", "answer reasoned" + (cs === "cross" ? " crossed" : cs === "mismatch" ? " unverified" : ""));
     const strip = el("div", "meta-strip");
-    const lab = el("span", "vbadge"); lab.setAttribute("data-verified", "reasoned");
-    lab.textContent = "◆ AI REASONING ENGINE · NOT SYMBOLICALLY VERIFIED";
-    strip.append(lab, el("span", "m", B.model || "Gemini"), el("span", "m", "Confidence " + (r.confidence || "—")), el("span", "m", secs(d._ms || 0)));
-    if (B.checks.length) strip.appendChild(el("span", "m" + (bad ? " bad" : ""), matched + "/" + B.checks.length + " key steps SymPy-checked" + (bad ? " · " + bad + " mismatch" : "")));
+    const lab = el("span", "vbadge"); lab.setAttribute("data-verified", cs === "cross" ? "cross" : "reasoned");
+    lab.textContent = cs === "cross" ? "✓ CROSS-VERIFIED · PROOF + SYMBOLIC" : "◆ AI REASONING ENGINE · NOT SYMBOLICALLY VERIFIED";
+    strip.append(lab, el("span", "m", B.model || "Gemini"));
+    if (r.confidence) strip.appendChild(el("span", "m", "Confidence " + r.confidence));
+    strip.appendChild(el("span", "m", secs(d._ms || 0)));
+    if (cs === "mismatch") strip.appendChild(el("span", "m bad", "SymPy disagrees with a step"));
     ans.appendChild(strip);
-    if (r.final_answer_latex) ans.appendChild(mathNode(r.final_answer_latex));
-    if (r.final_answer) { const fa = el("div", "rich final"); richText(fa, r.final_answer); ans.appendChild(fa); }
-    const oks = (r.correct_options || []).map((x) => String(x).replace(/[^A-Za-z]/g, "").toUpperCase()).filter(Boolean);
-    if (oks.length) ans.appendChild(el("div", "opt-verdict big", "Correct option" + (oks.length > 1 ? "s" : "") + ": " + oks.map((c) => "(" + c + ")").join(", ")));
+    if (r.finalLatex) ans.appendChild(mathNode(r.finalLatex));
+    if (r.correct.length && !/[A-E]\)?\s*[,}]/.test(r.finalLatex)) ans.appendChild(el("div", "opt-verdict big", "Correct option" + (r.correct.length > 1 ? "s" : "") + ": " + r.correct.map((c) => "(" + c + ")").join(", ")));
     const note = el("div", "proof");
-    note.appendChild(el("b", "", "How this was produced: "));
-    note.appendChild(document.createTextNode("Gemini " + (B.model || "") + " solved this step by step, called directly from your browser. " +
-      (d.anchor ? "It builds on the symbolic result for `" + d.anchorQuery + "`, which SymPy computed" + (d.anchor.verification && d.anchor.verification.verified ? " and independently verified. " : ". ") : "") +
-      "Reasoning output is checked below but is not a machine-verified proof."));
+    note.appendChild(el("b", "", cs === "cross" ? "Cross-verified: " : "How this was produced: "));
+    const c0 = B.checks[0];
+    note.appendChild(document.createTextNode(cs === "cross"
+      ? "Gemini " + (B.model || "") + " wrote the derivation, and SymPy independently recomputed its key step `" + c0.command + "` = " + c0.got + ", matching the claimed " + c0.expected + ". The remaining reasoning is AI-generated."
+      : "Gemini " + (B.model || "") + " solved this step by step, called directly from your browser. " +
+        (d.anchor ? "It builds on the symbolic result for `" + d.anchorQuery + "`. " : "") +
+        (cs === "mismatch" ? "SymPy gave " + (c0.got || "no value") + " for `" + c0.command + "` instead of the claimed " + c0.expected + ", so check this answer carefully." : "It is not a machine-verified proof.")));
     ans.appendChild(note);
     s2.appendChild(ans); node.appendChild(s2);
+    // 3. Symbolic anchor (Stage A result the reasoning built on)
     if (d.anchor) {
       const sa = el("div", "sec"), box = el("div", "anchor");
       const v = d.anchor.verification && d.anchor.verification.verified;
@@ -2454,42 +2512,23 @@
       sa.append(el("div", "sec-label", "Symbolic anchor"), box); node.appendChild(sa);
     }
     if (d.mcq) node.appendChild(mcqSection(d.mcq, "Option check against the symbolic result"));
-    // Steps
-    if (r.steps && r.steps.length) {
+    // 4. MCQ option verdict table
+    if (r.mcq.length) {
+      const sec = el("div", "sec"); sec.append(el("div", "sec-label", "MCQ option verdict table"), verdictTable(r.mcq)); node.appendChild(sec);
+    }
+    // 5. Derivation / proof (collapsible)
+    if (r.steps.length) {
       const s3 = el("div", "sec"), det = el("details", "steps"); det.open = true;
-      const sum = el("summary"); sum.append(el("span", "", (B.cls.type === "THEORETICAL_PROOF" ? "Formal proof" : "Step-by-step solution") + " · " + String(r.steps.length).padStart(2, "0") + " steps"), el("span", "chev"));
+      const sum = el("summary"); sum.append(el("span", "", (B.cls.type === "THEORETICAL_PROOF" ? "Formal proof" : "Step-by-step derivation") + " · " + String(r.steps.length).padStart(2, "0") + " steps"), el("span", "chev"));
       const ol = el("ol", "step-list");
-      if (r.approach) { const li = el("li"); const body = el("div"); body.appendChild(el("div", "step-title", "Strategy")); const t = el("div", "step-text rich"); richText(t, r.approach); body.appendChild(t); li.append(el("span", "step-n", "00"), body); ol.appendChild(li); }
       r.steps.forEach((stp, i) => {
         const li = el("li", i === r.steps.length - 1 ? "final" : ""), body = el("div");
-        body.appendChild(el("div", "step-title", stp.title || "Step " + (i + 1)));
-        const t = el("div", "step-text rich"); richText(t, stp.content || ""); body.appendChild(t);
+        body.appendChild(el("div", "step-title", stp.title));
+        if (stp.explanation) { const t = el("div", "step-text rich"); richText(t, stp.explanation); body.appendChild(t); }
+        if (stp.math) body.appendChild(mathNode(stp.math));
         li.append(el("span", "step-n", String(i + 1).padStart(2, "0")), body); ol.appendChild(li);
       });
       det.append(sum, ol); s3.appendChild(det); node.appendChild(s3);
-    }
-    // Option-by-option analysis
-    if (Array.isArray(r.option_analysis) && r.option_analysis.length) {
-      const rows = r.option_analysis.map((o) => ({ label: String(o.label || "").replace(/[^A-Za-z]/g, "").toUpperCase(), text: o.justification || "", status: o.verdict === "CORRECT" ? "match" : "nomatch" }));
-      const sec = mcqSection({ rows, correct: oks, method: "" }, "Option-by-option analysis");
-      sec.querySelectorAll(".opt-row .opt-v").forEach((n, k) => { n.textContent = rows[k].status === "match" ? "✓ CORRECT" : "✗ INCORRECT"; });
-      node.appendChild(sec);
-    }
-    // Verification checks
-    const vc = Array.isArray(r.verification_checks) ? r.verification_checks : [];
-    if (vc.length || B.checks.length) {
-      const sec = el("div", "sec"), det = el("details", "more"); det.open = true;
-      const sum = el("summary"); sum.append(el("span", "", "Verification checks"), el("span", "chev")); det.appendChild(sum);
-      const ul = el("div", "check-list");
-      vc.forEach((c) => { const row = el("div", "check " + (c.passed ? "pass" : "fail")); row.appendChild(el("span", "ck", c.passed ? "✓" : "✗")); const b = el("div"); const t = el("b"); inlineInto(t, c.check || ""); b.appendChild(t); const o = el("div"); inlineInto(o, c.outcome || ""); b.appendChild(o); row.appendChild(b); ul.appendChild(row); });
-      B.checks.forEach((c) => {
-        const row = el("div", "check " + (c.status === "match" ? "pass sym" : c.status === "mismatch" ? "fail" : "skip"));
-        row.appendChild(el("span", "ck", c.status === "match" ? "✓" : c.status === "mismatch" ? "✗" : "—"));
-        const b = el("div"); b.appendChild(el("b", "", "SymPy re-check: " + c.command));
-        b.appendChild(el("div", "", "claimed " + c.expected + " · SymPy gives " + (c.got || "no value") + (c.status === "match" ? (c.verified ? " · independently verified" : " · match") : c.status === "mismatch" ? " · MISMATCH" : "")));
-        row.appendChild(b); ul.appendChild(row);
-      });
-      det.appendChild(ul); sec.appendChild(det); node.appendChild(sec);
     }
   }
 
@@ -2702,18 +2741,27 @@
     const g = el("div", "insp-graph"); g.id = "insp-graph";
     body.appendChild(g);
     if (d.mode === "reasoning") {
-      const B = d.reasoning, r = B.r;
-      const matched = B.checks.filter((c) => c.status === "match").length, bad = B.checks.filter((c) => c.status === "mismatch").length;
-      const st = el("div", "insp-status reasoned" + (bad ? " warn" : ""));
-      const sw = el("div"); sw.append(el("div", "small", "Universal reasoning engine · Gemini"), el("div", "big", bad ? "⚠ Check mismatch" : "◆ Reasoned"));
+      const B = d.reasoning, r = B.r, cs = crossState(B), c0 = B.checks[0];
+      const st = el("div", "insp-status " + (cs === "cross" ? "" : cs === "mismatch" ? "warn" : "reasoned"));
+      const sw = el("div");
+      sw.append(el("div", "small", cs === "cross" ? "Cross-verified · proof + symbolic" : "Universal reasoning engine · Gemini"),
+                el("div", "big", cs === "cross" ? "✓ Cross-verified" : cs === "mismatch" ? "⚠ Check mismatch" : "◆ Reasoned"));
       st.appendChild(sw);
-      const [pv, bv] = panel("Reasoning engine", "NOT SYMBOLICALLY VERIFIED");
+      body.appendChild(st);
+      // The engine's own independent check sits here, where the parser error used to be.
+      const [pc, bc] = panel("Verification check", cs === "cross" ? "SYMPY CONFIRMED" : "AI SELF-CHECK");
+      const vc = el("div", "rich"); richText(vc, r.check || "No independent check was returned."); bc.appendChild(vc);
+      if (c0) {
+        bc.append(kvm([["SymPy re-check", c0.command, true], ["Claimed", c0.expected, true], ["SymPy gives", c0.got || "no value", true],
+                       ["Result", c0.status === "match" ? (c0.verified ? "match · independently verified" : "match") : c0.status === "mismatch" ? "MISMATCH" : "could not compare", true]]));
+      } else bc.appendChild(el("p", "", "No sub-expression was offered for a SymPy re-check."));
+      body.appendChild(pc);
+      const [pv, bv] = panel("Reasoning engine", cs === "cross" ? "CROSS-VERIFIED" : "NOT SYMBOLICALLY VERIFIED");
       bv.append(kvm([["Engine", "Gemini " + (B.model || ""), true], ["Problem type", (B.cls.type || "").replace(/_/g, " "), true], ["Module", B.cls.moduleName || byId[state.subject].name, false],
-                     ["Confidence", r.confidence || "", true], ["Self-checks", (r.verification_checks || []).filter((c) => c.passed).length + "/" + (r.verification_checks || []).length + " passed", true],
-                     ["SymPy re-checks", B.checks.length ? matched + "/" + B.checks.length + " match" + (bad ? ", " + bad + " mismatch" : "") : "none offered", true],
-                     ["Correct options", (r.correct_options || []).join(", "), true], ["Total time", secs(d._ms || 0), true]]));
-      bv.appendChild(el("p", "", "Stage B answers come from step-by-step AI reasoning, called from your browser. They carry this badge instead of the green verified badge, which only SymPy/mpmath results with an independent check receive."));
-      body.append(st, pv);
+                     ["Confidence", r.confidence, true], ["Correct options", r.correct.join(", "), true], ["Total time", secs(d._ms || 0), true]]));
+      bv.appendChild(el("p", "", "Stage B answers come from step-by-step AI reasoning, called from your browser. The green ✓ VERIFIED badge stays reserved for SymPy/mpmath results; CROSS-VERIFIED means SymPy confirmed the key step the proof relies on."));
+      body.appendChild(pv);
+      if (r.mcq.length) { const [pm, bm] = panel("Option verdicts", r.correct.length ? "(" + r.correct.join("), (") + ")" : ""); const vt = verdictTable(r.mcq); vt.classList.add("compact"); bm.appendChild(vt); body.appendChild(pm); }
       if (d.anchor) {
         const v = d.anchor.verification && d.anchor.verification.verified;
         const [pa, ba] = panel("Symbolic anchor · Stage A", v ? "VERIFIED" : "UNVERIFIED");
@@ -2721,7 +2769,7 @@
         ba.appendChild(mathNode(d.anchor.answer_latex));
         body.appendChild(pa);
       }
-      if (r.final_answer_latex) { const [pa, ba] = panel("Answer"); ba.appendChild(mathNode(r.final_answer_latex)); body.appendChild(pa); }
+      if (r.finalLatex) { const [pa, ba] = panel("Final answer"); ba.appendChild(mathNode(r.finalLatex)); body.appendChild(pa); }
       placeGraphs();
       return;
     }

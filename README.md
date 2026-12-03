@@ -100,9 +100,13 @@ goes through the Render server, so its geo-blocked IP never matters. The Python 
     `VERIFIED · SYMBOLIC ENGINE (SymPy/mpmath)` badge. For a computational MCQ each option is evaluated by SymPy and compared
     numerically with the verified answer (Gemini compares symbolic options when no number is available).
   * **Stage B, reasoning engine:** proofs, theory MCQs, word problems that are not one calculation, and anything Stage A
-    cannot solve. Gemini returns a structured solution (steps, option-by-option verdicts, verification checks and up to three
-    key computations, which the browser re-runs on SymPy). These answers carry a violet
-    `AI REASONING ENGINE · NOT SYMBOLICALLY VERIFIED` badge, never the green one.
+    cannot solve. Gemini returns JSON: `problem_restatement_latex`, `strategy_summary`, `steps[{title, explanation, math_latex}]`,
+    `mcq_analysis[{option, verdict: TRUE|FALSE, reason_latex}]`, `final_answer_latex`, `verification_check` and an optional
+    `verifiable_subexpression` (+ its claimed value). The card shows the strategy, a collapsible derivation and an MCQ verdict
+    table with TRUE / FALSE tags; the Inspector shows the verification check. These answers carry a violet
+    `AI REASONING ENGINE · NOT SYMBOLICALLY VERIFIED` badge. When the browser re-runs `verifiable_subexpression` on the backend
+    and SymPy confirms the claimed value with its own independent check, the badge becomes `CROSS-VERIFIED · PROOF + SYMBOLIC`;
+    a disagreement is flagged. The green `VERIFIED · SYMBOLIC ENGINE` badge stays reserved for Stage A.
 
 ## Image input
 
