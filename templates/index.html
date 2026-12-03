@@ -40,6 +40,7 @@
     --ok: #047857; --ok-tint: #ECFDF5; --ok-line: #A7F3D0;
     --warn: #B45309; --warn-ink: #78350F; --warn-tint: #FFFBEB; --warn-line: #FCD34D;
     --err: #B91C1C; --err-tint: #FEF2F2;
+    --reason: #5B21B6; --reason-tint: #F5F3FF; --reason-line: #C4B5FD;
     --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
     --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -113,7 +114,10 @@
                                 letter-spacing: 0; text-transform: none; color: var(--ink); }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .key-state { font-size: 12px; color: var(--muted); margin-top: 10px; }
-  .key-state.on { color: var(--ok); }
+  .key-state.on { color: var(--ok); font-weight: 600; }
+  .key-state.err { color: var(--err); }
+  .popover.attn { outline: 2px solid var(--accent); outline-offset: 0; animation: attn 1.2s ease-out 2; }
+  @keyframes attn { 0% { box-shadow: 0 0 0 0 var(--accent-line); } 100% { box-shadow: 0 0 0 10px transparent; } }
   .key-server { color: var(--ok); }
 
   /* ================================================================
@@ -354,6 +358,45 @@
   .ocr-warn b { color: var(--warn-ink); }
   .ocr-warn > div { min-width: 0; overflow-wrap: anywhere; }
   .ocr-warn .warn-actions { flex: none; margin-left: auto; display: flex; flex-direction: column; gap: 6px; }
+  /* ---------- v5 hybrid pipeline: reasoning engine, MCQ option checks, rich text ---------- */
+  .msg-user .read-label { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+  .msg-user .txt.rich { font-family: var(--sans); white-space: normal; }
+  .rich .rt-p { margin: 0 0 8px; line-height: 1.55; }
+  .rich .rt-p:last-child { margin-bottom: 0; }
+  .rich .rt-h { font: 600 13px var(--sans); margin: 10px 0 4px; }
+  .rich .rt-list { margin: 4px 0 8px; padding-left: 22px; line-height: 1.55; }
+  .rich .math { margin: 6px 0; overflow-x: auto; overflow-y: hidden; }
+  .rich code, .opt-b code { font: 12.5px var(--mono); }
+  .math-i { display: inline; }
+  .math-i.mono, .math.mono { font-family: var(--mono); font-size: 12.5px; }
+  .opt-list { margin-top: 8px; display: grid; gap: 4px; }
+  .answer.reasoned { background: var(--reason-tint); border-color: var(--reason-line); border-left-color: var(--reason); }
+  .answer.reasoned .proof { border-top-color: var(--reason-line); }
+  .answer.reasoned .proof b { color: var(--reason); }
+  .answer.reasoned .final { margin-top: 6px; color: var(--ink); }
+  .vbadge[data-verified="reasoned"] { border-color: var(--reason-line); background: var(--surface); color: var(--reason); }
+  .meta-strip .m.bad { color: var(--err); }
+  .anchor { border: 1px solid var(--ok-line); border-left: 3px solid var(--ok); padding: 10px 12px; background: var(--surface); }
+  .opt-grid { display: grid; border: 1px solid var(--border); }
+  .opt-row { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: start; padding: 8px 10px; border-top: 1px solid var(--line); }
+  .opt-row:first-child { border-top: 0; }
+  .opt-row.match { background: var(--ok-tint); }
+  .opt-l { font: 600 12.5px var(--mono); }
+  .opt-row.match .opt-l, .opt-row.match .opt-v { color: var(--ok); }
+  .opt-row.nomatch .opt-v { color: var(--muted); }
+  .opt-v { font: 600 10.5px var(--mono); letter-spacing: .06em; white-space: nowrap; }
+  .opt-how { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .opt-verdict { margin-top: 8px; font: 600 12px var(--mono); letter-spacing: .04em; color: var(--ink); }
+  .opt-verdict.big { font-size: 14px; color: var(--reason); }
+  .check-list { display: grid; gap: 0; }
+  .check { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .check:first-child { border-top: 0; }
+  .check .ck { font: 700 13px var(--mono); }
+  .check.pass .ck { color: var(--ok); }
+  .check.fail .ck, .check.fail b { color: var(--err); }
+  .check.skip .ck { color: var(--muted); }
+  .check b { font-weight: 600; display: block; margin-bottom: 2px; }
+  .insp-status.reasoned { border-color: var(--reason-line); background: var(--reason-tint); color: var(--reason); }
   .interp-as { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 2px 0 10px; padding: 6px 10px;
                border: 1px solid var(--border); border-left: 3px solid var(--accent); background: var(--surface); font-size: 12px; color: var(--muted); }
   .interp-as .k { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
@@ -638,11 +681,12 @@
     <label class="field">API key
       <input id="key-input" type="password" placeholder="sk-ant-… or AIza…" autocomplete="off" spellcheck="false">
     </label>
-    <label class="field">Gemini model
-      <input id="gemini-model" type="text" value="gemini-3.8-flash" placeholder="gemini-3.8-flash" autocomplete="off" spellcheck="false">
+    <label class="field">Preferred Gemini model (optional)
+      <input id="gemini-model" type="text" value="" placeholder="Auto: best model your key can use" autocomplete="off" spellcheck="false">
     </label>
     <div class="row">
       <button class="btn primary" type="button" id="key-save">Save key</button>
+      <button class="btn" type="button" id="key-test">Test key</button>
       <button class="btn" type="button" id="key-remove">Remove</button>
       <button class="btn" type="button" id="key-close">Close</button>
     </div>
@@ -1043,7 +1087,119 @@
       if (!parts.length || /^\s*\(@0\)\s*$/.test(out)) return null;
       return { outer: out.replace(/\s+/g, " ").trim(), parts };
     }
-    return { clean, isProse, proseWords, isParserError, sanitizeLlm, detectSubject, routeTarget, advancedTrigger, splitComposite };
+    // ---- v5 hybrid pipeline helpers (pure) ----
+    // MCQ options "(A) ... (B) ..." / "A) ..." / "[a] ...", in order A, B, (C, D...). Returns { stem, options } or null.
+    function extractOptions(raw) {
+      const s = String(raw || "").replace(/\r/g, "");
+      const re = /(^|[\s,;:.])(?:\(\s*([A-Ea-e])\s*\)|\[\s*([A-Ea-e])\s*\]|([A-E])\s*[).:](?=\s))/gm;
+      const hits = [];
+      let m;
+      while ((m = re.exec(s))) {
+        const label = (m[2] || m[3] || m[4]).toUpperCase();
+        hits.push({ label, start: m.index + m[1].length, end: m.index + m[0].length });
+        if (re.lastIndex === m.index) re.lastIndex++;
+      }
+      for (let i = 0; i < hits.length; i++) {
+        if (hits[i].label !== "A") continue;
+        const chain = [hits[i]];
+        for (let j = i + 1; j < hits.length && chain.length < 5; j++) {
+          if (hits[j].label === String.fromCharCode(65 + chain.length)) chain.push(hits[j]);
+        }
+        if (chain.length < 2) continue;
+        const options = chain.map((h, k) => ({
+          label: h.label,
+          text: s.slice(h.end, k + 1 < chain.length ? chain[k + 1].start : s.length).replace(/\s+/g, " ").trim().replace(/[,;]$/, "").trim()
+        }));
+        if (options.some((o) => !o.text)) continue;
+        const stem = s.slice(0, chain[0].start).trim();
+        if (!/[0-9A-Za-z]/.test(stem)) continue;
+        return { stem, options };
+      }
+      return null;
+    }
+    // Questions that ask for a proof, an explanation or an option choice need the reasoning engine, not a bare calculator call.
+    function needsReasoning(s) {
+      return /\b(prove|proof|show\s+that|hence\s+show|derive|deduce|justify|explain|why|disprove|counter-?example|which\s+of\s+the\s+following|which\s+option|correct\s+option|true\s+or\s+false|is\s+(?:it|this)\s+true|statements?\b)/i.test(String(s || ""))
+        || !!extractOptions(s);
+    }
+    // JSON from an LLM: strips code fences, finds the outer object, and repairs bare LaTeX backslashes on a second try.
+    function parseJsonLoose(text) {
+      let t = String(text || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+      const a = t.indexOf("{"), b = t.lastIndexOf("}");
+      if (a < 0 || b <= a) return null;
+      t = t.slice(a, b + 1);
+      let o = null;
+      try { o = JSON.parse(t); } catch (e) {
+        // Bare LaTeX such as \frac inside a JSON string: double every backslash that is not already a JSON escape.
+        try { o = JSON.parse(t.replace(/\\(\\|"|\/|u[0-9a-fA-F]{4}|[bfnrt](?![a-zA-Z])|)/g, (m, g) => (g ? m : "\\\\"))); } catch (e2) { return null; }
+      }
+      return fixLatexControls(o);
+    }
+    // "\frac" parsed as a form feed + "rac", "\theta" as a tab + "heta": put the LaTeX backslash back.
+    function fixLatexControls(v) {
+      if (typeof v === "string") {
+        return v.replace(/\f/g, "\\f").replace(/\x08/g, "\\b").replace(/\t(?=[a-z]{2})/g, "\\t").replace(/\r(?=[a-z]{2})/g, "\\r")
+          .replace(/\n(?=(?:abla|eq|eg|exists|parallel|mid|leq|geq)(?![a-z]))/g, "\\n");
+      }
+      if (Array.isArray(v)) return v.map(fixLatexControls);
+      if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = fixLatexControls(v[k]); return o; }
+      return v;
+    }
+    // Rank the models that a key can use. purpose "fast" (vision, translation): Flash first. "reason": Pro first.
+    const MODEL_SKIP = /embedding|aqa|tts|image|imagen|veo|live|audio|native|robotics|computer-use|learnlm|gemma|nano|banana|vision-|-001-tuning/i;
+    function modelInfo(name) {
+      const n = String(name || "").replace(/^models\//, "");
+      const v = /^gemini-(\d+(?:\.\d+)?)/.exec(n);
+      const fam = /flash-lite/.test(n) ? "lite" : /flash/.test(n) ? "flash" : /pro/.test(n) ? "pro" : "other";
+      const latest = /-latest$/.test(n);
+      const stable = !/preview|exp|experimental|\d{2}-\d{2}$|-\d{4}$/.test(n);
+      return { n, ver: v ? parseFloat(v[1]) : (latest ? 99 : 0), fam, stable, latest };
+    }
+    function rankModels(models, purpose) {
+      const list = (models || []).map((m) => (typeof m === "string" ? { name: m } : m)).filter((m) => {
+        const n = String(m.name || "").replace(/^models\//, "");
+        if (!/^gemini-/.test(n) || MODEL_SKIP.test(n)) return false;
+        return !m.supportedGenerationMethods || m.supportedGenerationMethods.includes("generateContent");
+      }).map((m) => modelInfo(m.name));
+      const famOrder = purpose === "reason" ? { pro: 0, flash: 1, lite: 2, other: 3 } : { flash: 0, pro: 1, lite: 2, other: 3 };
+      list.sort((x, y) => (famOrder[x.fam] - famOrder[y.fam]) || ((y.stable ? 1 : 0) - (x.stable ? 1 : 0)) ||
+        ((x.latest ? 1 : 0) - (y.latest ? 1 : 0)) || (y.ver - x.ver) || (x.n.length - y.n.length) || (x.n < y.n ? -1 : 1));
+      return list.map((m) => m.n).filter((n, i, a) => a.indexOf(n) === i);
+    }
+    // Gemini's module names -> this app's tab ids.
+    function moduleId(name) {
+      const s = String(name || "").toLowerCase();
+      if (/differential|ode/.test(s)) return "differential_equations";
+      if (/linear|matri/.test(s)) return "linear_algebra";
+      if (/graph|curve|plot/.test(s)) return "graphs";
+      if (/trig/.test(s)) return "trigonometry";
+      if (/calculus|integr|deriv|limit/.test(s)) return "calculus";
+      if (/algebra|equation/.test(s)) return "algebra";
+      return null;
+    }
+    function numberOf(v) {
+      if (v === null || v === undefined) return null;
+      const s = String(v).replace(/[\s,]/g, "").replace(/^≈/, "");
+      if (!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(s)) return null;
+      const x = parseFloat(s);
+      return isFinite(x) ? x : null;
+    }
+    // A backend result's value: numeric_value, else the number after the last "≈" or "=" in answer_text.
+    function resultNumber(d) {
+      if (!d) return null;
+      let v = numberOf(d.numeric_value);
+      if (v !== null) return v;
+      const t = String(d.answer_text || "");
+      const parts = t.split(/≈|=/);
+      for (let k = parts.length - 1; k >= 0 && v === null; k--) v = numberOf(parts[k]);
+      return v;
+    }
+    function numClose(a, b) {
+      if (a === null || b === null) return false;
+      return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+    }
+    return { clean, isProse, proseWords, isParserError, sanitizeLlm, detectSubject, routeTarget, advancedTrigger, splitComposite,
+             extractOptions, needsReasoning, parseJsonLoose, rankModels, moduleId, numberOf, numClose, resultNumber };
   })();
   // ---- QN:END ----
 
@@ -1547,22 +1703,84 @@
   // (Render's datacenter IP is geo-blocked by Gemini, so these calls never go through the backend.)
   // =====================================================================
   const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
-  const BROWSER_GEMINI_MODEL = "gemini-2.5-flash";
-  const TRANSLATOR_PROMPT = "You are a strict mathematical query translator for a symbolic math engine. Convert the user's math question into ONE single canonical solver command. Rules:\n" +
-    "- Definite integral: `integrate <expr> from <lower> to <upper>`\n" +
-    "- Indefinite integral: `integrate <expr>`\n" +
-    "- Derivative: `d/dx (<expr>)`\n" +
-    "- Limit: `limit of <expr> as <var> -> <val>`\n" +
-    "- Differential equation: `<ode_with_y_and_primes>` (e.g., `y'' + 4*y = cos(2*x)`)\n" +
-    "- Matrix / Eigenvalues: `[[r1c1, r1c2], [r2c1, r2c2]]`\n" +
-    "- Algebraic equation: `<lhs> = <rhs>` (e.g., `x^4 - 10*x^2 + 1 = 0`)\n" +
-    "- Expression evaluation: `<expr>` (e.g., `cos(2*pi/7) + cos(4*pi/7) + cos(6*pi/7)`)\n" +
-    "Strip all English sentences, 'Let f(x) =', domain statements, and MCQ options. Use `*` for multiplication and `^` for powers. " +
-    "Output ONLY the raw canonical expression with zero markdown, zero backticks, and zero explanation.";
-  const VISION_PROMPT = "Read the single math problem shown in this image and convert it directly into ONE canonical solver command for a symbolic math engine.\n" +
-    TRANSLATOR_PROMPT.slice(TRANSLATOR_PROMPT.indexOf("Rules:")) +
-    "\nAlso strip exam headers (for example 'JEE Advanced 2019', 'Question 5'), \\mathbb{R} domain wrappers and the (A) (B) (C) (D) answer options. " +
-    "Write fractions as (a)/(b), roots as sqrt(x), pi as pi and infinity as oo. If the image holds no math problem, output NONE.";
+  const STATIC_MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-2.5-flash-lite"];
+  const MODULE_NAMES = ["Calculus", "Trigonometry", "Linear Algebra", "Graphs & Curves", "Algebra & Equations", "Differential Equations"];
+  const PROBLEM_TYPES = ["COMPUTATIONAL", "MCQ", "THEORETICAL_PROOF", "WORD_PROBLEM", "GRAPH_ANALYSIS"];
+  const CANON_RULES =
+    "canonical_backend_query is ONE command for a SymPy engine, or null. Allowed shapes:\n" +
+    "- definite integral: integrate <expr> from <lower> to <upper>   (indefinite: integrate <expr>)\n" +
+    "- derivative: d/dx (<expr>)   - limit: limit of <expr> as x -> <value>   - series: Taylor expansion of <expr> around <a> up to x^<n>\n" +
+    "- ODE / IVP: y'' + 4*y = cos(2*x), y(0) = 1, y'(0) = 0\n" +
+    "- matrix: [[4,1,1],[1,4,1],[1,1,4]] or eigenvalues of [[..]] / determinant of [[..]] / inverse of [[..]] / rank and RREF of [[..]]\n" +
+    "- equation or system: x^4 - 10*x^2 + 1 = 0   or   2*x + y = 5, x - y = 1\n" +
+    "- expression to evaluate or simplify: cos(2*pi/7) + cos(4*pi/7) + cos(6*pi/7)   or   simplify <expr>\n" +
+    "- curve: plot <f(x)> (several curves separated by commas)\n" +
+    "Use * for multiplication, ^ for powers, sqrt(), pi, e, oo for infinity, log() for ln. Strip ALL English, exam headers, 'Let f(x) =', \\mathbb{} domains and the MCQ options. " +
+    "For an MCQ or word problem whose answer is one calculation, give that calculation (never the options). " +
+    "Set it to null for proofs, abstract/functional statements, multi-statement true/false questions, or anything that is not one single calculation.";
+  const CLASSIFY_SCHEMA = {
+    type: "OBJECT",
+    properties: {
+      cleaned_statement: { type: "STRING" },
+      problem_type: { type: "STRING", enum: PROBLEM_TYPES },
+      target_module: { type: "STRING", enum: MODULE_NAMES },
+      canonical_backend_query: { type: "STRING", nullable: true },
+      options: { type: "ARRAY", items: { type: "OBJECT", properties: { label: { type: "STRING" }, text: { type: "STRING" } }, required: ["label", "text"] } }
+    },
+    required: ["cleaned_statement", "problem_type", "target_module", "canonical_backend_query"]
+  };
+  const CLASSIFY_PROMPT =
+    "You are the input understanding layer of MATHEMATICA AI, a hybrid symbolic + reasoning mathematics engine. The user's text may be casual or broken English, raw LaTeX, or a pasted exam question with (A)-(D) options. " +
+    "Return ONLY a JSON object with these fields:\n" +
+    "- cleaned_statement: the complete problem restated clearly and faithfully (all conditions kept), maths in LaTeX between $...$, each MCQ option on its own line as (A) ..., (B) ...\n" +
+    "- problem_type: one of " + PROBLEM_TYPES.join(", ") + "\n" +
+    "- target_module: the best matching tab: " + MODULE_NAMES.join(", ") + "\n" +
+    "- canonical_backend_query: see the rules below\n" +
+    "- options: the MCQ options as [{label, text}] with LaTeX in $...$, or [] when there are none\n" + CANON_RULES;
+  const VISION_SCHEMA = { type: "OBJECT", properties: Object.assign({ transcribed_problem: { type: "STRING" } }, CLASSIFY_SCHEMA.properties),
+                          required: ["transcribed_problem", "problem_type", "target_module", "canonical_backend_query"] };
+  delete VISION_SCHEMA.properties.cleaned_statement;
+  const VISION_PROMPT =
+    "You are the vision layer of MATHEMATICA AI. The image can be a printed screenshot, an exam paper (JEE, GATE, Putnam, university), a textbook page, handwriting or a blurred photo. " +
+    "Read the math problem in it (if there are several, take the most prominent complete one) and return ONLY a JSON object with:\n" +
+    "- transcribed_problem: an accurate, complete transcription (header, conditions, equations and every option (A)-(D) on its own line), maths in LaTeX between $...$. " +
+    "If the image holds no math problem, use the text NONE.\n" +
+    "- problem_type: one of " + PROBLEM_TYPES.join(", ") + "\n" +
+    "- target_module: the best matching tab: " + MODULE_NAMES.join(", ") + "\n" +
+    "- canonical_backend_query: see the rules below\n" +
+    "- options: the MCQ options as [{label, text}] with LaTeX in $...$, or [] when there are none\n" + CANON_RULES;
+  const REASON_SCHEMA = {
+    type: "OBJECT",
+    properties: {
+      restated_problem: { type: "STRING" },
+      approach: { type: "STRING" },
+      steps: { type: "ARRAY", items: { type: "OBJECT", properties: { title: { type: "STRING" }, content: { type: "STRING" } }, required: ["title", "content"] } },
+      final_answer: { type: "STRING" },
+      final_answer_latex: { type: "STRING" },
+      correct_options: { type: "ARRAY", items: { type: "STRING" } },
+      option_analysis: { type: "ARRAY", items: { type: "OBJECT", properties: { label: { type: "STRING" }, verdict: { type: "STRING", enum: ["CORRECT", "INCORRECT"] }, justification: { type: "STRING" } }, required: ["label", "verdict", "justification"] } },
+      verification_checks: { type: "ARRAY", items: { type: "OBJECT", properties: { check: { type: "STRING" }, outcome: { type: "STRING" }, passed: { type: "BOOLEAN" } }, required: ["check", "outcome", "passed"] } },
+      symbolic_checks: { type: "ARRAY", items: { type: "OBJECT", properties: { command: { type: "STRING" }, expected_value: { type: "STRING" } }, required: ["command", "expected_value"] } },
+      confidence: { type: "STRING", enum: ["HIGH", "MEDIUM", "LOW"] }
+    },
+    required: ["restated_problem", "steps", "final_answer", "verification_checks", "confidence"]
+  };
+  const REASON_PROMPT =
+    "You are the Universal Mathematical Reasoning and Formal Proof Engine of MATHEMATICA AI. Solve the problem with the rigour of a published solution: " +
+    "state every assumption and theorem you use (with its hypotheses checked), never skip a non-trivial step, and do not guess. " +
+    "For a proof, give a complete formal proof (direct, contradiction, induction, epsilon-delta, etc.) and end it with ∎. " +
+    "For an MCQ (possibly multi-correct), examine EVERY option separately with its own proof or explicit counterexample, then list all correct labels. " +
+    "For a word problem, define variables, build the model, solve it and interpret the result with units. " +
+    "If a VERIFIED SYMBOLIC RESULT is supplied, it was computed and independently checked by SymPy/mpmath: treat it as ground truth and build on it.\n" +
+    "Return ONLY a JSON object:\n" +
+    "- restated_problem: the problem as you understood it\n- approach: one or two sentences on the strategy\n" +
+    "- steps: [{title, content}], content in Markdown with ALL maths in LaTeX between $...$ (inline) or $$...$$ (display)\n" +
+    "- final_answer: the conclusion in one or two sentences (LaTeX in $...$)\n- final_answer_latex: the bare final result in LaTeX without $ (empty for a pure proof)\n" +
+    "- correct_options: labels such as [\"B\",\"D\"], or [] when there are no options\n" +
+    "- option_analysis: [{label, verdict: CORRECT|INCORRECT, justification}] for every option, or []\n" +
+    "- verification_checks: at least two independent checks of your answer (substitution, special case, limiting case, dimensional/units check, numeric spot check), each {check, outcome, passed}\n" +
+    "- symbolic_checks: up to 3 key computations from your solution that a SymPy engine can re-check, each {command, expected_value}: command uses the canonical syntax below and expected_value is a plain decimal number. [] if none.\n" +
+    "- confidence: HIGH, MEDIUM or LOW\n" + CANON_RULES.replace("canonical_backend_query is ONE command for a SymPy engine, or null.", "Canonical command syntax.");
 
   function geminiKey() {
     const key = store.get("mathematica_vision_key");
@@ -1571,13 +1789,52 @@
     if (provider !== "gemini" && provider !== "anthropic") provider = key.startsWith("AIza") ? "gemini" : "anthropic";
     return provider === "gemini" ? key : "";
   }
-  function geminiModels() {
-    // Busy (503/429) or unknown models fall through to the next one, so one overloaded model never blocks a scan.
-    const list = [store.get("mathematica_gemini_ok_model"), store.get("mathematica_gemini_model"), BROWSER_GEMINI_MODEL, geminiModel(),
-                  "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"];
-    return list.filter((m, i) => m && list.indexOf(m) === i);
-  }
+  const sess = {
+    get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } },
+    del(k) { try { sessionStorage.removeItem(k); } catch (e) { /* storage unavailable */ } }
+  };
   function geminiFail(msg, retryable) { const e = new Error(msg); e.retryable = !!retryable; return e; }
+  function keyTag(key) { return String(key || "").slice(-6) + ":" + String(key || "").length; }
+  // Part 1: ask the key which models it can call (GET /v1beta/models), once per session.
+  async function discoverGeminiModels(key, force) {
+    if (!force) {
+      try {
+        const c = JSON.parse(sess.get("mathematica_gemini_models") || "null");
+        if (c && c.k === keyTag(key) && Array.isArray(c.list) && c.list.length && Date.now() - c.at < 6 * 3600e3) return c.list;
+      } catch (e) { /* stale cache */ }
+    }
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
+    let res;
+    try { res = await fetch(GEMINI_URL.replace(/\/$/, "") + "?pageSize=1000&key=" + encodeURIComponent(key), { signal: ctl.signal }); }
+    catch (e) { throw geminiFail(e && e.name === "AbortError" ? "Google did not answer the model list request in time." : "Could not reach Google Gemini from this browser (check your connection or ad-blocker).", true); }
+    finally { clearTimeout(timer); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = (data.error && data.error.message) || ("HTTP " + res.status);
+      const e = geminiFail("Gemini error " + res.status + ": " + msg, res.status === 429 || res.status >= 500);
+      e.status = res.status;
+      e.badKey = res.status === 400 || res.status === 401 || res.status === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg);
+      throw e;
+    }
+    const list = (data.models || []).filter((m) => /^models\/gemini-/.test(m.name || "") && (m.supportedGenerationMethods || []).includes("generateContent")).map((m) => m.name.replace(/^models\//, ""));
+    if (!list.length) throw geminiFail("This key has no Gemini model that supports generateContent.");
+    sess.set("mathematica_gemini_models", JSON.stringify({ k: keyTag(key), at: Date.now(), list }));
+    return list;
+  }
+  async function geminiModelOrder(key, purpose) {
+    let ranked = null;
+    try { ranked = QN.rankModels(await discoverGeminiModels(key), purpose); }
+    catch (e) { if (e.badKey) throw geminiFail("Gemini rejected the API key (" + e.message.replace(/^Gemini error \d+: /, "") + "). Open Vision key settings and paste a valid key from aistudio.google.com."); }
+    if (!ranked || !ranked.length) ranked = QN.rankModels(STATIC_MODELS, purpose);
+    const okKey = purpose === "reason" ? "mathematica_gemini_ok_reason" : "mathematica_gemini_ok_model";
+    const custom = (store.get("mathematica_gemini_model") || "").trim().replace(/^models\//, "");
+    const ok = store.get(okKey);
+    const missing = (sess.get("mathematica_gemini_missing") || "").split(",");
+    const list = [custom, ok && ranked.includes(ok) ? ok : "", ...ranked].filter((m) => m && !missing.includes(m));
+    return list.filter((m, i) => list.indexOf(m) === i).slice(0, 7);
+  }
   async function geminiOnce(model, key, body, timeoutMs) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
@@ -1586,59 +1843,114 @@
       res = await fetch(GEMINI_URL + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key),
         { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
     } catch (e) {
-      throw geminiFail(e && e.name === "AbortError" ? "Gemini took too long to answer." : "Could not reach Google Gemini from this browser (check your connection or ad-blocker).", true);
+      const err = geminiFail(e && e.name === "AbortError" ? "Gemini (" + model + ") took too long to answer." : "Could not reach Google Gemini from this browser (check your connection or ad-blocker).", true);
+      err.network = !(e && e.name === "AbortError");
+      throw err;
     } finally { clearTimeout(timer); }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = (data.error && data.error.message) || ("HTTP " + res.status);
-      const e = geminiFail("Gemini error " + res.status + ": " + msg, res.status === 429 || res.status >= 500);
+      const e = geminiFail("Gemini error " + res.status + " (" + model + "): " + msg, res.status === 429 || res.status >= 500);
       e.status = res.status;
-      e.modelMissing = res.status === 404 || /not found|not supported for generateContent|is not available/i.test(msg);
-      e.badKey = /API key not valid|API_KEY_INVALID|permission denied|PERMISSION_DENIED/i.test(msg);
+      e.modelMissing = res.status === 404 || /not found|not supported for generateContent|is not available|no longer available|deprecated/i.test(msg);
+      e.badKey = /API key not valid|API_KEY_INVALID|API key expired|PERMISSION_DENIED/i.test(msg);
+      e.geo = /location is not supported/i.test(msg);
+      e.schema = res.status === 400 && /schema|response_?mime|responseMimeType|Invalid JSON payload|thinking/i.test(msg);
       throw e;
     }
     const cand = data.candidates && data.candidates[0];
     const parts = (cand && cand.content && cand.content.parts) || [];
     const text = parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim();
-    if (!text) throw geminiFail("Gemini returned no text" + (cand && cand.finishReason ? " (" + cand.finishReason + ")" : "") + ".", true);
+    if (!text) {
+      const why = (cand && cand.finishReason) || (data.promptFeedback && data.promptFeedback.blockReason) || "";
+      throw geminiFail("Gemini (" + model + ") returned no text" + (why ? " (" + why + ")" : "") + ".", true);
+    }
     return text;
   }
-  // Tries the saved/working model, then gemini-2.5-flash, then the app default; retries 429/503 once; caches the winner.
-  async function geminiGenerate(parts, system, timeoutMs) {
-    const key = geminiKey();
+  // Every browser-side Gemini call goes through here: discovered models in order, and a 404 / 429 / 5xx / timeout moves to the next model.
+  async function geminiGenerate(parts, system, opts) {
+    opts = opts || {};
+    const key = opts.key || geminiKey();
     if (!key) throw geminiFail("No Gemini API key is saved in Vision key settings.");
-    const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], generationConfig: { temperature: 0 } };
+    const purpose = opts.purpose || "fast";
+    const gen = { temperature: opts.temperature === undefined ? 0 : opts.temperature };
+    if (opts.json) { gen.responseMimeType = "application/json"; if (opts.schema) gen.responseSchema = opts.schema; }
+    if (opts.maxTokens) gen.maxOutputTokens = opts.maxTokens;
+    const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], generationConfig: gen };
+    const models = await geminiModelOrder(key, purpose);
     let lastErr = null;
-    for (const model of geminiModels()) {
+    for (const model of models) {
+      let b = body;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const text = await geminiOnce(model, key, body, timeoutMs || 30000);
-          store.set("mathematica_gemini_ok_model", model);
-          return text;
+          if (opts.onModel) opts.onModel(model);
+          const text = await geminiOnce(model, key, b, opts.timeoutMs || 30000);
+          store.set(purpose === "reason" ? "mathematica_gemini_ok_reason" : "mathematica_gemini_ok_model", model);
+          return { text, model };
         } catch (e) {
           lastErr = e;
           if (e.badKey) throw geminiFail("Gemini rejected the API key. Open Vision key settings and paste a valid key from aistudio.google.com.");
-          if (e.retryable && attempt === 0) { await new Promise((r) => setTimeout(r, 1500)); continue; }
+          if (e.geo) throw geminiFail("Google says the Gemini API is not available in your current location (" + e.message + ").");
+          // A model that rejects the JSON schema gets one plain-JSON retry.
+          if (e.schema && b.generationConfig.responseSchema) { b = JSON.parse(JSON.stringify(body)); delete b.generationConfig.responseSchema; continue; }
+          if (e.network && attempt === 0) { await new Promise((r) => setTimeout(r, 1200)); continue; }
           break;
         }
       }
-      if (!(lastErr && (lastErr.modelMissing || lastErr.retryable))) break; // a busy or unknown model moves on to the next one
-      if (lastErr.modelMissing && store.get("mathematica_gemini_ok_model") === model) store.del("mathematica_gemini_ok_model");
+      if (!(lastErr && (lastErr.modelMissing || lastErr.retryable))) break;
+      if (lastErr.modelMissing) {
+        // A retired / unknown model is skipped for the rest of the session.
+        if (store.get("mathematica_gemini_ok_model") === model) store.del("mathematica_gemini_ok_model");
+        if (store.get("mathematica_gemini_ok_reason") === model) store.del("mathematica_gemini_ok_reason");
+        sess.set("mathematica_gemini_missing", ((sess.get("mathematica_gemini_missing") || "") + "," + model).replace(/^,/, ""));
+      }
     }
-    if (lastErr && lastErr.retryable) throw geminiFail("Every Gemini model is busy right now (" + lastErr.message + "). Press Retry Vision Scan in a minute.", true);
+    if (lastErr && lastErr.retryable) throw geminiFail("Every available Gemini model is busy or rate-limited right now (" + lastErr.message + "). Try again in a minute.", true);
     throw lastErr || geminiFail("Gemini did not answer.");
   }
-  async function translateWithGemini(raw) {
-    const out = QN.sanitizeLlm(await geminiGenerate([{ text: String(raw).slice(0, 2000) }], TRANSLATOR_PROMPT, 25000));
-    if (!out || /^none$/i.test(out)) throw geminiFail("Gemini could not turn this into a math command.");
-    return out;
+  async function geminiJSON(parts, system, schema, opts) {
+    const r = await geminiGenerate(parts, system, Object.assign({ json: true, schema }, opts || {}));
+    const obj = QN.parseJsonLoose(r.text);
+    if (!obj) throw geminiFail("Gemini (" + r.model + ") did not return valid JSON.", true);
+    obj._model = r.model;
+    return obj;
   }
+  function normalizeCls(o, raw) {
+    const opts = Array.isArray(o.options) ? o.options.filter((x) => x && x.label && x.text).map((x) => ({ label: String(x.label).replace(/[^A-Za-z0-9]/g, "").toUpperCase(), text: String(x.text) })) : [];
+    let q = o.canonical_backend_query;
+    q = q === null || q === undefined || /^\s*(?:null|none|n\/a)?\s*$/i.test(String(q)) ? "" : QN.sanitizeLlm(String(q));
+    const type = PROBLEM_TYPES.includes(o.problem_type) ? o.problem_type : (opts.length ? "MCQ" : q ? "COMPUTATIONAL" : "THEORETICAL_PROOF");
+    return { statement: String(o.cleaned_statement || o.transcribed_problem || raw || "").trim(), type, module: QN.moduleId(o.target_module),
+             moduleName: o.target_module || "", query: q, options: opts, model: o._model };
+  }
+  // Part 3: classify + translate typed text.
+  async function classifyWithGemini(raw) {
+    const o = await geminiJSON([{ text: String(raw).slice(0, 6000) }], CLASSIFY_PROMPT, CLASSIFY_SCHEMA, { timeoutMs: 35000 });
+    return normalizeCls(o, raw);
+  }
+  // Part 2: read an image.
   async function geminiVision(dataUrl) {
     const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl);
     if (!m) throw geminiFail("The image could not be encoded.");
-    const out = QN.sanitizeLlm(await geminiGenerate([{ inline_data: { mime_type: m[1], data: m[2] } }, { text: "Extract the math problem as one canonical solver command." }], VISION_PROMPT, 40000));
-    if (!out || /^none$/i.test(out)) throw geminiFail("No math problem was found in the image. Try a closer, sharper crop.");
-    return out;
+    const o = await geminiJSON([{ inline_data: { mime_type: m[1], data: m[2] } }, { text: "Transcribe and classify the mathematics problem in this image." }], VISION_PROMPT, VISION_SCHEMA, { timeoutMs: 60000 });
+    const cls = normalizeCls(o, "");
+    if (!cls.statement || /^none\.?$/i.test(cls.statement)) throw geminiFail("No math problem was found in the image. Try a closer, sharper crop.");
+    return cls;
+  }
+  // Stage B: the reasoning / proof engine.
+  async function reasonWithGemini(cls, raw, anchor, onModel) {
+    let prompt = "PROBLEM (" + cls.type.replace(/_/g, " ").toLowerCase() + ", module " + (cls.moduleName || "unknown") + "):\n" + (cls.statement || raw);
+    if (raw && cls.statement && raw.trim() !== cls.statement.trim()) prompt += "\n\nORIGINAL INPUT:\n" + raw;
+    if (cls.options && cls.options.length) prompt += "\n\nOPTIONS:\n" + cls.options.map((o) => "(" + o.label + ") " + o.text).join("\n");
+    if (anchor) prompt += "\n\nVERIFIED SYMBOLIC RESULT (SymPy/mpmath, independently checked) for `" + anchor.query + "`: " + anchor.answer + (anchor.numeric ? "  (≈ " + anchor.numeric + ")" : "");
+    const o = await geminiJSON([{ text: prompt.slice(0, 12000) }], REASON_PROMPT, REASON_SCHEMA, { timeoutMs: 150000, purpose: "reason", temperature: 0.1, onModel });
+    return o;
+  }
+  // Test Key button: validates the key from this browser and names the model that answers.
+  async function testGeminiKey(key) {
+    const list = await discoverGeminiModels(key, true);
+    const r = await geminiGenerate([{ text: "Reply with the single word OK." }], "Connectivity test. Reply OK.", { key, timeoutMs: 20000 });
+    return { model: r.model, count: list.length };
   }
 
   const state = { subject: null, chats: {}, busy: false, image: null, ocrBusy: false, pendingScan: false, serverVision: "none", inspected: null };
@@ -1812,12 +2124,72 @@
     return out;
   }
 
+  // Opens Vision key settings and highlights it when a question needs the AI layer and no Gemini key is saved.
+  function promptForKey(why) {
+    if ($("key-pop").hidden) $("key-btn").click();
+    const pop = $("key-pop");
+    pop.classList.remove("attn"); void pop.offsetWidth; pop.classList.add("attn");
+    const s = $("key-state"); s.textContent = why; s.className = "key-state err";
+  }
+
+  // Computational MCQ: which option(s) equal the verified result? SymPy evaluates each option numerically first; Gemini compares otherwise.
+  async function matchOptions(d, options, setTitle) {
+    const target = QN.resultNumber(d);
+    let rows = options.map((o) => ({ label: o.label, text: o.text, status: "skip" }));
+    if (target !== null) {
+      setTitle("Checking options with SymPy");
+      rows = await Promise.all(options.map(async (o) => {
+        const expr = QN.clean(o.text.replace(/\$/g, " "));
+        if (!expr || QN.isProse(expr) || /[=<>]/.test(expr)) return { label: o.label, text: o.text, status: "skip" };
+        const r = await api("/api/chat", { message: expr, subject: "algebra" });
+        const v = r.ok ? QN.resultNumber(r) : null;
+        if (v === null) return { label: o.label, text: o.text, status: "skip" };
+        return { label: o.label, text: o.text, value: v, status: QN.numClose(v, target) ? "match" : "nomatch", how: "SymPy value ≈ " + v };
+      }));
+      const correct = rows.filter((r) => r.status === "match").map((r) => r.label);
+      if (correct.length) return { rows, correct, method: "symbolic" };
+    }
+    if (!geminiKey()) return rows.some((r) => r.status !== "skip") ? { rows, correct: [], method: "symbolic" } : null;
+    setTitle("Matching options to the verified result");
+    try {
+      const o = await geminiJSON([{ text: "VERIFIED RESULT (SymPy/mpmath, ground truth): " + (d.answer_text || d.answer_latex || "") +
+          (d.numeric_value ? "  (≈ " + d.numeric_value + ")" : "") + "\nQUESTION: " + (d._raw || "") +
+          "\nOPTIONS:\n" + options.map((x) => "(" + x.label + ") " + x.text).join("\n") }],
+        "Decide which MCQ options are mathematically equal to (or correctly describe) the VERIFIED RESULT. Simplify each option exactly; do not re-solve the problem. " +
+        "Return JSON {\"matches\":[{\"label\":\"A\",\"matches\":true,\"reason\":\"...\"}]} covering every option; reasons are short, LaTeX in $...$.",
+        { type: "OBJECT", properties: { matches: { type: "ARRAY", items: { type: "OBJECT", properties: { label: { type: "STRING" }, matches: { type: "BOOLEAN" }, reason: { type: "STRING" } }, required: ["label", "matches", "reason"] } } }, required: ["matches"] },
+        { timeoutMs: 30000 });
+      const by = {};
+      (o.matches || []).forEach((m) => { by[String(m.label).replace(/[^A-Za-z]/g, "").toUpperCase()] = m; });
+      rows = rows.map((r) => {
+        if (r.status === "match" || r.status === "nomatch") return r;
+        const m = by[r.label];
+        return m ? Object.assign({}, r, { status: m.matches ? "match" : "nomatch", how: "Gemini (" + o._model + "): " + (m.reason || "") }) : r;
+      });
+      return { rows, correct: rows.filter((r) => r.status === "match").map((r) => r.label), method: "gemini", model: o._model };
+    } catch (e) { return rows.some((r) => r.status !== "skip") ? { rows, correct: [], method: "symbolic" } : null; }
+  }
+
+  // Stage B extra rigour: the key computations the reasoning engine names are re-run through SymPy.
+  async function crossCheck(list) {
+    const checks = (Array.isArray(list) ? list : []).filter((c) => c && c.command).slice(0, 3);
+    return Promise.all(checks.map(async (c) => {
+      const cmd = QN.sanitizeLlm(String(c.command)) || String(c.command);
+      const exp = QN.numberOf(c.expected_value);
+      const det = QN.detectSubject(cmd);
+      const r = await api("/api/chat", { message: cmd, subject: det ? det.id : "algebra" });
+      const got = r.ok ? QN.resultNumber(r) : null;
+      const status = got === null || exp === null ? "unchecked" : QN.numClose(got, exp) ? "match" : "mismatch";
+      return { command: cmd, expected: c.expected_value, got: r.ok ? (r.numeric_value || r.answer_text || "") : "", status, verified: !!(r.verification && r.verification.verified) };
+    }));
+  }
+
   async function send(preset, opts) {
     opts = opts || {};
     const text = (preset !== undefined ? preset : input.value).trim();
     if (state.busy) return;
     if (!text) {
-      if (state.ocrBusy) setImageStatus("Still reading the image… the extracted problem will appear in the box.", "");
+      if (state.ocrBusy) setImageStatus("Still reading the image… the extracted problem will appear in the chat.", "");
       input.focus();
       return;
     }
@@ -1826,10 +2198,12 @@
     $("send-btn").disabled = true;
     let subject = state.subject;
     const userNode = el("div", "msg-user");
-    if (state.image && preset === undefined) {
-      const img = el("img"); img.src = state.image; img.alt = "Attached image"; userNode.appendChild(img);
-    }
-    userNode.appendChild(el("div", "txt", text));
+    const shownImage = opts.image || (state.image && preset === undefined ? state.image : null);
+    if (shownImage) { const img = el("img"); img.src = shownImage; img.alt = "Attached image"; userNode.appendChild(img); }
+    if (opts.cls) {
+      userNode.appendChild(el("div", "read-label", "Read from image"));
+      const t = el("div", "txt rich"); richText(t, text); userNode.appendChild(t);
+    } else userNode.appendChild(el("div", "txt", text));
     const replyNode = el("div", "reply");
     const L = makeLoader("solve", "Solving symbolically");
     L.timers.push(setTimeout(() => setStage(L, 1), 380), setTimeout(() => setStage(L, 2), 1300));
@@ -1842,70 +2216,112 @@
     if (preset === undefined) { input.value = ""; autoGrow(); }
     clearImage();
     const t0 = performance.now();
+    const setTitle = (t) => { L.titleNode.textContent = t; };
 
-    // Two-layer normalization. Worded LaTeX questions go to the backend's own reader untouched first.
     const key = geminiKey();
     const cleaned = QN.clean(text) || text;
+    const localOpts = QN.extractOptions(text);
     const tried = new Set();
-    let query, via = opts.source === "vision" ? "vision" : "", translateErr = "", routedFrom = "";
-    const route = (q, viaAi) => {
-      const to = QN.routeTarget(q, subject, viaAi);
-      if (to && byId[to]) { routedFrom = routedFrom || subject; moveToSubject([entryUser, entryReply], subject, to); subject = to; }
+    let cls = opts.cls || null, A = null, via = cls ? "vision" : "", aiErr = "", routedFrom = "";
+    const moveTo = (to) => {
+      if (to && byId[to] && to !== subject) { routedFrom = routedFrom || subject; moveToSubject([entryUser, entryReply], subject, to); subject = to; }
     };
     const ask = (q) => { tried.add(q); return api("/api/chat", { message: q, subject: subject }); };
-    const translate = async () => {
-      L.titleNode.textContent = "Interpreting with Gemini";
-      try { return await translateWithGemini(text); }
-      catch (e) { translateErr = e && e.message ? e.message : String(e); return ""; }
-      finally { L.titleNode.textContent = "Solving symbolically"; }
+    const parserFail = (d) => !d.ok && QN.isParserError(d.error);
+    // Stage A: the SymPy/mpmath backend with its deterministic retries (cleaned text, nested integrals/limits).
+    const solveSymbolic = async (first, alts) => {
+      setTitle("Solving symbolically");
+      let q = first, d = await ask(first);
+      for (const alt of alts) {
+        if (!parserFail(d)) break;
+        if (!alt || tried.has(alt)) continue;
+        const d2 = await ask(alt);
+        if (d2.ok) { d = d2; q = alt; }
+      }
+      if (parserFail(d)) {
+        for (const cand of [q, ...tried]) {
+          const c = QN.splitComposite(cand);
+          if (!c) continue;
+          setTitle("Solving the inner integral");
+          const d4 = await solveComposite(c, subject);
+          if (d4) { d = d4; q = cand; break; }
+        }
+      }
+      return { d, q, ms: 0 };
     };
 
+    // Part 3 fast path: clean canonical math (and worded LaTeX, which the backend's own reader handles) goes straight to SymPy.
     const advanced = QN.advancedTrigger(text);
-    if (advanced) query = text;
-    else if (key && QN.isProse(cleaned)) {
-      const t = await translate();
-      if (t) { query = t; via = "gemini"; } else query = cleaned;
-    } else query = cleaned;
-    route(query, !!via);
-    let data = await ask(query);
-    const parserFail = (d) => !d.ok && QN.isParserError(d.error);
-    // Retry 1: the deterministic cleanup (or the raw text, if Gemini's command was rejected).
-    if (parserFail(data)) {
-      const alt = cleaned;
-      if (alt && !tried.has(alt)) {
-        const d2 = await ask(alt);
-        if (d2.ok) { data = d2; query = alt; via = via === "vision" ? "vision" : ""; }
+    if (!cls && (advanced || !QN.isProse(cleaned) || !key)) {
+      const first = advanced ? text : cleaned;
+      QN.routeTarget(first, subject, false) && moveTo(QN.routeTarget(first, subject, false));
+      const tA = performance.now();
+      A = await solveSymbolic(first, [cleaned]);
+      A.ms = performance.now() - tA;
+    }
+    // Smart path: Gemini (browser-direct) classifies and translates anything the fast path did not solve.
+    if (!(A && A.d.ok) && !cls && key) {
+      setTitle("Understanding with Gemini");
+      try { cls = await classifyWithGemini(text); via = "gemini"; }
+      catch (e) { aiErr = e && e.message ? e.message : String(e); }
+    }
+    if (cls) {
+      const det = cls.query ? QN.detectSubject(cls.query) : null;
+      moveTo(cls.module || (det && det.id));
+      if (cls.query && !(A && A.d.ok) && !tried.has(cls.query)) {
+        const tA = performance.now();
+        A = await solveSymbolic(cls.query, [QN.clean(cls.query)]);
+        A.ms = performance.now() - tA;
       }
     }
-    // Retry 2: the browser-side Gemini translator, then auto-submit its command.
-    if (parserFail(data) && key && via !== "gemini") {
-      const t = await translate();
-      if (t && !tried.has(t)) {
-        route(t, true);
-        const d3 = await ask(t);
-        if (d3.ok || !data.ok) { data = d3; query = t; via = "gemini"; }
-      }
+    const aOk = !!(A && A.d.ok);
+    const options = cls && cls.options.length ? cls.options : localOpts ? localOpts.options : [];
+    const type = cls ? cls.type : localOpts ? "MCQ" : QN.needsReasoning(text) ? "THEORETICAL_PROOF" : "COMPUTATIONAL";
+    if (aOk) { A.d._raw = text; }
+    let mcq = null;
+    if (aOk && options.length) mcq = await matchOptions(A.d, options, setTitle);
+    // Stage B: proofs, MCQs and word problems that are not one calculation, and anything Stage A could not solve.
+    const runB = key && (!aOk || type === "THEORETICAL_PROOF" || (options.length && !(mcq && mcq.correct.length)));
+    let B = null, bErr = "";
+    if (runB) {
+      const c = cls || { statement: text, type, module: null, moduleName: byId[subject].name, query: "", options };
+      setTitle("Reasoning engine");
+      try {
+        const anchor = aOk ? { query: A.q, answer: A.d.answer_text || A.d.answer_latex || "", numeric: A.d.numeric_value || "" } : null;
+        const r = await reasonWithGemini(c, text, anchor, (m) => setTitle("Reasoning engine · " + m));
+        setTitle("Cross-checking with SymPy");
+        const checks = await crossCheck(r.symbolic_checks);
+        B = { r, model: r._model, checks, cls: c };
+      } catch (e) { bErr = e && e.message ? e.message : String(e); }
     }
-    // Retry 3: an integral or limit nested in a bigger expression is solved piece by piece.
-    if (parserFail(data)) {
-      for (const cand of [query, ...tried]) {
-        const c = QN.splitComposite(cand);
-        if (!c) continue;
-        L.titleNode.textContent = "Solving the inner integral";
-        const d4 = await solveComposite(c, subject);
-        L.titleNode.textContent = "Solving symbolically";
-        if (d4) { data = d4; query = cand; break; }
-      }
+
+    let data;
+    if (B) {
+      data = { ok: true, mode: "reasoning", kind_label: "Reasoning engine · " + (B.cls.type || "").replace(/_/g, " ").toLowerCase(), reasoning: B,
+               anchor: aOk ? A.d : null, anchorQuery: aOk ? A.q : "", anchorMs: aOk ? A.ms : 0, mcq };
+    } else if (A) {
+      data = A.d;
+      if (mcq) data.mcq = mcq;
+      if (aOk) data._stageMs = A.ms;
+      if (!aOk && bErr) data._reasonErr = bErr;
+    } else {
+      data = { ok: false, error: aiErr || bErr || "This question needs the AI reasoning layer." };
     }
     data._ms = performance.now() - t0;
-    data._query = query;
+    data._query = A ? A.q : "";
     data._raw = text;
-    if (query !== text || via === "vision") data._interp = { expr: query, via: via || "cleaner", from: routedFrom ? byId[routedFrom].name : "" };
-    if (!data.ok && !key && QN.isProse(cleaned)) data._needKey = true;
-    if (!data.ok && translateErr) data._translateErr = translateErr;
+    data._cls = cls;
+    if (A && (A.q !== text || via === "vision")) data._interp = { expr: A.q, via: via || "cleaner", from: routedFrom ? byId[routedFrom].name : "" };
+    else if (cls) data._interp = { expr: cls.type.replace(/_/g, " ").toLowerCase() + " · no single symbolic command, solved by the reasoning engine", via: via || "gemini", from: routedFrom ? byId[routedFrom].name : "" };
+    if (!data.ok && aiErr) data._translateErr = aiErr;
+    if (!data.ok && !key && (QN.isProse(cleaned) || QN.needsReasoning(text))) {
+      data._needKey = true;
+      promptForKey("Add your Gemini API key to solve plain-English questions, proofs and MCQs. It is called straight from your browser.");
+    }
     stopLoader(L);
     replyNode.innerHTML = "";
-    renderReply(replyNode, data, entryReply);
+    if (data.mode === "reasoning") renderReasoning(replyNode, data, entryReply);
+    else renderReply(replyNode, data, entryReply);
     if (state.subject === subject) {
       renderInspector(entryReply);
       if (entryReply.afterMount) entryReply.afterMount();
@@ -1916,6 +2332,165 @@
     state.busy = false;
     $("send-btn").disabled = false;
     if (state.subject === subject) input.focus();
+  }
+
+  // ---------- Markdown-lite + LaTeX renderer for reasoning output and image transcriptions (DOM only, no innerHTML of model text) ----------
+  function mathInline(latex, display) {
+    const n = el(display ? "div" : "span", display ? "math" : "math-i");
+    if (katexReady() && renderMath(n, latex, !!display)) return n;
+    n.textContent = (display ? "" : "") + latex; n.classList.add("mono");
+    if (!katexReady()) pendingMath.push([n, latex, !!display]);
+    return n;
+  }
+  function inlineInto(parent, s) {
+    const re = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
+    let i = 0, m;
+    while ((m = re.exec(s))) {
+      if (m.index > i) parent.appendChild(document.createTextNode(s.slice(i, m.index)));
+      if (m[1] || m[2]) parent.appendChild(mathInline((m[1] || m[2]).trim(), true));
+      else if (m[3] || m[4]) parent.appendChild(mathInline((m[3] || m[4]).trim(), false));
+      else if (m[5]) { const b = el("b"); inlineInto(b, m[5]); parent.appendChild(b); }
+      else if (m[6]) parent.appendChild(el("code", "", m[6]));
+      i = re.lastIndex;
+    }
+    if (i < s.length) parent.appendChild(document.createTextNode(s.slice(i)));
+  }
+  function richText(node, src) {
+    const text = String(src || "").replace(/\r/g, "");
+    // Keep $$...$$ blocks whole even when they span lines.
+    const blocks = [];
+    text.split(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\])/).forEach((chunk, k) => {
+      if (k % 2) { blocks.push({ math: chunk }); return; }
+      chunk.split(/\n/).forEach((ln) => blocks.push({ line: ln }));
+    });
+    let list = null, para = null;
+    const flush = () => { list = null; para = null; };
+    blocks.forEach((b) => {
+      if (b.math) { flush(); node.appendChild(mathInline(b.math.replace(/^\$\$|\$\$$|^\\\[|\\\]$/g, "").trim(), true)); return; }
+      const ln = b.line;
+      if (!ln.trim()) { flush(); return; }
+      let m;
+      if ((m = /^\s*#{1,6}\s+(.*)$/.exec(ln))) { flush(); const h = el("div", "rt-h"); inlineInto(h, m[1]); node.appendChild(h); return; }
+      if ((m = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(ln))) {
+        const ordered = /^\s*\d/.test(ln);
+        if (!list || list.ordered !== ordered) { list = el(ordered ? "ol" : "ul", "rt-list"); list.ordered = ordered; node.appendChild(list); para = null; }
+        const li = el("li"); inlineInto(li, m[1]); list.appendChild(li); return;
+      }
+      list = null;
+      if (!para) { para = el("p", "rt-p"); node.appendChild(para); } else para.appendChild(document.createElement("br"));
+      inlineInto(para, ln);
+    });
+    return node;
+  }
+
+  // MCQ option check under a verified symbolic answer.
+  function mcqSection(mcq, title) {
+    const sec = el("div", "sec");
+    sec.appendChild(el("div", "sec-label", title || "Option check"));
+    const t = el("div", "opt-grid");
+    mcq.rows.forEach((r) => {
+      const row = el("div", "opt-row " + r.status);
+      row.appendChild(el("span", "opt-l", "(" + r.label + ")"));
+      const body = el("div", "opt-b");
+      const tx = el("div", "opt-t"); inlineInto(tx, r.text); body.appendChild(tx);
+      if (r.how) { const h = el("div", "opt-how"); inlineInto(h, r.how); body.appendChild(h); }
+      row.append(body, el("span", "opt-v", r.status === "match" ? "✓ CORRECT" : r.status === "nomatch" ? "✗" : "—"));
+      t.appendChild(row);
+    });
+    sec.appendChild(t);
+    const verdict = mcq.correct.length ? "Correct option" + (mcq.correct.length > 1 ? "s" : "") + ": " + mcq.correct.map((c) => "(" + c + ")").join(", ") : "No option matched the verified result.";
+    sec.appendChild(el("div", "opt-verdict", verdict + (mcq.method === "symbolic" ? " · matched numerically by SymPy" : mcq.method === "gemini" ? " · matched against the verified result by Gemini" : "")));
+    return sec;
+  }
+
+  // Stage B card: distinct "reasoning" badge, never the green verified one.
+  function renderReasoning(node, d, entry) {
+    entry.data = d;
+    const B = d.reasoning, r = B.r;
+    const head = el("div", "reply-head");
+    const who = el("span", "who"); who.innerHTML = "MATHEMATICA <em>AI</em>";
+    const right = el("span", "right");
+    const insp = el("button", "inspect-btn", "Inspect ↗"); insp.type = "button"; insp.title = "Show this result in the inspector";
+    insp.addEventListener("click", () => renderInspector(entry));
+    right.append(el("span", "tag", kindText(d)), insp);
+    head.append(who, right);
+    node.appendChild(head);
+    if (d._interp) node.appendChild(interpNote(d._interp));
+    const s1 = el("div", "sec");
+    s1.appendChild(el("div", "sec-label", "Problem"));
+    const pr = el("div", "rich"); richText(pr, r.restated_problem || B.cls.statement); s1.appendChild(pr);
+    if (B.cls.options && B.cls.options.length && !/\(\s*[A-D]\s*\)/.test(r.restated_problem || "")) {
+      const ol = el("div", "rich opt-list"); B.cls.options.forEach((o) => { const p = el("div"); inlineInto(p, "(" + o.label + ") " + o.text); ol.appendChild(p); }); s1.appendChild(ol);
+    }
+    node.appendChild(s1);
+    // Answer box with the reasoning badge.
+    const matched = B.checks.filter((c) => c.status === "match").length, bad = B.checks.filter((c) => c.status === "mismatch").length;
+    const s2 = el("div", "sec"), ans = el("div", "answer reasoned" + (bad ? " unverified" : ""));
+    const strip = el("div", "meta-strip");
+    const lab = el("span", "vbadge"); lab.setAttribute("data-verified", "reasoned");
+    lab.textContent = "◆ AI REASONING ENGINE · NOT SYMBOLICALLY VERIFIED";
+    strip.append(lab, el("span", "m", B.model || "Gemini"), el("span", "m", "Confidence " + (r.confidence || "—")), el("span", "m", secs(d._ms || 0)));
+    if (B.checks.length) strip.appendChild(el("span", "m" + (bad ? " bad" : ""), matched + "/" + B.checks.length + " key steps SymPy-checked" + (bad ? " · " + bad + " mismatch" : "")));
+    ans.appendChild(strip);
+    if (r.final_answer_latex) ans.appendChild(mathNode(r.final_answer_latex));
+    if (r.final_answer) { const fa = el("div", "rich final"); richText(fa, r.final_answer); ans.appendChild(fa); }
+    const oks = (r.correct_options || []).map((x) => String(x).replace(/[^A-Za-z]/g, "").toUpperCase()).filter(Boolean);
+    if (oks.length) ans.appendChild(el("div", "opt-verdict big", "Correct option" + (oks.length > 1 ? "s" : "") + ": " + oks.map((c) => "(" + c + ")").join(", ")));
+    const note = el("div", "proof");
+    note.appendChild(el("b", "", "How this was produced: "));
+    note.appendChild(document.createTextNode("Gemini " + (B.model || "") + " solved this step by step, called directly from your browser. " +
+      (d.anchor ? "It builds on the symbolic result for `" + d.anchorQuery + "`, which SymPy computed" + (d.anchor.verification && d.anchor.verification.verified ? " and independently verified. " : ". ") : "") +
+      "Reasoning output is checked below but is not a machine-verified proof."));
+    ans.appendChild(note);
+    s2.appendChild(ans); node.appendChild(s2);
+    if (d.anchor) {
+      const sa = el("div", "sec"), box = el("div", "anchor");
+      const v = d.anchor.verification && d.anchor.verification.verified;
+      const st = el("div", "meta-strip"); const b2 = el("span", "vbadge"); b2.setAttribute("data-verified", v ? "true" : "false");
+      b2.textContent = v ? "✓ VERIFIED · SYMBOLIC ENGINE (SymPy/mpmath)" : "⚠ SYMBOLIC ENGINE · UNVERIFIED";
+      st.append(b2, el("span", "m", d.anchorQuery), el("span", "m", secs(d.anchorMs || 0)));
+      box.append(st, mathNode(d.anchor.answer_latex));
+      if (d.anchor.numeric_value) box.appendChild(el("div", "numeric", "≈ " + d.anchor.numeric_value));
+      sa.append(el("div", "sec-label", "Symbolic anchor"), box); node.appendChild(sa);
+    }
+    if (d.mcq) node.appendChild(mcqSection(d.mcq, "Option check against the symbolic result"));
+    // Steps
+    if (r.steps && r.steps.length) {
+      const s3 = el("div", "sec"), det = el("details", "steps"); det.open = true;
+      const sum = el("summary"); sum.append(el("span", "", (B.cls.type === "THEORETICAL_PROOF" ? "Formal proof" : "Step-by-step solution") + " · " + String(r.steps.length).padStart(2, "0") + " steps"), el("span", "chev"));
+      const ol = el("ol", "step-list");
+      if (r.approach) { const li = el("li"); const body = el("div"); body.appendChild(el("div", "step-title", "Strategy")); const t = el("div", "step-text rich"); richText(t, r.approach); body.appendChild(t); li.append(el("span", "step-n", "00"), body); ol.appendChild(li); }
+      r.steps.forEach((stp, i) => {
+        const li = el("li", i === r.steps.length - 1 ? "final" : ""), body = el("div");
+        body.appendChild(el("div", "step-title", stp.title || "Step " + (i + 1)));
+        const t = el("div", "step-text rich"); richText(t, stp.content || ""); body.appendChild(t);
+        li.append(el("span", "step-n", String(i + 1).padStart(2, "0")), body); ol.appendChild(li);
+      });
+      det.append(sum, ol); s3.appendChild(det); node.appendChild(s3);
+    }
+    // Option-by-option analysis
+    if (Array.isArray(r.option_analysis) && r.option_analysis.length) {
+      const rows = r.option_analysis.map((o) => ({ label: String(o.label || "").replace(/[^A-Za-z]/g, "").toUpperCase(), text: o.justification || "", status: o.verdict === "CORRECT" ? "match" : "nomatch" }));
+      const sec = mcqSection({ rows, correct: oks, method: "" }, "Option-by-option analysis");
+      sec.querySelectorAll(".opt-row .opt-v").forEach((n, k) => { n.textContent = rows[k].status === "match" ? "✓ CORRECT" : "✗ INCORRECT"; });
+      node.appendChild(sec);
+    }
+    // Verification checks
+    const vc = Array.isArray(r.verification_checks) ? r.verification_checks : [];
+    if (vc.length || B.checks.length) {
+      const sec = el("div", "sec"), det = el("details", "more"); det.open = true;
+      const sum = el("summary"); sum.append(el("span", "", "Verification checks"), el("span", "chev")); det.appendChild(sum);
+      const ul = el("div", "check-list");
+      vc.forEach((c) => { const row = el("div", "check " + (c.passed ? "pass" : "fail")); row.appendChild(el("span", "ck", c.passed ? "✓" : "✗")); const b = el("div"); const t = el("b"); inlineInto(t, c.check || ""); b.appendChild(t); const o = el("div"); inlineInto(o, c.outcome || ""); b.appendChild(o); row.appendChild(b); ul.appendChild(row); });
+      B.checks.forEach((c) => {
+        const row = el("div", "check " + (c.status === "match" ? "pass sym" : c.status === "mismatch" ? "fail" : "skip"));
+        row.appendChild(el("span", "ck", c.status === "match" ? "✓" : c.status === "mismatch" ? "✗" : "—"));
+        const b = el("div"); b.appendChild(el("b", "", "SymPy re-check: " + c.command));
+        b.appendChild(el("div", "", "claimed " + c.expected + " · SymPy gives " + (c.got || "no value") + (c.status === "match" ? (c.verified ? " · independently verified" : " · match") : c.status === "mismatch" ? " · MISMATCH" : "")));
+        row.appendChild(b); ul.appendChild(row);
+      });
+      det.appendChild(ul); sec.appendChild(det); node.appendChild(sec);
+    }
   }
 
   // ---------- reply rendering ----------
@@ -1956,9 +2531,10 @@
         const h = el("div", "hint"); h.append(document.createTextNode("Try something like: "), el("code", "", d.example));
         box.appendChild(h);
       }
-      if (d._translateErr) box.appendChild(el("div", "hint", "Gemini translator: " + d._translateErr));
+      if (d._translateErr) box.appendChild(el("div", "hint", "Gemini: " + d._translateErr));
+      if (d._reasonErr) box.appendChild(el("div", "hint", "Reasoning engine: " + d._reasonErr));
       if (d._needKey) {
-        box.appendChild(el("div", "hint", "Plain-English questions are translated by Gemini, straight from your browser. Add your free Gemini API key in Vision key settings, then press Solve again."));
+        box.appendChild(el("div", "hint", "Plain-English questions, proofs and MCQs are understood and solved by Gemini, straight from your browser. Add your free Gemini API key in Vision key settings, then press Solve again."));
         const b = el("button", "key-link", "Vision key settings"); b.type = "button";
         b.addEventListener("click", (e) => { e.stopPropagation(); if ($("key-pop").hidden) $("key-btn").click(); });
         box.appendChild(b);
@@ -1978,8 +2554,8 @@
     const strip = el("div", "meta-strip");
     const lab = el("span", "vbadge");
     lab.setAttribute("data-verified", ver.verified ? "true" : "false");
-    lab.textContent = ver.verified ? "✓ Independently verified" : "⚠ Unverified / numerical fallback";
-    strip.append(lab, el("span", "m", "SymPy + " + (ver.method || "PEV")), el("span", "m", secs(d._ms || 0)));
+    lab.textContent = ver.verified ? "✓ VERIFIED · SYMBOLIC ENGINE (SymPy/mpmath)" : "⚠ SYMBOLIC ENGINE · UNVERIFIED / NUMERICAL FALLBACK";
+    strip.append(lab, el("span", "m", "Check: " + (ver.method || "PEV")), el("span", "m", secs(d._ms || 0)));
     ans.append(strip, mathNode(d.answer_latex));
     if (d.general_latex) { const g = el("div", "general"); g.append(document.createTextNode("General solution: ")); g.appendChild(mathNode(d.general_latex, false)); ans.appendChild(g); }
     if (d.numeric_value) ans.appendChild(el("div", "numeric", "≈ " + d.numeric_value));
@@ -1988,6 +2564,7 @@
     proof.appendChild(document.createTextNode(ver.details || ""));
     ans.appendChild(proof);
     s2.appendChild(ans); node.appendChild(s2);
+    if (d.mcq) node.appendChild(mcqSection(d.mcq, "Option check against the verified result"));
     // 3. Steps
     const addSteps = () => { if (d.steps && d.steps.length) {
       const s3 = el("div", "sec"), det = el("details", "steps");
@@ -2106,7 +2683,8 @@
       const ul = el("ul", "tip-list");
       [["Exact first", "SymPy computes a symbolic answer with truthful steps."],
        ["Independent re-check", "verifier.py re-checks it a different way: PEV random points on both signs of x, SciPy/mpmath quadrature, NumPy linear algebra or substitution."],
-       ["Honest badges", "Only answers that pass get the green ✓ badge; anything else is marked ⚠ unverified."]].forEach(([k, v]) => {
+       ["Honest badges", "Only answers that pass get the green ✓ badge; anything else is marked ⚠ unverified."],
+       ["Reasoning engine", "Proofs, theory MCQs and word problems that are not one calculation are solved step by step by Gemini, straight from your browser, and marked ◆ Reasoned, never ✓ Verified."]].forEach(([k, v]) => {
         const li = el("li"); li.append(el("b", "", k + ". "), document.createTextNode(v)); ul.appendChild(li);
       });
       b2.appendChild(ul);
@@ -2123,6 +2701,30 @@
     $("insp-coords").textContent = (d.ok ? kindText(d) : "Error").toUpperCase() + " · " + secs(d._ms || 0);
     const g = el("div", "insp-graph"); g.id = "insp-graph";
     body.appendChild(g);
+    if (d.mode === "reasoning") {
+      const B = d.reasoning, r = B.r;
+      const matched = B.checks.filter((c) => c.status === "match").length, bad = B.checks.filter((c) => c.status === "mismatch").length;
+      const st = el("div", "insp-status reasoned" + (bad ? " warn" : ""));
+      const sw = el("div"); sw.append(el("div", "small", "Universal reasoning engine · Gemini"), el("div", "big", bad ? "⚠ Check mismatch" : "◆ Reasoned"));
+      st.appendChild(sw);
+      const [pv, bv] = panel("Reasoning engine", "NOT SYMBOLICALLY VERIFIED");
+      bv.append(kvm([["Engine", "Gemini " + (B.model || ""), true], ["Problem type", (B.cls.type || "").replace(/_/g, " "), true], ["Module", B.cls.moduleName || byId[state.subject].name, false],
+                     ["Confidence", r.confidence || "", true], ["Self-checks", (r.verification_checks || []).filter((c) => c.passed).length + "/" + (r.verification_checks || []).length + " passed", true],
+                     ["SymPy re-checks", B.checks.length ? matched + "/" + B.checks.length + " match" + (bad ? ", " + bad + " mismatch" : "") : "none offered", true],
+                     ["Correct options", (r.correct_options || []).join(", "), true], ["Total time", secs(d._ms || 0), true]]));
+      bv.appendChild(el("p", "", "Stage B answers come from step-by-step AI reasoning, called from your browser. They carry this badge instead of the green verified badge, which only SymPy/mpmath results with an independent check receive."));
+      body.append(st, pv);
+      if (d.anchor) {
+        const v = d.anchor.verification && d.anchor.verification.verified;
+        const [pa, ba] = panel("Symbolic anchor · Stage A", v ? "VERIFIED" : "UNVERIFIED");
+        ba.append(kvm([["Query", d.anchorQuery, true], ["Method", d.anchor.verification ? d.anchor.verification.method : "", true], ["Time", secs(d.anchorMs || 0), true]]));
+        ba.appendChild(mathNode(d.anchor.answer_latex));
+        body.appendChild(pa);
+      }
+      if (r.final_answer_latex) { const [pa, ba] = panel("Answer"); ba.appendChild(mathNode(r.final_answer_latex)); body.appendChild(pa); }
+      placeGraphs();
+      return;
+    }
     if (!d.ok) {
       const st = el("div", "insp-status err"); st.append(el("span", "big", "Could not solve"));
       const [p, b] = panel("Parser message");
@@ -2135,11 +2737,11 @@
     }
     const ver = d.verification || { verified: false, details: "No independent check is available for this answer." };
     const st = el("div", "insp-status" + (ver.verified ? "" : " warn"));
-    const sw = el("div"); sw.append(el("div", "small", ver.verified ? "PEV · independent check" : "Numerical fallback"), el("div", "big", ver.verified ? "✓ Verified" : "⚠ Unverified"));
+    const sw = el("div"); sw.append(el("div", "small", ver.verified ? "Verified · Symbolic engine (SymPy/mpmath)" : "Symbolic engine · numerical fallback"), el("div", "big", ver.verified ? "✓ Verified" : "⚠ Unverified"));
     st.appendChild(sw);
     const [pv, bv] = panel("Verification", ver.verified ? "PASS" : "CHECK");
     bv.append(kvm([["Method", ver.method, true], ["Max error", ver.max_error === undefined || ver.max_error === null ? "" : Number(ver.max_error).toExponential(2), true],
-                   ["Solve time", secs(d._ms || 0), true]]));
+                   ["Engine time", d._stageMs ? secs(d._stageMs) : "", true], ["Total time", secs(d._ms || 0), true]]));
     bv.appendChild(el("p", "", ver.details || ""));
     const [pm, bm] = panel("Result metadata");
     bm.append(kvm([["Kind", kindText(d), false], ["Query", d._query, true], ["Steps", d.steps ? String(d.steps.length).padStart(2, "0") : "", true],
@@ -2151,6 +2753,14 @@
       const [pa, ba] = panel("Answer"); ba.appendChild(mathNode(d.answer_latex)); body.appendChild(pa);
     }
     body.append(pv, pm);
+    if (d.mcq) {
+      const [pq, bq] = panel("MCQ option check", d.mcq.correct.length ? "(" + d.mcq.correct.join("), (") + ")" : "NO MATCH");
+      const dl = el("dl", "kvm");
+      d.mcq.rows.forEach((r) => { const dd = el("dd"); inlineInto(dd, (r.status === "match" ? "✓ " : r.status === "nomatch" ? "✗ " : "— ") + r.text); dl.append(el("dt", "", "(" + r.label + ")"), dd); });
+      bq.appendChild(dl);
+      bq.appendChild(el("p", "", d.mcq.method === "symbolic" ? "Each option was evaluated by SymPy and compared numerically with the verified answer." : "Options were compared with the verified answer by Gemini."));
+      body.appendChild(pq);
+    }
     const props = (d.properties || []).slice(0, 10);
     if (props.length) { const [pp, bp] = panel("Properties"); bp.appendChild(kvTable(props)); body.appendChild(pp); }
     placeGraphs();
@@ -2326,10 +2936,18 @@
     }
     const img = new Image();
     img.onload = () => {
+      URL.revokeObjectURL(img.src);
+      // Small PNG/JPEG/WEBP files go to Gemini untouched (best for handwriting); anything over 3 MB, huge or another format is re-encoded.
+      if (file.size <= MAX_RAW_BYTES && /^image\/(png|jpe?g|webp)$/.test(file.type) && Math.max(img.naturalWidth, img.naturalHeight) <= 4096) {
+        const fr = new FileReader();
+        fr.onload = () => scanDataUrl(String(fr.result));
+        fr.onerror = () => { $("img-strip").hidden = false; setImageStatus("That image could not be read.", "err"); };
+        fr.readAsDataURL(file);
+        return;
+      }
       const c = document.createElement("canvas");
       c.width = img.naturalWidth; c.height = img.naturalHeight;
       c.getContext("2d").drawImage(img, 0, 0);
-      URL.revokeObjectURL(img.src);
       scanCanvas(c);
     };
     img.onerror = () => { $("img-strip").hidden = false; setImageStatus("That image could not be opened.", "err"); };
@@ -2345,17 +2963,27 @@
     ctx.drawImage(canvas, 0, 0, c.width, c.height);
     return c;
   }
-  function toJpeg(canvas) {
+  function toJpeg(canvas, quality) {
     const c = document.createElement("canvas");
     c.width = canvas.width; c.height = canvas.height;
     const ctx = c.getContext("2d");
     ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(canvas, 0, 0);
-    return c.toDataURL("image/jpeg", 0.85);
+    return c.toDataURL("image/jpeg", quality || 0.9);
+  }
+  // Base64 length -> bytes. Keep stepping quality / size down until the upload is under 3 MB.
+  function dataUrlBytes(u) { const i = u.indexOf(","); return Math.floor((u.length - i - 1) * 3 / 4); }
+  function compressCanvas(canvas) {
+    let side = MAX_UPLOAD_SIDE, q = 0.9, url = toJpeg(shrink(canvas, side), q);
+    for (let k = 0; k < 6 && dataUrlBytes(url) > MAX_RAW_BYTES; k++) {
+      if (q > 0.7) q -= 0.1; else side = Math.round(side * 0.8);
+      url = toJpeg(shrink(canvas, side), q);
+    }
+    return url;
   }
 
   const ocr = { run: 0 };
-  const MAX_UPLOAD_SIDE = 1400;
+  const MAX_UPLOAD_SIDE = 2400, MAX_RAW_BYTES = 3 * 1024 * 1024;
   function showScanWarn(msg, opts) {
     opts = opts || {};
     $("ocr-warn-title").textContent = opts.title || "Image scan needs attention.";
@@ -2372,9 +3000,10 @@
     return state.serverVision === "anthropic" ? "claude" : "";
   }
   async function scanCanvas(canvas) {
-    // Phone photos can be 4000px / 5 MB: downscale to at most 1400px and JPEG 0.85 (~150 KB) before any upload.
-    const small = shrink(canvas, MAX_UPLOAD_SIDE);
-    const dataUrl = toJpeg(small);
+    // Phone photos can be 4000px / 8 MB: downscale (at most 2400px) and JPEG-encode until the upload is under 3 MB.
+    return scanDataUrl(compressCanvas(canvas));
+  }
+  async function scanDataUrl(dataUrl) {
     state.image = dataUrl;
     $("img-thumb").src = dataUrl;
     $("img-strip").hidden = false;
@@ -2382,6 +3011,7 @@
     if (!visionEngine()) {
       ocr.run++;
       setImageStatus("Not scanned yet: add your Gemini API key first.", "err");
+      promptForKey("Paste your Gemini API key and press Save: the image is scanned as soon as the key is saved.");
       showScanWarn("Image scanning reads the problem with Google Gemini Vision, straight from your browser. Click Vision key settings, " +
         "paste your free Gemini API key (from aistudio.google.com) and press Save. The scan then starts automatically.", { title: "Add a Gemini API key to scan images." });
       state.pendingScan = true;
@@ -2400,14 +3030,24 @@
     const SL = showScanLoader(engine === "gemini" ? "Gemini Vision" : "Claude Vision");
     setStage(SL, 1);
     try {
-      let text;
-      if (engine === "gemini") text = await geminiVision(state.image);
-      else text = QN.clean((await visionOcr(state.image, store.get("mathematica_vision_key"))).text);
+      if (engine === "gemini") {
+        // Part 2: structured transcription + classification, then straight into the dual-engine pipeline.
+        const cls = await geminiVision(state.image);
+        if (my !== ocr.run) return;
+        setStage(SL, 2);
+        const image = state.image;
+        setImageStatus("Read with Gemini Vision (" + cls.model + "). Solving now.", "ok");
+        state.ocrBusy = false;
+        if (!state.busy) send(cls.statement, { source: "vision", cls, image });
+        else { input.value = cls.statement; autoGrow(); input.focus(); }
+        return;
+      }
+      const text = QN.clean((await visionOcr(state.image, store.get("mathematica_vision_key"))).text);
       if (my !== ocr.run) return;
       if (!text) throw geminiFail("No math problem was found in the image. Try a closer, sharper crop.");
       setStage(SL, 2);
       input.value = text; autoGrow();
-      setImageStatus("Read with " + (engine === "gemini" ? "Gemini Vision" : "Claude Vision") + ". Solving now; edit the box and press Solve to re-run.", "ok");
+      setImageStatus("Read with Claude Vision. Solving now; edit the box and press Solve to re-run.", "ok");
       state.ocrBusy = false;
       if (!state.busy) send(undefined, { source: "vision" });
       else input.focus();
@@ -2492,18 +3132,13 @@
   });
 
   // ---------- vision key popover ----------
-  const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
-  function normalizeGeminiModel(m) {
-    m = (m || "").trim().replace(/^models\//i, "");
-    const v = /^gemini-(\d+(?:\.\d+)?)-/i.exec(m);
-    if (!m || (v && parseFloat(v[1]) < 3)) return DEFAULT_GEMINI_MODEL; // retired models (below 3.x) fall back to the default
-    return m;
-  }
-  function geminiModel() { return normalizeGeminiModel(store.get("mathematica_gemini_model")); }
+  // Blank = auto: the model list is discovered from the key (GET /v1beta/models) and ranked, so a retired model name never breaks a scan.
+  function normalizeGeminiModel(m) { return (m || "").trim().replace(/^models\//i, ""); }
+  function geminiModel() { return normalizeGeminiModel(store.get("mathematica_gemini_model")) || store.get("mathematica_gemini_ok_model") || "auto"; }
   function refreshKeyState(message) {
     const key = store.get("mathematica_vision_key");
     $("key-provider").value = store.get("mathematica_vision_provider") || "auto";
-    $("gemini-model").value = geminiModel();
+    $("gemini-model").value = normalizeGeminiModel(store.get("mathematica_gemini_model"));
     $("key-input").value = "";
     $("key-input").placeholder = key ? "Saved key …" + key.slice(-4) + " (leave empty to keep it)" : "sk-ant-… or AIza…";
     const s = $("key-state");
@@ -2534,14 +3169,31 @@
     if (!k && !had) { refreshKeyState(); $("key-state").textContent = "Paste a key first."; return; }
     store.set("mathematica_vision_provider", $("key-provider").value);
     const model = normalizeGeminiModel($("gemini-model").value);
-    if (model === DEFAULT_GEMINI_MODEL) store.del("mathematica_gemini_model"); else store.set("mathematica_gemini_model", model);
-    if (k) store.set("mathematica_vision_key", k);
-    store.del("mathematica_gemini_ok_model");
+    if (!model) store.del("mathematica_gemini_model"); else store.set("mathematica_gemini_model", model);
+    if (k) { store.set("mathematica_vision_key", k); sess.del("mathematica_gemini_models"); sess.del("mathematica_gemini_missing"); }
+    store.del("mathematica_gemini_ok_model"); store.del("mathematica_gemini_ok_reason");
+    $("key-pop").classList.remove("attn");
     refreshKeyState(k ? "Saved." : "Settings saved, kept your existing key.");
     // An image dropped before the key was saved is scanned now.
     if (state.pendingScan && state.image && visionEngine()) { state.pendingScan = false; closeKeyPop(); runVisionScan(); }
   });
-  $("key-remove").addEventListener("click", () => { store.del("mathematica_vision_key"); refreshKeyState(); });
+  $("key-remove").addEventListener("click", () => { store.del("mathematica_vision_key"); sess.del("mathematica_gemini_models"); refreshKeyState(); });
+  // Test key: validates the typed (or saved) key straight from this browser and names the model that answered.
+  $("key-test").addEventListener("click", async () => {
+    const k = $("key-input").value.trim() || store.get("mathematica_vision_key") || "";
+    const s = $("key-state");
+    if (!k) { s.textContent = "Paste a Gemini key first."; s.className = "key-state err"; return; }
+    if (!/^AIza/.test(k) && $("key-provider").value !== "gemini") { s.textContent = "Test key checks Google Gemini keys (they start with AIza)."; s.className = "key-state err"; return; }
+    const b = $("key-test"); b.disabled = true; s.textContent = "Testing the key from this browser…"; s.className = "key-state";
+    try {
+      const r = await testGeminiKey(k);
+      s.textContent = "Connected · Model: " + r.model + " (" + r.count + " models available)" + ($("key-input").value.trim() ? ". Press Save key to keep it." : "");
+      s.className = "key-state on";
+    } catch (e) {
+      s.textContent = (e && e.message) || String(e);
+      s.className = "key-state err";
+    } finally { b.disabled = false; }
+  });
   document.addEventListener("mousedown", (e) => {
     if (!$("key-pop").hidden && !$("key-pop").contains(e.target) && !$("key-btn").contains(e.target)) closeKeyPop();
   });

@@ -79,6 +79,31 @@ Otherwise it shows an amber **⚠ Unverified / numerical fallback** badge and sa
 
 The API returns this as `verification: {verified, method, details, max_error}`.
 
+## Hybrid neuro-symbolic pipeline (v5, browser side)
+
+Every Gemini call (vision, understanding, reasoning, MCQ matching) runs **directly from the browser** to
+`generativelanguage.googleapis.com` with the key saved under **Vision key settings** (localStorage). Nothing Gemini-related
+goes through the Render server, so its geo-blocked IP never matters. The Python backend and `/health` (`4.3.0-tough300`) are unchanged.
+
+* **Gemini client:** on first use the browser lists the key's models (`GET /v1beta/models`), keeps the `generateContent`
+  Gemini models and ranks them (newest stable Flash first for vision and translation, Pro first for proofs). A 404 (retired
+  model), 429 (rate limit), 5xx or timeout moves to the next model; retired models are skipped for the rest of the session.
+  **Test key** validates a key from the browser and shows `Connected · Model: <name>`. The model field is optional.
+* **Images** (Upload, Camera, Ctrl + V, drag and drop): files up to 3 MB are sent as they are; bigger photos are re-encoded
+  on a canvas until they are under 3 MB. Gemini Vision returns JSON: `transcribed_problem`, `problem_type`
+  (COMPUTATIONAL, MCQ, THEORETICAL_PROOF, WORD_PROBLEM, GRAPH_ANALYSIS), `target_module`, `canonical_backend_query` and
+  `options`. The transcription is shown in the chat, the right tab opens, and solving starts at once. No key: Vision key
+  settings opens and is highlighted; there is no offline OCR.
+* **Typed text:** clean commands (and worded LaTeX, which `advanced.py` reads) go straight to the backend. English, broken
+  English, proofs, pasted MCQs, or any backend failure go to the same JSON classifier, then:
+  * **Stage A, symbolic engine:** the canonical query runs on SymPy/mpmath. A verified answer gets the green
+    `VERIFIED · SYMBOLIC ENGINE (SymPy/mpmath)` badge. For a computational MCQ each option is evaluated by SymPy and compared
+    numerically with the verified answer (Gemini compares symbolic options when no number is available).
+  * **Stage B, reasoning engine:** proofs, theory MCQs, word problems that are not one calculation, and anything Stage A
+    cannot solve. Gemini returns a structured solution (steps, option-by-option verdicts, verification checks and up to three
+    key computations, which the browser re-runs on SymPy). These answers carry a violet
+    `AI REASONING ENGINE · NOT SYMBOLICALLY VERIFIED` badge, never the green one.
+
 ## Image input
 
 * **Ctrl + V** a screenshot anywhere in a workspace, use the **Upload** button, drop an image, or use **Scan with camera**.
