@@ -1174,7 +1174,8 @@
     function rankModels(models, purpose) {
       const list = (models || []).map((m) => (typeof m === "string" ? { name: m } : m)).filter((m) => {
         const n = String(m.name || "").replace(/^models\//, "");
-        if (!/^gemini-/.test(n) || MODEL_SKIP.test(n)) return false;
+        // Only the regular text+vision families: gemini-<version>-flash/pro and the -latest aliases (no omni/experimental side models).
+        if (!/^gemini-(?:\d|flash|pro)/.test(n) || MODEL_SKIP.test(n)) return false;
         return !m.supportedGenerationMethods || m.supportedGenerationMethods.includes("generateContent");
       }).map((m) => modelInfo(m.name));
       const famOrder = purpose === "reason" ? { pro: 0, flash: 1, lite: 2, other: 3 } : { flash: 0, pro: 1, lite: 2, other: 3 };
@@ -1869,9 +1870,10 @@
     const okKey = purpose === "reason" ? "mathematica_gemini_ok_reason" : "mathematica_gemini_ok_model";
     const custom = (store.get("mathematica_gemini_model") || "").trim().replace(/^models\//, "");
     const ok = store.get(okKey);
-    const missing = (sess.get("mathematica_gemini_missing") || "").split(",");
-    const list = [custom, ok && ranked.includes(ok) ? ok : "", ...ranked].filter((m) => m && !missing.includes(m));
-    return list.filter((m, i) => list.indexOf(m) === i).slice(0, 7);
+    const skip = ((sess.get("mathematica_gemini_missing") || "") + "," + (sess.get("mathematica_gemini_noquota") || "")).split(",");
+    let list = [custom, ok && ranked.includes(ok) ? ok : "", ...ranked].filter((m) => m && !skip.includes(m));
+    if (!list.length) { sess.del("mathematica_gemini_noquota"); list = [custom, ...ranked].filter(Boolean); } // everything was out of quota: try again
+    return list.filter((m, i) => list.indexOf(m) === i).slice(0, 8);
   }
   async function geminiOnce(model, key, body, timeoutMs) {
     const ctl = new AbortController();
@@ -1893,6 +1895,15 @@
       e.modelMissing = res.status === 404 || /not found|not supported for generateContent|is not available|no longer available|deprecated/i.test(msg);
       e.badKey = /API key not valid|API_KEY_INVALID|API key expired|PERMISSION_DENIED/i.test(msg);
       e.geo = /location is not supported/i.test(msg);
+      if (res.status === 429) {
+        e.noFree = /limit:\s*0\b/.test(msg);
+        e.quota = e.noFree || /quota|exhausted|per\s*day|PerDay/i.test(msg);
+        e.daily = /per\s*day|PerDay|requests_per_day/i.test(msg) && !e.noFree;
+        const m = /retry in ([\dhms.]+?)(?:\.\d+)?s?\b/i.exec(msg) || /retryDelay"?\s*:?\s*"?(\d+)s/.exec(msg);
+        e.retryIn = m ? m[1].replace(/\.\d+$/, "").replace(/(\d)$/, "$1s") : "";
+      }
+      e.short = res.status === 404 ? "retired / not available" : res.status === 429 ? (e.noFree ? "no free-tier quota for this model" : e.daily ? "daily free quota used up" : "rate limit reached") :
+        res.status >= 500 ? "overloaded (" + res.status + ")" : "error " + res.status;
       e.schema = res.status === 400 && /schema|response_?mime|responseMimeType|Invalid JSON payload|thinking/i.test(msg);
       throw e;
     }
@@ -1917,6 +1928,7 @@
     const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], generationConfig: gen };
     const models = await geminiModelOrder(key, purpose);
     let lastErr = null;
+    const fails = [];
     for (const model of models) {
       let b = body;
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -1935,7 +1947,10 @@
           break;
         }
       }
+      if (lastErr) fails.push({ model, short: lastErr.short || (lastErr.network ? "unreachable" : "timed out"), quota: !!lastErr.quota, retryIn: lastErr.retryIn || "" });
       if (!(lastErr && (lastErr.modelMissing || lastErr.retryable))) break;
+      // Out of quota: skip this model for the rest of the session instead of hitting it on every question.
+      if (lastErr.quota) sess.set("mathematica_gemini_noquota", ((sess.get("mathematica_gemini_noquota") || "") + "," + model).replace(/^,/, ""));
       if (lastErr.modelMissing) {
         // A retired / unknown model is skipped for the rest of the session.
         if (store.get("mathematica_gemini_ok_model") === model) store.del("mathematica_gemini_ok_model");
@@ -1943,7 +1958,16 @@
         sess.set("mathematica_gemini_missing", ((sess.get("mathematica_gemini_missing") || "") + "," + model).replace(/^,/, ""));
       }
     }
-    if (lastErr && lastErr.retryable) throw geminiFail("Every available Gemini model is busy or rate-limited right now (" + lastErr.message + "). Try again in a minute.", true);
+    const tried = fails.map((f) => f.model + ": " + f.short).join("; ");
+    if (fails.length && fails.every((f) => f.quota)) {
+      const wait = fails.map((f) => f.retryIn).filter(Boolean)[0];
+      const e = geminiFail("Your Gemini API key has no quota left on the models it can use (" + tried + "). " +
+        "This is a limit on your Google account, not an app error. Free-tier quota resets daily" + (wait ? " (Google says retry in " + wait + ")" : "") + ". " +
+        "To fix it now: create a key in a new project at aistudio.google.com/apikey, or turn on billing for this key's project, then paste it in Vision key settings.");
+      e.quota = true;
+      throw e;
+    }
+    if (lastErr && lastErr.retryable) throw geminiFail("Gemini could not answer right now (" + tried + "). Try again in a minute.", true);
     throw lastErr || geminiFail("Gemini did not answer.");
   }
   async function geminiJSON(parts, system, schema, opts) {
@@ -3226,7 +3250,7 @@
       const msg = e && e.message ? e.message : String(e);
       setImageStatus("Vision scan failed. Your text box was left untouched.", "err");
       showScanWarn(msg + (/location is not supported/i.test(msg) ? " Google does not offer the Gemini API in this region." : ""),
-        { title: "The vision scan did not work.", retry: true });
+        { title: e && e.quota ? "Your Gemini API key is out of quota." : "The vision scan did not work.", retry: true });
     } finally {
       if (my === ocr.run) { state.ocrBusy = false; finishScanLoader(SL); }
     }
